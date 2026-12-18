@@ -59,11 +59,19 @@ HOUSE = {
 COURSES = season_courses(os.environ["SEASON_SECRET"])[: int(os.environ.get("ARENA_COURSES", "1000"))]
 lock = threading.RLock()
 queue: deque[str] = deque()
-state: dict = {"version": 1, "ducks": {}, "runs": {}}
+state: dict = {"version": 1, "ducks": {}, "runs": {}, "events": []}
+MAX_EVENTS = 200
 
 
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def event(kind: str, duck: dict, **extra) -> None:
+    """Add to the live feed (``GET /api/live``); call with ``lock`` held."""
+    state["events"].append({"t": now(), "type": kind, "duck": duck["id"], "name": duck["name"],
+                            "author": duck["author"], "house": duck["house"], **extra})
+    del state["events"][:-MAX_EVENTS]
 
 
 def key(duck_id: str) -> str:
@@ -89,6 +97,7 @@ def load() -> None:
     path = DIR / "state.json"
     if path.exists():
         state = json.loads(path.read_text())
+        state.setdefault("events", [])
     for duck in state["ducks"].values():
         if duck["status"] in ("found", "checking", "racing"):
             duck.update(status="found", progress={"done": 0, "total": len(COURSES)})
@@ -139,6 +148,7 @@ def enter(duck_id: str, sha: str, author: str, card: dict) -> dict:
             "weak_spots": [], "best_run": None, "worst_run": None, "raced_at": None, "entered_at": now(),
         }
         state["ducks"][duck_id] = duck
+        event("entered", duck)
         if duck_id not in queue:
             queue.append(duck_id)
         return duck
@@ -241,11 +251,13 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
         except DuckError as e:
             with lock:
                 duck.update(status="rejected", rejected_reason=str(e))
+                event("rejected", duck, reason=duck["rejected_reason"])
             save()
             return
         except Exception as e:
             with lock:
                 duck.update(status="rejected", rejected_reason=f"Could not download the duck: {e}")
+                event("rejected", duck, reason=duck["rejected_reason"])
             save()
             return
         folder = str(target)
@@ -253,6 +265,7 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
             duck.update(name=checked.name, about=checked.about[:200], senses=checked.senses, drives=checked.drives)
     with lock:
         duck.update(status="racing", progress={"done": 0, "total": len(COURSES)})
+        event("racing", duck, courses=len(COURSES))
         state["runs"][duck_id] = []
     out = DIR / "replays" / key(duck_id)
     jobs = [(folder, c.to_dict(), n, str(out / f"{n}.json.gz"), house_pilot) for n, c in enumerate(COURSES)]
@@ -266,14 +279,18 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
                 f.cancel()
             with lock:
                 duck.update(status="rejected", rejected_reason=f"The duck crashed the race: {e}")
+                event("rejected", duck, reason=duck["rejected_reason"])
             save()
             return
         with lock:
             state["runs"][duck_id].append(row)
             duck["progress"]["done"] += 1
+            event("run", duck, n=row["n"], title=row["title"], outcome=row["outcome"], points=row["points"],
+                  replay=f"api/replay/{duck_id}/{row['n']}")
     with lock:
         summarize(duck, state["runs"][duck_id])
         rerank()
+        event("scored", duck, rank=duck["rank"], points=duck["points"], finished=duck["finished"])
     save(duck_id)
 
 
@@ -351,6 +368,35 @@ def duck_detail(owner: str, name: str) -> dict:
         place = list(queue).index(duck_id) + 1 if duck_id in queue else None
         return {"duck": public(duck), "queue_position": place,
                 "runs": [r | {"replay": f"api/replay/{duck_id}/{r['n']}"} for r in runs]}
+
+
+@app.get("/api/live")
+def live() -> dict:
+    """The live tracker: submission counts, the duck racing now, the best so far, recent events."""
+    with lock:
+        ducks = list(state["ducks"].values())
+        entries = [d for d in ducks if not d["house"]]
+        today = now()[:10]
+        racing = next((d for d in ducks if d["status"] in ("checking", "racing")), None)
+        now_racing = None
+        if racing:
+            runs = sorted(state["runs"].get(racing["id"], []), key=lambda r: r["n"])
+            now_racing = {"duck": public(racing),
+                          "runs": [r | {"replay": f"api/replay/{racing['id']}/{r['n']}"} for r in runs]}
+        top = sorted((d for d in ducks if d["status"] == "scored"), key=lambda d: d["rank"])[:5]
+        return {
+            "version": 1, "updated": now(),
+            "counts": {
+                "ducks": len(entries),
+                "builders": len({d["author"] for d in entries}),
+                "entered_today": sum((d.get("entered_at") or "").startswith(today) for d in entries),
+                "races": sum(len(state["runs"].get(d["id"], [])) for d in ducks),
+                "queued": len(queue),
+            },
+            "now_racing": now_racing,
+            "top": [public(d) for d in top],
+            "events": state["events"][-40:][::-1],
+        }
 
 
 class Entry(BaseModel):
