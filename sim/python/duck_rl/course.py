@@ -248,7 +248,10 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
             geoms.append(_deck(f"{p}_rim", x, seg.length, half_width=DECK_HALF_WIDTH_M,
                                rgba=DECK_RGBA, extra='contype="0" conaffinity="0" group="3"'))
             bodies.append(
-                f'<body name="{p}_turntable" mocap="true" pos="{x + r:.4f} 0 {DECK_TOP_M / 2:.4f}">'
+                # A real spinning body, not a mocap one: mocap bodies have no velocity, so
+                # friction would not carry the duck round. MovingObstacles drives the hinge.
+                f'<body name="{p}_turntable" pos="{x + r:.4f} 0 {DECK_TOP_M / 2:.4f}">'
+                f'<joint name="{p}_turntable_spin" type="hinge" axis="0 0 1" armature="100"/>'
                 f'<geom type="cylinder" size="{r:.4f} {DECK_TOP_M / 2:.4f}" rgba="0.3 0.8 0.4 1" '
                 f'friction="1.2 0.005 0.0001" contype="1" conaffinity="1"/>'
                 f'<geom type="box" pos="{r * 0.6:.4f} 0 {DECK_TOP_M / 2 + 0.001:.4f}" '
@@ -317,10 +320,12 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path) -> Path:
 
 
 class MovingObstacles:
-    """Moves the course's mocap bodies to their pose at time ``t``."""
+    """Moves the course's mocap bodies, and spins its turntables, to their pose at time ``t``."""
 
     def __init__(self, course: Course, model: mujoco.MjModel):
         self.parts: list[tuple[str, Segment, int, int, np.ndarray]] = []
+        #: (segment, qpos address, dof address) of each turntable's hinge.
+        self.spinners: list[tuple[Segment, int, int]] = []
         for i, seg in enumerate(course.segments):
             if seg.type not in MOVING_TYPES:
                 continue
@@ -331,6 +336,10 @@ class MovingObstacles:
                 body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, f"s{i}_{suffix}")
                 if body < 0:
                     break
+                if seg.type == "turntable":
+                    joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"s{i}_turntable_spin")
+                    self.spinners.append((seg, int(model.jnt_qposadr[joint]), int(model.jnt_dofadr[joint])))
+                    break
                 mocap = int(model.body_mocapid[body])
                 self.parts.append((seg.type, seg, k, mocap, model.body_pos[body].copy()))
                 if seg.type not in ("swing_ball", "pusher"):
@@ -338,8 +347,11 @@ class MovingObstacles:
                 k += 1
 
     def update(self, data: mujoco.MjData, t: float) -> None:
+        for seg, qpos, dof in self.spinners:
+            data.qpos[qpos] = seg.size * t + seg.rate
+            data.qvel[dof] = seg.size
         for kind, seg, k, mocap, home in self.parts:
-            if kind in ("sweeper", "turntable"):
+            if kind == "sweeper":
                 angle = seg.size * t + seg.rate
                 data.mocap_quat[mocap] = [math.cos(angle / 2), 0, 0, math.sin(angle / 2)]
             elif kind == "pusher":

@@ -15,7 +15,8 @@ again. `idle-timeout` comes from the browser game's own recorder.
 | `pusher-splash` | Paddles punch the duck off the deck | hit, splash |
 | `beam-slip` | The duck walks off the narrow beam | splash |
 | `steps-trip` | The duck trips on steps and falls on the deck | fall |
-| `turntable-ride` | The duck crosses a fast turntable and finishes | finish |
+| `turntable-ride` | The duck rides a slow turntable, which carries it round, and finishes | finish |
+| `turntable-spinout` | A fast turntable carries the duck off the deck into the water | splash |
 | `three-duck-race` | Three ducks plus two ghosts on one course, 32 s | finish |
 | `jump-and-finish` | On an open deck: a brisk walk, one jump, walks on to the finish | jump, land, finish |
 | `double-jump-splash` | Two jumps; the second landing goes wrong and the duck ends in the water | jump, land, splash |
@@ -24,6 +25,8 @@ again. `idle-timeout` comes from the browser game's own recorder.
 
 Notes:
 
+- Turntables are real hinged bodies: the disc carries the duck. Fixtures recorded before this
+  fix showed the duck walking across a spinning disc as if it were still.
 - In `three-duck-race` the ducks ran in separate simulations and pass through each other.
 - Ducks carry a `color` of `yellow`, `blue`, `purple` or `gray`.
 - The last three fixtures switch skills: `frames.skill` moves between `walk` (standing),

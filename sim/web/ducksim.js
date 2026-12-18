@@ -57,23 +57,34 @@ export class Policy {
 class MovingObstacles {
   constructor(mujoco, model, course) {
     this.parts = []
+    // Turntables are real hinged bodies, so that friction carries the duck round.
+    this.spinners = []
     const body = (name) => mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY.value, name)
     course.segments.forEach((seg, i) => {
       const suffix = { sweeper: () => 'sweeper', turntable: () => 'turntable', pusher: (k) => 'paddle' + k, swing_ball: (k) => 'ball' + k }[seg.type]
       if (!suffix) return
+      if (seg.type === 'turntable') {
+        const joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT.value, `s${i}_turntable_spin`)
+        this.spinners.push({ seg, qpos: model.jnt_qposadr[joint], dof: model.jnt_dofadr[joint] })
+        return
+      }
       for (let k = 0; ; k++) {
         const id = body(`s${i}_${suffix(k)}`)
         if (id < 0) break
         this.parts.push({ seg, k, mocap: model.body_mocapid[id], home: Array.from(model.body_pos.subarray(3 * id, 3 * id + 3)) })
-        if (seg.type === 'sweeper' || seg.type === 'turntable') break
+        if (seg.type === 'sweeper') break
       }
     })
   }
 
   update(data, t) {
     const pos = data.mocap_pos, quat = data.mocap_quat
+    for (const { seg, qpos, dof } of this.spinners) {
+      data.qpos[qpos] = seg.size * t + seg.rate
+      data.qvel[dof] = seg.size
+    }
     for (const { seg, k, mocap, home } of this.parts) {
-      if (seg.type === 'sweeper' || seg.type === 'turntable') {
+      if (seg.type === 'sweeper') {
         const angle = seg.size * t + seg.rate
         quat.set([Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)], 4 * mocap)
       } else if (seg.type === 'pusher') {
@@ -129,7 +140,8 @@ export class DuckSim {
       }
     }
     this.skill = this.skills.walk
-    const robot = (g) => model.geom_bodyid[g] > 0 && model.body_mocapid[model.geom_bodyid[g]] < 0
+    const root = model.body_rootid[id('mjOBJ_BODY', 'trunk_base')]
+    const robot = (g) => model.body_rootid[model.geom_bodyid[g]] === root
     this.robotGeom = Uint8Array.from({ length: model.ngeom }, (_, g) => (robot(g) ? 1 : 0))
     this.base = model.jnt_qposadr[id('mjOBJ_JOINT', 'trunk_base_freejoint')]
     this.trunk = id('mjOBJ_BODY', 'trunk_base')

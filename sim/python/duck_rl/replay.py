@@ -145,7 +145,8 @@ def record_replay(
     trunk = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "trunk_base")
     root = int(model.body_rootid[trunk])
     duck_bodies = [b for b in range(1, model.nbody) if model.body_rootid[b] == root]
-    obstacles = [b for b in range(1, model.nbody) if model.body_mocapid[b] >= 0]
+    # Every moving course part: mocap obstacles and hinged turntables.
+    obstacles = [b for b in range(1, model.nbody) if model.body_rootid[b] != root]
     velocity_adr = int(model.jnt_dofadr[model.body_jntadr[trunk]])
     hits = _HitDetector(sim, root, obstacles)
     policies = {"walk": sim.policy}

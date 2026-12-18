@@ -31,7 +31,8 @@ FIXTURES = {
     "pusher-splash": {"runs": [("drill-pusher-d3", "centerline-v0", 0, "gray")]},
     "beam-slip": {"runs": [("drill-beam-d3", "centerline-v0", 0, "yellow")]},
     "steps-trip": {"runs": [("drill-steps-d1", "centerline-v0", 0, "blue")]},
-    "turntable-ride": {"runs": [("drill-turntable-d3", "dodge-v2", 0, "yellow")]},
+    "turntable-ride": {"runs": [("drill-turntable-d1", "dodge-v2", 0, "yellow")]},
+    "turntable-spinout": {"runs": [("drill-turntable-d3", "dodge-v2", 0, "blue")]},
     "three-duck-race": {
         "runs": [("course-d1-s103", "dodge-v2", 0, "yellow"),
                  ("course-d1-s103", "dodge-v1", 0, "blue"),

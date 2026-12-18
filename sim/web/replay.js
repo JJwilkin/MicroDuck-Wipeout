@@ -35,7 +35,8 @@ export class ReplayRecorder {
     const root = model.body_rootid[sim.trunk]
     const bodies = Array.from({ length: model.nbody - 1 }, (_, i) => i + 1)
     this.duck = bodies.filter((b) => model.body_rootid[b] === root)
-    this.obstacles = bodies.filter((b) => model.body_mocapid[b] >= 0)
+    // Every moving course part: mocap obstacles and hinged turntables.
+    this.obstacles = bodies.filter((b) => model.body_rootid[b] !== root)
     this.duckNames = this.duck.map(name)
     this.obstacleNames = this.obstacles.map(name)
     // A turntable carries the duck; standing on it is not a hit.
