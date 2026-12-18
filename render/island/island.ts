@@ -25,8 +25,8 @@ const config = [
   ['ball-knockoff', 'Pendulum Point', 3.56, -1.68, Math.PI / 2],
   ['clean-finish', 'Spring Run', 2.38, 0.02, Math.PI],
   ['pusher-splash', 'Paddle Alley', -2.74, 0, Math.PI - 0.08],
-  ['three-duck-race', 'Twin Beams', -4.06, 1.76, 0],
-  ['hits-but-finishes', 'Summit Circuit', 0.71, 1.76, 0],
+  ['gap-splash', 'Hilltop Leap', -3.85, 1.76, 0],
+  ['ice-slide-finish', 'Glacier Slide', 0.08, 1.76, 0],
 ] as const
 const paths = import.meta.glob<Replay>('../../astra/fixtures/*.replay.json', { import: 'default' })
 const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: location.search.includes('gl') })
@@ -164,7 +164,15 @@ const courseKey = ({ version, deck, segments, water_z, finish_x, time_limit_s, s
     finish_x,
     time_limit_s,
     seed,
-    segments.map((s) => [s.type, s.length, s.size ?? 0, s.count ?? 0, s.rate ?? 0]),
+    segments.map((s) => [
+      s.type,
+      s.length,
+      s.size ?? 0,
+      s.count ?? 0,
+      s.rate ?? 0,
+      s.surface?.friction ?? null,
+      s.walls ?? 0,
+    ]),
   ])
 
 let demo = false
@@ -400,8 +408,13 @@ function follow() {
     const local = trackingPoint(currentRun, frames.t.at(-1)! - 0.32, 0)
     progress = local.x
     const phone = camera.aspect < 0.9
-    eye.set(local.x - (phone ? 1.16 : 0.92), phone ? 0.75 : 0.57, local.z * 0.7 + (phone ? 0.045 : 0.19))
-    look.set(local.x + (phone ? 0.19 : 0.36), phone ? 0.12 : 0.165, local.z * 0.5)
+    const rise = local.y - currentRun.course.deck.top_z - 0.12
+    eye.set(
+      local.x - (phone ? 1.16 : 0.92),
+      rise + (phone ? 0.75 : 0.57),
+      local.z * 0.7 + (phone ? 0.045 : 0.19),
+    )
+    look.set(local.x + (phone ? 0.19 : 0.36), rise + (phone ? 0.12 : 0.165), local.z * 0.5)
     for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
     return
   }

@@ -56,6 +56,7 @@ export function pool(
   world: World,
   water: T.Mesh | null,
   bodies: Map<string, T.Group>,
+  finishRise: number,
   islandGate?: string,
 ) {
   const { skins: s, pool: theme } = world
@@ -115,6 +116,7 @@ export function pool(
     gate.name = x > 0 ? 'finish' : 'start'
     root.add(gate)
     const finish = x > 0
+    if (finish) gate.position.z = finishRise
     for (const d of [-1, 1]) {
       const y = d * (w + 0.085)
       block(x, y, 0.22, 0.059, 0.061, 0.46, s.deck)

@@ -7,7 +7,7 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { effects } from './effects'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { course } from './course'
+import { course, elevation } from './course'
 import { loadDuck } from './duck'
 import type { Replay, World, Event, Frame } from './types'
 export const cameras = ['chase', 'side', 'overhead', 'obstacle', 'finish', 'auto', 'orbit', 'photo'] as const
@@ -72,7 +72,7 @@ export function trackingPoint(run: Replay, t: number, duck: number) {
     x += T.MathUtils.lerp(a[k], b[k], u)
     y += T.MathUtils.lerp(a[k + 1], b[k + 1], u)
   }
-  return new T.Vector3(x / 21, course.deck.top_z + 0.12, -y / 21)
+  return new T.Vector3(x / 21, course.deck.top_z + elevation(course, x / 21) + 0.12, -y / 21)
 }
 export function clear(root: T.Group) {
   const materials = new Set<T.Material>()
@@ -201,7 +201,8 @@ export async function createRenderer(
         target.x += 0.122
       }
       if (view === 'side') camera.position.set(x - 0.08, target.y + 0.4625 * distance, distance + z)
-      if (view === 'finish') camera.position.set(runs[0].course.finish_x + 0.39, 0.49, 0.48)
+      if (view === 'finish')
+        camera.position.set(runs[0].course.finish_x + 0.39, 0.49 + elevation(runs[0].course), 0.48)
       if (view === 'obstacle') {
         const nearest = obstacles.reduce<T.Group | undefined>(
           (best, o) => (!best || Math.abs(o.position.x - x) < Math.abs(best.position.x - x) ? o : best),
