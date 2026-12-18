@@ -1,0 +1,178 @@
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+import assert from 'node:assert/strict'
+const {
+  values: { world, out, gl, only },
+  positionals: [mode],
+} = parseArgs({
+  options: {
+    world: { type: 'string', default: 'default' },
+    out: { type: 'string', default: 'preview' },
+    gl: { type: 'boolean' },
+    only: { type: 'string' },
+  },
+  allowPositionals: true,
+})
+const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+await server.listen()
+const browser = await chromium.launch({ channel: 'chrome' })
+const errors = []
+try {
+  const page = await browser.newPage({
+    viewport: mode === 'test' ? { width: 1440, height: 900 } : { width: 768, height: 432 },
+  })
+  page.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e)
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+    if (m.type() !== 'debug') console.log(m.text().slice(0, 300))
+  })
+  await page.goto(
+    server.resolvedUrls.local[0] + '?capture&world=' + encodeURIComponent(world) + (gl ? '&gl' : ''),
+  )
+  await page.addStyleTag({ content: 'canvas{position:fixed;inset:0;width:100vw;height:100vh}' })
+  await page.waitForFunction(() => window.studio !== undefined)
+  const paths = await page.evaluate(() => studio.paths)
+  if (mode === 'test') {
+    const mismatches = await page.evaluate(async () => {
+      const { app, paths, open } = studio,
+        failures = []
+      for (const path of paths) {
+        const r = await open(path)
+        for (const f of [0, Math.floor(r.frames.t.length / 2), r.frames.t.length - 1]) {
+          app.seek(r.frames.t[f])
+          const expected = r.ducks.map((d, i) =>
+            d.bodies.map((name, j) => [name, r.frames.ducks[i][f].slice(j * 7, j * 7 + 7)]),
+          )
+          const actual = app.bodies.map((row) =>
+            row.map((o) => {
+              const inverse = o.parent.matrixWorld.clone().invert(),
+                m = inverse.multiply(o.matrixWorld)
+              const p = o.position.clone(),
+                q = o.quaternion.clone()
+              m.decompose(p, q, o.scale.clone())
+              return [o.name, [...p.toArray(), q.w, q.x, q.y, q.z]]
+            }),
+          )
+          for (let i = 0; i < expected.length; i++)
+            for (let j = 0; j < expected[i].length; j++) {
+              const [name, a] = expected[i][j],
+                [drawn, b] = actual[i][j]
+              const v = app.bodies[i][j].position.clone()
+              const q = app.bodies[i][j].quaternion.clone(),
+                read = (x) => q.clone().set(x[4], x[5], x[6], x[3]).normalize()
+              if (!(
+                name === drawn &&
+                v.fromArray(a).distanceTo(v.clone().fromArray(b)) <= 1e-4 &&
+                read(a).angleTo(read(b)) <= 1e-4
+              ))
+                failures.push({ path, f, name, a, b })
+            }
+        }
+      }
+      return failures
+    })
+    assert.deepEqual(mismatches, [])
+    console.log(
+      '1440x900 fps',
+      await page.evaluate(async () => {
+        const { app, open, paths } = studio
+        await open(paths.find((p) => p.endsWith('three-duck-race.replay.json')))
+        const start = performance.now()
+        for (let i = 0; i < 180; i++) {
+          await new Promise(requestAnimationFrame)
+          app.seek(1 + i / 60)
+        }
+        return 180000 / (performance.now() - start)
+      }),
+    )
+  } else {
+    await mkdir(out, { recursive: true })
+    const fps = 30
+    for (const path of paths) {
+      const name = path.split('/').pop().split('.')[0]
+      if (only && only !== name) continue
+      const turn = mode === 'turntable'
+      const duration = await page.evaluate(
+        async ([path, turn]) => {
+          const { app, open } = studio
+          await open(path)
+          app.setCamera(turn ? 'orbit' : 'side')
+          if (turn) {
+            const row = app.bodies[0]
+            for (const o of row[0].parent.children) o.visible = row.includes(o)
+            app.seek(0.5)
+            app.orbit.target
+              .copy(app.bodies[0][0].position)
+              .applyQuaternion(app.bodies[0][0].parent.quaternion)
+          }
+          return turn ? 4 : app.duration
+        },
+        [path, turn],
+      )
+      const output = out + '/' + (turn ? 'duck' : name) + '.mp4'
+      const ff = spawn(
+        'ffmpeg',
+        [
+          '-loglevel',
+          'error',
+          '-y',
+          '-f',
+          'image2pipe',
+          '-framerate',
+          String(fps),
+          '-vcodec',
+          'mjpeg',
+          '-i',
+          '-',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-preset',
+          'fast',
+          '-crf',
+          '21',
+          '-movflags',
+          '+faststart',
+          output,
+        ],
+        { stdio: ['pipe', 'inherit', 'inherit'] },
+      )
+      const exit = once(ff, 'close')
+      for (let f = 0; f <= Math.ceil(fps * duration); f++) {
+        const data = await page.evaluate(
+          ([t, turn]) => {
+            const { app, canvas } = studio
+            if (turn) {
+              const a = (Math.PI * t) / 2
+              app.camera.position.copy(app.orbit.target)
+              app.camera.position.x += 0.47 * Math.cos(a)
+              app.camera.position.z += 0.47 * Math.sin(a)
+              app.camera.position.y += 0.135
+              app.orbit.update()
+            }
+            app.seek(turn ? 0.5 : t)
+            return canvas.toDataURL('image/jpeg', 0.94).split(',')[1]
+          },
+          [f / fps, turn],
+        )
+        if (!ff.stdin.write(Buffer.from(data, 'base64'))) await once(ff.stdin, 'drain')
+      }
+      ff.stdin.end()
+      assert.deepEqual(await exit, [0, null])
+      console.log(output)
+      if (turn) break
+    }
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+  await server.close()
+}

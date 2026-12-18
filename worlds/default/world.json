@@ -1,0 +1,23 @@
+{
+  "name": "Default",
+  "description": "Training pool with color-coded foam obstacles.",
+  "sky": "#bde8fa",
+  "water": "#179bb8",
+  "lighting": { "sun": 2.25, "fill": 1.65 },
+  "skins": {
+    "deck": "#163858",
+    "start": "#14a998",
+    "finish": "#ffb425",
+    "flat": "#e7d8bd",
+    "beam": "#ffd36a",
+    "steps": "#f45b42",
+    "ramp": "#ff9146",
+    "rubble": "#74919d",
+    "slick": "#59d3ee",
+    "bouncy": "#ff8068",
+    "turntable": "#209e88",
+    "sweeper": "#fb4133",
+    "swing_ball": "#ff5140",
+    "pusher": "#e74b49"
+  }
+}

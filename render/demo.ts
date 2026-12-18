@@ -1,0 +1,43 @@
+import { createRenderer, cameras, type Camera } from './renderer'
+import type { Replay, World } from './types'
+const fixtures = import.meta.glob<Replay>('../astra/fixtures/*.replay.json', { import: 'default' })
+const packs = import.meta.glob<World>('../worlds/*/world.json', { import: 'default' })
+const params = new URLSearchParams(location.search)
+const world = await packs['../worlds/' + (params.get('world') ?? 'default') + '/world.json']()
+const canvas = document.querySelector('canvas')!
+const app = await createRenderer(canvas, { world, forceWebGL: params.has('gl') })
+const select = document.querySelector<HTMLSelectElement>('#fixture')!,
+  camera = document.querySelector<HTMLSelectElement>('#camera')!
+const play = document.querySelector('button')!,
+  seek = document.querySelector('input')!,
+  time = document.querySelector('output')!
+for (const path in fixtures) select.add(new Option(path.split('/').pop()!.split('.')[0], path))
+for (const name of cameras) camera.add(new Option(name))
+async function open(path: string) {
+  const replay = await fixtures[path]()
+  select.value = path
+  app.load([replay])
+  seek.max = String(app.duration)
+  return replay
+}
+select.onchange = async () => {
+  await open(select.value)
+  app.play()
+}
+camera.onchange = () => app.setCamera(camera.value as Camera)
+play.onclick = () => (app.playing ? app.pause() : app.play())
+seek.oninput = () => app.seek(+seek.value)
+document.querySelector<HTMLSelectElement>('#speed')!.onchange = (e) =>
+  app.setSpeed(+(e.target as HTMLSelectElement).value)
+function update() {
+  play.textContent = app.playing ? 'Pause' : app.time >= app.duration ? 'Replay' : 'Play'
+  seek.value = String(app.time)
+  time.value = app.time.toFixed(2) + ' s'
+  requestAnimationFrame(update)
+}
+if (params.has('capture'))
+  Object.assign(window, { studio: { app, open, paths: Object.keys(fixtures), canvas } })
+else {
+  await open(select.value)
+  update()
+}

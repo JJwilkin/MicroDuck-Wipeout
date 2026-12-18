@@ -9,7 +9,7 @@ You may edit only the Status and PR columns of this file.
 | # | Task | Prompt | Ready when | Status | PR |
 | --- | --- | --- | --- | --- | --- |
 | 00 | Art board and three world concepts | `prompts/00-art-board.md` | Always | in review | [#4](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/4) |
-| G1 | Renderer shell | `prompts/G1-renderer.md` | `astra/fixtures/` holds at least one `*.replay.json` | todo | |
+| G1 | Renderer shell | `prompts/G1-renderer.md` | `astra/fixtures/` holds at least one `*.replay.json` | in review | [#6](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/6) |
 | G2 | Duck materials, variants and gear meshes | `prompts/G2-duck.md` | G1 is `in review` or `done` | todo | |
 | W1 | First world pack (obstacle skins, water, set, light) | `prompts/W1-first-world.md` | G1 is `in review` or `done`, and `astra/decisions.md` names an approved concept | todo | |
 | G5 | Effects from events | `prompts/G5-effects.md` | G1 is `in review` or `done` | todo | |
