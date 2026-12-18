@@ -32,3 +32,15 @@ The browser game records every run as a `Replay` too, with a seed
 that reproduces it. Not yet done: the rollers and stilts bodies, and `server/` and `render/`
 are empty. The scorer lives in `sim/python/duck_rl/scoring.py` with a
 JavaScript port in `sim/web/scoring.js`.
+
+## Deploying the site
+
+[Deploy to Hugging Face](https://github.com/JJwilkin/MicroDuck-Wipeout/actions/workflows/deploy-space.yml)
+builds and checks the site in Chrome on pull requests. Every push to `main` also publishes the
+tested app to the [Space](https://huggingface.co/spaces/jjwilkin/microduck-wipeout).
+Use **Run workflow** on `main` to redeploy. The Space keeps its existing `data/` and
+`replays/` so deploying the UI cannot replace live standings with the sample board.
+
+The Space's [trusted publisher](https://huggingface.co/docs/hub/trusted-publishers) grants
+short-lived write access to `.github/workflows/deploy-space.yml` on `main` in this repository.
+Update that setting if the repository, workflow file or default branch is renamed.
