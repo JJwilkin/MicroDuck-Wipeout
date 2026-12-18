@@ -10,7 +10,8 @@ effects, cameras, audio and trailers. You build nothing that can change a score.
 3. `contracts/README.md`
 4. `astra/context/obstacles.md` and `astra/context/duck.md`
 5. `astra/decisions.md` (what has been approved and rejected; do not repeat a rejected look)
-6. The prompt for this run in `astra/prompts/`
+6. The prompt for this run in `astra/prompts/`. To work through the queue unprompted, follow
+   `astra/prompts/RUN.md`.
 
 ## Where you may write
 
@@ -19,6 +20,7 @@ effects, cameras, audio and trailers. You build nothing that can change a score.
 | `render/` | Renderer code |
 | `worlds/<name>/` | One world pack, in the layout given in `worlds/README.md` |
 | `astra/art-board/` | Concept images and the art board |
+| `astra/TASKS.md` | Status and PR columns only |
 | `media/` | Trailers and reels |
 
 Never edit `sim/`, `scoring/`, `server/`, `contracts/` or `astra/context/`. If a contract or

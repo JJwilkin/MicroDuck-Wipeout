@@ -1,0 +1,23 @@
+# Graphics task queue
+
+Work this list top to bottom. A task is **ready** when its "Ready when" condition is true in
+the repository right now; check it yourself, do not wait to be told. Status values:
+`todo`, `in progress`, `in review` (pull request open), `done` (merged), `blocked` (say why).
+
+You may edit only the Status and PR columns of this file.
+
+| # | Task | Prompt | Ready when | Status | PR |
+| --- | --- | --- | --- | --- | --- |
+| 00 | Art board and three world concepts | `prompts/00-art-board.md` | Always | todo | |
+| G1 | Renderer shell | `prompts/G1-renderer.md` | `astra/fixtures/` holds at least one `*.replay.json` | todo | |
+| G2 | Duck materials, variants and gear meshes | `prompts/G2-duck.md` | G1 is `in review` or `done` | todo | |
+| W1 | First world pack (obstacle skins, water, set, light) | `prompts/W1-first-world.md` | G1 is `in review` or `done`, and `astra/decisions.md` names an approved concept | todo | |
+| G5 | Effects from events | `prompts/G5-effects.md` | G1 is `in review` or `done` | todo | |
+| G6 | Cameras, auto-director, instant replay | `prompts/G6-cameras.md` | G1 is `in review` or `done` | todo | |
+| G7 | Ghosts, races, name tags | `prompts/G7-ghosts.md` | G1 is `in review` or `done`, and a fixture with more than one duck exists | todo | |
+| G8 | Post-processing and quality tiers | `prompts/G8-post.md` | W1 is `in review` or `done` | todo | |
+| G9 | Audio | `prompts/G9-audio.md` | G5 is `in review` or `done` | todo | |
+| HUD | In-run HUD and results card | `prompts/HUD.md` | G1 is `in review` or `done` | todo | |
+| TR | Launch trailer from fixture replays | `prompts/TR-trailer.md` | W1, G5 and G6 are `done` | todo | |
+
+More worlds are added as rows that use `prompts/world-template.md`.
