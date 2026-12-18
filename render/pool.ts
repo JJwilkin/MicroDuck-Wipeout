@@ -19,9 +19,8 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Course, World } from './types'
 
-export function pool(root: T.Group, c: Course, world: World, water: T.Mesh, bodies: Map<string, T.Group>) {
-  const { skins: s, pool: theme } = world
-  if (!theme) return
+export function poolWater(water: T.Mesh, world: World) {
+  const theme = world.pool!
   const time = uniform(0)
   const p = positionWorld.xz
   const wave = vec2(
@@ -38,11 +37,30 @@ export function pool(root: T.Group, c: Course, world: World, water: T.Mesh, bodi
   const grout = smoothstep(0.465, 0.49, tiles.x.max(tiles.y))
   const light = sin(floor.x.mul(32).add(wave.y)).add(cos(floor.y.mul(34).add(wave.x)))
   const caustic = smoothstep(0.7, 1, abs(light).oneMinus())
-  const base = mix(color(world.water), color(theme.foam), caustic.mul(0.2).add(grout.mul(0.12)))
+  const detail = smoothstep(1.8, 9, cameraPosition.sub(positionWorld).length()).oneMinus()
+  const base = mix(
+    color(world.water),
+    color(theme.foam),
+    caustic.mul(0.18).add(grout.mul(0.1)).mul(detail.mul(0.8).add(0.2)).add(0.045),
+  )
   const material = new T.MeshStandardNodeMaterial({ roughness: 0.36 })
   material.colorNode = mix(base, mirror.rgb, 0.22)
   water.material = material
   material.addEventListener('dispose', () => mirror.dispose())
+  return time
+}
+
+export function pool(
+  root: T.Group,
+  c: Course,
+  world: World,
+  water: T.Mesh | null,
+  bodies: Map<string, T.Group>,
+  islandGate?: string,
+) {
+  const { skins: s, pool: theme } = world
+  if (!theme) return
+  const time = water && poolWater(water, world)
   const tau = 2 * Math.PI,
     z = c.water_z,
     w = c.deck.half_width
@@ -54,28 +72,30 @@ export function pool(root: T.Group, c: Course, world: World, water: T.Mesh, bodi
   const block = (x: number, y: number, h: number, l: number, d: number, b: number, tint: string) =>
     put(new T.BoxGeometry(l, d, b), tint, x, y, h)
   const white = '#fffaf2'
-  for (const sign of [-1, 1]) {
-    block(c.finish_x / 2, sign * 1.35, z, c.finish_x + 5, 0.25, 0.14, white)
-    for (let i = -4; i < c.finish_x * 2 + 5; i++) {
-      const x = i * 0.5,
-        y = sign * 1.32,
-        tint = i % 3 ? s.finish : s.sweeper
-      block(x, y, 0.24, 0.012, 0.012, 0.4, s.deck)
-      block(x + 0.09, y, 0.39, 0.18, 0.008, 0.11, tint)
-      if (i % 2) continue
-      block(x, sign * 1.6, 0.33, 0.018, 0.018, 0.64, white)
-      for (let j = 0; j < 12; j++)
-        put(
-          new T.ConeGeometry(0.34, 0.16, 3, 1, true, (j * tau) / 12, tau / 12).rotateX(Math.PI / 2),
-          j % 2 ? white : tint,
-          x,
-          sign * 1.6,
-          0.66,
-        )
-      const ry = sign * (0.93 + 0.065 * Math.sin(i * 4))
-      put(new T.TorusGeometry(0.113, 0.036, 12, 48), tint, x, ry, z + 0.014)
-      for (let j = 0; j < 4; j++)
-        put(new T.TorusGeometry(0.113, 0.037, 12, 6, 0.36).rotateZ((j * tau) / 4), white, x, ry, z + 0.014)
+  if (water) {
+    for (const sign of [-1, 1]) {
+      block(c.finish_x / 2, sign * 1.35, z, c.finish_x + 5, 0.25, 0.14, white)
+      for (let i = -4; i < c.finish_x * 2 + 5; i++) {
+        const x = i * 0.5,
+          y = sign * 1.32,
+          tint = i % 3 ? s.finish : s.sweeper
+        block(x, y, 0.24, 0.012, 0.012, 0.4, s.deck)
+        block(x + 0.09, y, 0.39, 0.18, 0.008, 0.11, tint)
+        if (i % 2) continue
+        block(x, sign * 1.6, 0.33, 0.018, 0.018, 0.64, white)
+        for (let j = 0; j < 12; j++)
+          put(
+            new T.ConeGeometry(0.34, 0.16, 3, 1, true, (j * tau) / 12, tau / 12).rotateX(Math.PI / 2),
+            j % 2 ? white : tint,
+            x,
+            sign * 1.6,
+            0.66,
+          )
+        const ry = sign * (0.93 + 0.065 * Math.sin(i * 4))
+        put(new T.TorusGeometry(0.113, 0.036, 12, 48), tint, x, ry, z + 0.014)
+        for (let j = 0; j < 4; j++)
+          put(new T.TorusGeometry(0.113, 0.037, 12, 6, 0.36).rotateZ((j * tau) / 4), white, x, ry, z + 0.014)
+      }
     }
   }
   function flush(group: T.Group) {
@@ -111,7 +131,7 @@ export function pool(root: T.Group, c: Course, world: World, water: T.Mesh, bodi
     ctx.fillStyle = white
     ctx.font = '900 90px Helvetica Neue,Arial'
     ctx.textAlign = 'center'
-    ctx.fillText(finish ? 'FINISH' : 'START', 384, 89)
+    ctx.fillText(finish ? 'FINISH' : (islandGate ?? 'START'), 384, 89, 414)
     ctx.fillStyle = s.finish
     for (const u of [14, 600]) for (let j = 0; j < 4; j++) ctx.fillRect(u + j * 38, 18 + (j % 2) * 38, 38, 38)
     const map = new T.CanvasTexture(board)
@@ -125,6 +145,9 @@ export function pool(root: T.Group, c: Course, world: World, water: T.Mesh, bodi
       gate.add(face)
     }
     flush(gate)
+    if (islandGate && !finish) {
+      for (const mesh of gate.children) if (mesh instanceof T.Mesh) mesh.material.transparent = true
+    }
     return { x, gate }
   })
   const rings = [...bodies.values()].map((body) => {
@@ -135,12 +158,17 @@ export function pool(root: T.Group, c: Course, world: World, water: T.Mesh, bodi
     root.add(ring)
     return { body, ring }
   })
-  return (t: number, focus: number, mode: string) => {
+  return (t: number, focus: number, mode: string, startOpacity = 1) => {
     for (const { x, gate } of gates) {
-      gate.visible = mode === 'chase' ? x > focus + 0.1 : Math.abs(focus - x) > 0.32
+      if (islandGate) {
+        if (x < 0) {
+          gate.visible = startOpacity > 0
+          for (const mesh of gate.children) if (mesh instanceof T.Mesh) mesh.material.opacity = startOpacity
+        }
+      } else gate.visible = mode === 'chase' ? x > focus + 0.1 : Math.abs(focus - x) > 0.32
     }
 
-    time.value = t
+    if (time) time.value = t
     rings.forEach(({ body, ring }, i) => {
       const phase = (t * 1.5 + i * 0.31) % 1
       ring.position.set(body.position.x, body.position.y, z + 0.0005)

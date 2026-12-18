@@ -1,3 +1,4 @@
+import { lane } from '../race'
 import { createRenderer, cameras, type Camera } from '../renderer'
 import type { Replay } from '../types'
 import { soundtrack } from '../sound'
@@ -204,7 +205,7 @@ file.onchange = async () => {
 pilots.forEach(([, name, pts, finished, medal, wash, shell, clip], i) => {
   const podium = document.createElement('button')
   podium.style.setProperty('--medal', medal)
-  podium.innerHTML = `<img src="./pilot-${i}.webp" alt=""><span class="plinth"><b>${i + 1}</b><strong>${name}</strong><span>${icon('triangle')}${pts} avg pts</span><small>${finished}/12 finished</small></span>`
+  podium.innerHTML = `<img src="${thumbnail('pilot-' + i)}" alt=""><span class="plinth"><b>${i + 1}</b><strong>${name}</strong><span>${icon('triangle')}${pts} avg pts</span><small>${finished}/12 finished</small></span>`
   podium.title = 'Watch a highlight featuring ' + name
   podium.onclick = () => show(clip)
   $('roster').append(podium)
@@ -278,7 +279,7 @@ for (const [id, title, category] of clips) {
   b.className = 'clip'
   b.dataset.clip = id
   b.dataset.kind = category
-  b.innerHTML = '<img alt="" src="./' + id + '.webp"><b>' + title + '</b><span></span>'
+  b.innerHTML = '<img alt="" src="' + thumbnail(id) + '"><b>' + title + '</b><span></span>'
   b.onclick = () => show(id)
   strip.append(b)
 }
@@ -328,24 +329,6 @@ $('moment').onclick = () => {
   play()
 }
 
-// Keep the recorded sample order and shared obstacle timeline when isolating a lane.
-function lane(race: Replay, i: number): Replay {
-  const f = race.frames
-  return {
-    ...race,
-    ducks: [race.ducks[i]],
-    results: [race.results![i]],
-    frames: {
-      ...f,
-      ducks: [f.ducks[i]],
-      skill: f.skill && [f.skill[i]],
-      command: f.command && [f.command[i]],
-    },
-    events: race.events
-      .filter((e) => e.duck === undefined || e.duck === i)
-      .map((e) => (e.duck === undefined ? e : { ...e, duck: 0 })),
-  }
-}
 async function comparison() {
   const race = await fixtures['../../astra/fixtures/three-duck-race.replay.json']()
   const runners = pilots.map(([key, name], i) => {
@@ -382,7 +365,7 @@ async function comparison() {
   function loadPair(t: number) {
     pair.forEach((r, i) => {
       const card = cards[i]
-      card.querySelector('img')!.src = './pilot-' + r.i + '.webp'
+      card.querySelector('img')!.src = thumbnail('pilot-' + r.i)
       card.querySelector('select')!.value = String(r.i)
       card.querySelector('strong')!.textContent = r.replay.results![0].finish_time_s + ' s'
       params.set(i ? 'right' : 'left', String(r.i))
@@ -410,3 +393,7 @@ else {
   await show(first[0], first === clips[0] ? 3.84 : 0)
 }
 draw()
+
+function thumbnail(id: string) {
+  return new URL(`./${id}.webp`, import.meta.url).href
+}

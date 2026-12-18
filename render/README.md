@@ -12,6 +12,14 @@ pnpm render:fixtures --world default --out preview
 pnpm render:turntable --out preview
 ```
 
+## Pool Party Island
+
+Open `/island/` on the dev server. Drag to orbit, scroll or pinch to zoom, and pick any numbered gate. **Watch run** follows the duck. **Next** takes you to the next start across the same pool. Use `/island/?course=8` to select the finale. Reduced motion skips flights.
+
+**Benchmark** lists the recorded results by track. Select a pilot or choose **Tour all eight**. **Open my run** accepts one scored stock duck in a matching `.replay.json` file. The comparison stays in the tab and does not verify or submit scores. Run `node island/check.mjs` to check the map, course transition and local comparison.
+
+## Replay viewer
+
 Use the replay selector to load a recording. Try **hits-but-finishes** from the side for slopes and **steps-trip** for risers. Append `?gl` to force WebGL2. Capture uses the same renderer, sampling recorded time at 30 fps. Pass `--only beam-slip` for one fixture.
 
 ```ts

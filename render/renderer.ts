@@ -14,7 +14,7 @@ export const cameras = ['chase', 'side', 'overhead', 'obstacle', 'finish', 'auto
 export type Camera = (typeof cameras)[number]
 const up = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2)
 
-function bracket(times: number[], t: number) {
+export function bracket(times: number[], t: number) {
   let lo = 0,
     hi = times.length - 1
   while (hi - lo > 1) {
@@ -26,7 +26,7 @@ function bracket(times: number[], t: number) {
 }
 const pos = new T.Vector3(),
   rot = new T.Quaternion()
-function pose(objects: T.Object3D[], samples: number[][], { lo, hi, u }: ReturnType<typeof bracket>) {
+export function pose(objects: T.Object3D[], samples: number[][], { lo, hi, u }: ReturnType<typeof bracket>) {
   const a = samples[lo],
     b = samples[hi]
   objects.forEach((obj, j) => {
@@ -40,7 +40,7 @@ function pose(objects: T.Object3D[], samples: number[][], { lo, hi, u }: ReturnT
 }
 // A centered camera rail is deterministic when seeking or changing speed.
 // Only the camera samples a wider window. Body poses always use the current frame.
-function trackingPoint(run: Replay, t: number, duck: number) {
+export function trackingPoint(run: Replay, t: number, duck: number) {
   const { frames, course } = run
   const k = 7 * Math.max(0, run.ducks[duck].bodies.indexOf('trunk_base'))
   let x = 0,

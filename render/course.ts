@@ -5,11 +5,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Course, World } from './types'
 import { rubble } from './rubble'
 
-export function course(root: T.Group, c: Course, world: World) {
+export function course(root: T.Group, c: Course, world: World, islandGate?: string) {
   const { top_z: z, half_width: w, runup, runout } = c.deck
   const s = world.skins,
     white = '#ffffff',
     random = rubble(c.seed)
+  const movingSupports = new T.Group()
+  root.add(movingSupports)
   const bodies = new Map<string, T.Group>(),
     supports: (() => void)[] = []
   const materials = new Map<string, T.MeshStandardMaterial>()
@@ -62,8 +64,10 @@ export function course(root: T.Group, c: Course, world: World) {
       }
     }
   }
-  const water = part(new T.PlaneGeometry(c.finish_x + 30, 30), world.water, c.finish_x / 2, 0, c.water_z)
-  water.castShadow = false
+  const water = islandGate
+    ? null
+    : part(new T.PlaneGeometry(c.finish_x + 30, 30), world.water, c.finish_x / 2, 0, c.water_z)
+  if (water) water.castShadow = false
   deck((runup - 0.2) / 2, runup + 0.2)
   deck(c.finish_x + runout / 2, runout)
   for (const x of [0, c.finish_x]) {
@@ -186,7 +190,7 @@ export function course(root: T.Group, c: Course, world: World) {
             const ball = moving(p + 'ball' + j)
             part(new T.SphereGeometry(0.07, 32, 24), color, 0, 0, 0, ball)
             part(new T.TorusGeometry(0.069, 0.0015, 8, 40), s.finish, 0, 0, 0, ball)
-            const rope = part(cylinder(0.002, 0.24), s.deck, bx, 0, z + 0.25)
+            const rope = part(cylinder(0.002, 0.24), s.deck, bx, 0, z + 0.25, movingSupports)
             supports.push(() => {
               rope.position.y = ball.position.y
             })
@@ -197,7 +201,7 @@ export function course(root: T.Group, c: Course, world: World) {
               y = (j % 2 ? -1 : 1) * (w + 0.105)
             box(0, 0, 0, 0.1, 0.04, 0.14, color, paddle, 0.004)
             box(bx, y, z + 0.06, 0.08, 0.068, 0.17, s.deck, root, 0.005)
-            const rod = box(bx, y, z + 0.07, 0.018, 1, 0.018, s.deck)
+            const rod = box(bx, y, z + 0.07, 0.018, 1, 0.018, s.deck, movingSupports)
             supports.push(() => {
               rod.position.y = (y + paddle.position.y) / 2
               rod.scale.y = Math.abs(y - paddle.position.y)
@@ -208,7 +212,7 @@ export function course(root: T.Group, c: Course, world: World) {
     start += l
   })
   const overlay = new T.Group()
-  if (world.pool) {
+  if (world.pool && !islandGate) {
     const lines = new T.LineBasicMaterial({
       color: 0x152038,
       depthTest: false,
@@ -232,5 +236,5 @@ export function course(root: T.Group, c: Course, world: World) {
     overlay.visible = false
     root.add(overlay)
   }
-  return { bodies, supports, overlay, animate: pool(root, c, world, water, bodies) }
+  return { bodies, supports, overlay, animate: pool(root, c, world, water, bodies, islandGate) }
 }
