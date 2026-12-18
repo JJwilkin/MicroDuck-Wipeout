@@ -1,0 +1,58 @@
+# Splash course game
+
+A three.js game where a person drives the Microduck through the same 99 courses
+the pilots are tested on (30 drills, 60 random, 9 gauntlets). The physics is
+MuJoCo 4.2.0 compiled to WebAssembly (`@mujoco/mujoco`), running Pollen's
+velstand walking policy and the BAM servo model, as `duck_rl/sim.py` does.
+
+| File | What it is |
+| --- | --- |
+| `index.html`, `app.js` | Page, three.js view, input, HUD and run recording |
+| `ducksim.js` | Port of `duck_rl/sim.py`, Pollen's `infer_policy.py` and the BAM controller |
+| `scoring.js` | Port of `duck_rl/scoring.py` |
+| `mujoco.js`, `mujoco.wasm` | `@mujoco/mujoco` 4.2.0, single-threaded build |
+| `duck.json` | Robot MJCF with BAM edits baked in, collision hulls, BAM parameters, policy weights |
+| `duckmesh.json` | The duck's visual meshes, decimated, one per body |
+| `scenes.json`, `courses.json` | Each course's MuJoCo scene and data, with dodge-v2's result as the rival |
+| `tools/` | `export.py`, `visual.py`, `pack.py` rebuild the data files; `ref.py` writes a Python reference rollout |
+
+## How close it is to the Python sim
+
+- The exported robot keeps only the collision hulls (the same 64-vertex hulls
+  MuJoCo builds). Against the full model in Python the trunk pose agrees to
+  1e-12 on the first step.
+- With the same command-delay draws, the JavaScript sim agrees with Python to
+  about 1e-6 for the first 0.2 s. After that the two drift apart the way any two
+  runs of this contact-rich sim do (two Python runs differ by millimetres after 1 s).
+- In the game the command delay is drawn with `Math.random`, so runs are not
+  reproducible from a seed.
+
+## Runs
+
+Each run is one row: the `collect.py` columns plus `course`, `path`
+(`[t, x, y, z, yaw]` at 10 Hz, ended the way `run_course` ends a run) and
+`commands` (`[vx, vy, wz]` sent to the walker, one per path sample).
+
+## Jump and sprint (2026-12-18)
+
+- Space jumps, Shift+W sprints (gamepad: A, right bumper). Each is its own policy, swapped in `DuckSim.use(name)`:
+  walk = `velstand.onnx`, jump = `jump-run1-r250.onnx`, sprint = `dash-run2-r250.onnx`.
+  `python tools/policies.py duck.json walk=<onnx> jump=<onnx> sprint=<onnx>` packs them into `duck.json`.
+- The jump policy only holds the duck for one jump, so the game hands back to walk/sprint as soon as a
+  flight of 60 ms or more has landed (or after 2 s). Left in charge it falls.
+- Sprint uses dash round 250, not 500: jumping out of a round-500 sprint fell 3 of 10, round 250 fell 0 of 10.
+  Sprint cannot sidestep, reverse or turn in place.
+- S sends -0.5 m/s, because the walker stands still at -0.3.
+- Run rows gained `skills` (policy per 10 Hz sample), `jumps` (press times, s), `jump_count`, `sprinted`,
+  `policies` (name to source onnx).
+
+## Trail walk (2026-12-18, later)
+
+- `trail-run1-r250.onnx` now drives whenever |vx| >= 0.2: W = 0.35 command (0.30 m/s), Shift+W = 0.8 (0.51 m/s),
+  S = -0.5. Velstand (`walk`) only stands, turns on the spot and sidesteps, which trail cannot do. Dash is no longer packed.
+  `python tools/policies.py duck.json walk=velstand.onnx trail=trail-run1-r250.onnx jump=jump-run1-r250.onnx`
+- `sprinted` is now a flag set while Shift is held; `skills` holds walk / trail / jump per sample.
+- Jump clearance (10 takes each, flat): from a trail walk 52 mm, from a trail sprint 44 mm, 0 falls.
+  From standing still 4 of 10 fall, with either walker. Jumping while reversing falls 9 of 10.
+- Random 0.8 s command switches for 20 s tip the duck in 8 to 11 of 20 runs with every policy mix tried,
+  so abrupt reversals are a walker limit, not a handoff problem.

@@ -56,8 +56,8 @@ closely, because a viewer must see what the duck actually hits):
 
 ## Replay
 
-One run of one or more ducks on one course, sampled at a fixed rate (`hz`, 60 for recorded
-runs). The same structure is streamed frame by frame during live play.
+One run of one or more ducks on one course, sampled at a fixed rate (`hz`; recorded runs use 50, the
+robot's control rate). The same structure is streamed frame by frame during live play.
 
 - `course`: the full `CourseSpec`, embedded, so a replay is self-contained.
 - `ducks[]`: `id`, `label`, `build` (`body`, `skills`, `pilot`), `color` (a variant name),
@@ -82,8 +82,8 @@ Event types:
 | `jump` | Both feet leave the deck | `pos` |
 | `land` | A foot touches down after a jump | `pos`, `speed` |
 | `hit` | An obstacle strikes the duck | `body`, `pos`, `speed` |
-| `fall` | The trunk drops to within 7 cm of the deck: the duck is down | `pos` |
-| `splash` | The duck enters the water | `pos`, `speed` |
+| `fall` | The trunk drops to within 7 cm of the deck while still on it: the duck is down | `pos` |
+| `splash` | The trunk reaches the water surface | `pos`, `speed` |
 | `finish` | The trunk crosses `finish_x` | `pos` |
 | `timeout` | The time limit ran out | |
 
@@ -94,3 +94,11 @@ The stock duck's bodies, in order: `trunk_base`, `yaw2roll`, `hip_l`, `upper_leg
 `leg_left`, `ankle_left`, `cable_guide`, `neck_pitch`, `yaw_bearing_surface`,
 `bottom_head_shell`, `jaw`, `yaw2roll_2`, `hip_l_2`, `upper_leg_right`, `leg_right`,
 `ankle_right`. Gear variants add bodies; always read the list from the replay.
+
+The simulation has no water. A duck that leaves the deck falls freely through `water_z`, and
+recording stops when its trunk is 12 cm under the surface, or 2 s after the run is decided.
+The renderer hides what is under the surface with the splash. A `hit` can follow a `fall`:
+obstacles keep moving and may strike a downed duck.
+
+`speed` on a `hit` is the closing speed between the obstacle's surface and the duck's trunk at
+the contact point; on a `splash` it is the trunk's speed.
