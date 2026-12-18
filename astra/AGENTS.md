@@ -22,8 +22,9 @@ effects, cameras, audio and trailers. You build nothing that can change a score.
 | `astra/art-board/` | Concept images and the art board |
 | `astra/TASKS.md` | Status and PR columns only |
 | `media/` | Trailers and reels |
+| `site/`, and in `sim/web/` only `index.html` plus presentation code in `app.js` | Site UI, only for task UI (see `prompts/UI-site.md`) |
 
-Never edit `sim/`, `server/`, `tools/`, `contracts/`, `astra/context/` or `astra/fixtures/`. If a contract or
+Never edit `sim/` (except the `sim/web/` page design the table above allows for task UI), `server/`, `tools/`, `contracts/`, `astra/context/` or `astra/fixtures/`. If a contract or
 context file is wrong or missing something you need, say so in the pull request instead of
 working around it.
 

@@ -18,6 +18,7 @@ You may edit only the Status and PR columns of this file.
 | G8 | Post-processing and quality tiers | `prompts/G8-post.md` | W1 is `in review` or `done` | in review | [#12](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/12) |
 | G9 | Audio | `prompts/G9-audio.md` | G5 is `in review` or `done` | in review | [#13](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/13) |
 | HUD | In-run HUD and results card | `prompts/HUD.md` | G1 is `in review` or `done` | in review | [#14](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/14) |
+| UI | Pool party design for the Watch and Play pages | `prompts/UI-site.md` | `site/index.html` exists on `main` | todo | |
 | TR | Launch trailer from fixture replays | `prompts/TR-trailer.md` | W1, G5 and G6 are `done` | todo | |
 
 More worlds are added as rows that use `prompts/world-template.md`.
