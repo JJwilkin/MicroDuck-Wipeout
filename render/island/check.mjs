@@ -18,7 +18,23 @@ try {
     await page.waitForSelector('#result')
     return page.locator('#resultName, #verdict, #stats, #continue').allTextContents()
   }
+  await page.getByText('World 01 · Live local races', { exact: true }).waitFor()
   await page.click('#go')
+  await page.waitForSelector('body[data-mode=follow]')
+  await page.keyboard.press('f')
+  await page.waitForSelector('body[data-mode=free]')
+  const stamp = await page.locator('#source').textContent()
+  await page.waitForFunction((previous) => document.querySelector('#source').textContent !== previous, stamp)
+  await page.click('#nextDuck')
+  await page.waitForSelector('body[data-mode=follow]')
+  assert.deepEqual(await page.locator('#watching,#lock').allTextContents(), [
+    '02 · Coral Steps',
+    'Free camera',
+  ])
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('body[data-mode=map]')
+  await page.click('#scores')
+  await page.locator('#table button').first().click()
   assert.deepEqual(await finish(), [
     'Spin Pier · Dodger v2',
     'Finish!',

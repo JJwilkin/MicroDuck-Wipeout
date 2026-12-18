@@ -14,6 +14,26 @@ export const cameras = ['chase', 'side', 'overhead', 'obstacle', 'finish', 'auto
 export type Camera = (typeof cameras)[number]
 const up = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2)
 
+export function appendFrame(r: Replay, f: Frame) {
+  if (!Number.isFinite(f.t) || f.t <= (r.frames.t.at(-1) ?? -1))
+    throw Error('Append in time order to one replay')
+  const a = r.frames
+  if (
+    f.ducks.length !== r.ducks.length ||
+    f.ducks.some((p, i) => p.length !== 7 * r.ducks[i].bodies.length || !p.every(Number.isFinite)) ||
+    f.obstacles.length !== 7 * r.obstacles.length ||
+    !f.obstacles.every(Number.isFinite)
+  )
+    throw Error('Incomplete live poses')
+  a.t.push(f.t)
+  a.obstacles.push(f.obstacles)
+  f.ducks.forEach((row, i) => {
+    a.ducks[i].push(row)
+    a.skill?.[i].push(f.skill?.[i] ?? '')
+  })
+  r.events.push(...(f.events ?? []))
+}
+
 export function bracket(times: number[], t: number) {
   let lo = 0,
     hi = times.length - 1
@@ -301,24 +321,8 @@ export async function createRenderer(
     draw(time)
   }
   function pushFrame(f: Frame) {
-    if (runs.length !== 1 || f.t <= duration || !Number.isFinite(f.t))
-      throw Error('Append in time order to one replay')
-    const r = runs[0],
-      a = r.frames
-    if (
-      f.ducks.length !== r.ducks.length ||
-      f.ducks.some((p, i) => p.length !== 7 * r.ducks[i].bodies.length || !p.every(Number.isFinite)) ||
-      f.obstacles.length !== 7 * r.obstacles.length ||
-      !f.obstacles.every(Number.isFinite)
-    )
-      throw Error('Incomplete live poses')
-    a.t.push(f.t)
-    a.obstacles.push(f.obstacles)
-    f.ducks.forEach((row, i) => {
-      a.ducks[i].push(row)
-      a.skill?.[i].push(f.skill?.[i] ?? '')
-    })
-    r.events.push(...(f.events ?? []))
+    if (runs.length !== 1) throw Error('Append in time order to one replay')
+    appendFrame(runs[0], f)
     const prev = duration
     duration = f.t
     draw(duration)

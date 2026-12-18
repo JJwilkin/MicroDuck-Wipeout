@@ -14,7 +14,11 @@ pnpm render:turntable --out preview
 
 ## Pool Party Island
 
-Open `/island/` on the dev server. Drag to orbit, scroll or pinch to zoom, and pick any numbered gate. **Watch run** follows the duck. **Next** takes you to the next start across the same pool. Use `/island/?course=8` to select the finale. Reduced motion skips flights.
+Open `/island/` on the dev server. Each track runs a separate unranked time trial on this device. The simulation worker in `sim/web/island-worker.js` streams new poses and events from MuJoCo. Each attempt starts with a fresh seed. Races pause while the tab is hidden. If the worker fails, **Recorded demo** identifies the fallback.
+
+Drag to orbit the map. Pick a gate and **Follow duck** to join a run in progress. The arrows switch tracks. Use `/island/?course=8` to select the finale. Reduced motion skips flights.
+
+**Free camera** or **F** releases the camera. Drag to look, use **WASD** to fly, **Q/E** to descend or rise, and **Shift** to move faster. On touchscreens use the stick and height buttons. Select a deck or press **F** to follow again. **Escape** returns to the map.
 
 **Benchmark** lists the recorded results by track. Select a pilot or choose **Tour all eight**. **Open my run** accepts one scored stock duck in a matching `.replay.json` file. The comparison stays in the tab and does not verify or submit scores. Run `node island/check.mjs` to check the map, course transition and local comparison.
 

@@ -521,3 +521,143 @@ dialog p {
     font-size: 15px;
   }
 }
+#roam {
+  background: var(--yellow);
+  color: var(--navy);
+}
+body:not([data-mode='map']) #roam,
+body:not([data-mode='free']):not([data-mode='follow']) #spectate,
+body:is([data-mode='free'], [data-mode='follow']) :is(#status, #controls),
+body:not([data-mode='free']) #instructions,
+#flightPad {
+  display: none;
+}
+#instructions {
+  position: fixed;
+  bottom: calc(var(--bottom) + 92px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #113953e6;
+  color: white;
+  padding: 9px 16px;
+  border-radius: 13px;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#spectate {
+  padding: 10px;
+  gap: 10px;
+}
+#spectate div {
+  min-width: 185px;
+  text-align: center;
+}
+#spectate strong {
+  font:
+    21px Lilita,
+    system-ui;
+}
+#spectate button:not(.gold) {
+  font-size: 24px;
+}
+#spectate small {
+  letter-spacing: 0.75px;
+}
+body:is([data-mode='map'], [data-mode='free'], [data-mode='follow']) #sound {
+  display: none;
+}
+@media (max-width: 1000px) {
+  #roam span {
+    display: none;
+  }
+  #roam {
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (max-width: 760px) {
+  #spectate {
+    width: min(96vw, 410px);
+    padding: 7px;
+    gap: 5px;
+  }
+  #spectate div {
+    flex: 1;
+    min-width: 0;
+  }
+  #spectate strong {
+    font-size: 16px;
+  }
+  #spectate small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  #spectate .gold {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  #instructions {
+    font-size: 11px;
+  }
+  .island {
+    font-size: 19px;
+  }
+  .island small {
+    letter-spacing: 0.3px;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  body[data-mode='free'] #flightPad {
+    display: grid;
+    position: fixed;
+    left: 5%;
+    right: 5%;
+    bottom: calc(var(--bottom) + 90px);
+    grid-template-columns: 1fr 50px;
+    gap: 8px;
+    align-items: center;
+    pointer-events: none;
+  }
+  #flightPad > * {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  #flightPad button {
+    background: #103955dc;
+    color: white;
+    font-size: 22px;
+  }
+  #stick {
+    display: grid;
+    place-items: center;
+    grid-row: span 2;
+    width: 98px;
+    height: 98px;
+    border-radius: 50%;
+    border: 2px solid #ffffffe0;
+    background: #10395582;
+  }
+  #stick i {
+    width: 38px;
+    height: 38px;
+    background: var(--yellow);
+    border-radius: 50%;
+  }
+  #instructions {
+    display: none;
+  }
+}
+
+body[data-mode='flight'] :is(#status, #sound) {
+  display: none;
+}
+@media (max-width: 360px) {
+  .island small {
+    font-size: 8px;
+  }
+  .island {
+    font-size: 17px;
+  }
+}

@@ -1,13 +1,14 @@
+import { freeCamera } from './free'
 import { lane } from '../race'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { bracket, pose, trackingPoint } from '../renderer'
+import { appendFrame, bracket, pose, trackingPoint } from '../renderer'
 import { course } from '../course'
 import { effects } from '../effects'
 import { loadDuck } from '../duck'
 import { soundtrack } from '../sound'
-import type { Replay } from '../types'
+import type { Replay, Frame } from '../types'
 import world from '../../worlds/pool-party/world.json'
 import { resort } from './resort'
 
@@ -111,7 +112,7 @@ const tracks = config.map(([, name, x, y, rotation], i) => {
   pin.className = 'pin'
   pin.textContent = String(i + 1)
   pin.setAttribute('aria-label', 'Course ' + (i + 1) + ' · ' + name)
-  pin.onclick = () => (i === index ? start(i) : choose(i))
+  pin.onclick = () => (i === index ? watch(i) : choose(i))
   $('pins').append(pin)
   const anchor = point(-0.16)
   const location = new T.Vector3(anchor.x, 0.54, -anchor.y)
@@ -133,9 +134,75 @@ const tracks = config.map(([, name, x, y, rotation], i) => {
     pin,
     end,
     label,
+    fx: effects(group, world),
     gateOpacity: 1,
+    time: 0,
+    heat: 0,
+    received: 0,
+    feed: undefined as Replay | undefined,
   }
 })
+const courseKey = ({ version, deck, segments, water_z, finish_x, time_limit_s, seed }: Replay['course']) =>
+  JSON.stringify([
+    version,
+    deck.top_z,
+    deck.half_width,
+    deck.runup,
+    deck.runout,
+    water_z,
+    finish_x,
+    time_limit_s,
+    seed,
+    segments.map((s) => [s.type, s.length, s.size ?? 0, s.count ?? 0, s.rate ?? 0]),
+  ])
+
+let demo = false
+function localRaces() {
+  const worker = new Worker(new URL('../../sim/web/island-worker.js', import.meta.url), { type: 'module' })
+  const fallback = (reason: string) => {
+    console.warn('Local races unavailable', reason)
+    worker.terminate()
+    demo = true
+    for (const t of tracks) t.feed = undefined
+    $('world').textContent = 'World 01 · Recorded demo'
+    $('detail').textContent = 'Recorded demo · ' + active.label
+  }
+  worker.onerror = (e) => fallback(e.message)
+  worker.onmessage = ({ data }: { data: { index: number; run?: Replay; frame?: Frame; error?: string } }) => {
+    if (data.error) return fallback(data.error)
+    const { index: i, run, frame } = data,
+      t = tracks[i]
+    if (run) {
+      const original = runs[i]
+      if (
+        courseKey(run.course) !== courseKey(original.course) ||
+        JSON.stringify(run.ducks[0].bodies) !== JSON.stringify(original.ducks[0].bodies) ||
+        JSON.stringify(run.obstacles) !== JSON.stringify(original.obstacles)
+      )
+        return fallback('Incompatible course ' + run.course.name)
+      if (t === active && (mode === 'follow' || flight?.to === 'follow') && !reduced.matches) {
+        resetEye.copy(camera.position)
+        resetFocus.copy(focus)
+        resetAt = performance.now()
+      }
+      t.feed = run
+      t.heat++
+      t.time = 0
+      t.received = performance.now()
+    } else if (frame && t.feed) {
+      try {
+        appendFrame(t.feed, frame)
+      } catch (error) {
+        return fallback(String(error))
+      }
+      t.received = performance.now()
+    }
+  }
+  worker.postMessage(runs.map((run) => run.course.name))
+  document.addEventListener('visibilitychange', () =>
+    worker.postMessage(document.hidden ? 'pause' : 'resume'),
+  )
+}
 const route = tracks.slice(1).map((next, i) => {
   const a = tracks[i].point(tracks[i].run.course.finish_x + 0.39),
     b = next.point(-0.31)
@@ -154,8 +221,6 @@ const route = tracks.slice(1).map((next, i) => {
   return [a, ...via.map(([x, y]) => new T.Vector3(x, y, 0)), b]
 })
 const water = resort(root, route)
-const fxRoot = new T.Group(),
-  fx = effects(fxRoot, world)
 let index = 0,
   active = tracks[0],
   elapsed = 0,
@@ -163,6 +228,39 @@ let index = 0,
   muted = true,
   tour = false
 let mode = 'map'
+let resetAt = -Infinity
+const resetEye = new T.Vector3(),
+  resetFocus = new T.Vector3()
+const free = freeCamera(camera, canvas, () => mode === 'free' && !board.open)
+function rememberMap() {
+  mapEye.copy(camera.position)
+  mapCenter.copy(orbit.target)
+}
+function roam() {
+  if (mode === 'map') rememberMap()
+  camera.getWorldDirection(focus).add(camera.position)
+  flight = undefined
+  tour = false
+  play(false)
+  setMode('free')
+  canvas.focus()
+}
+function watch(i = index) {
+  resetAt = -Infinity
+  view.value = 'Chase'
+  if (mode === 'map') rememberMap()
+  const transfer = mode === 'follow' || mode === 'free'
+  choose(i)
+  tour = false
+  fly('follow', transfer)
+}
+function toggleCamera() {
+  if (mode === 'free') watch()
+  else roam()
+}
+$('lock').onclick = $('roam').onclick = toggleCamera
+$('nextDuck').onclick = () => watch(index + 1)
+$('previousDuck').onclick = () => watch(index - 1)
 const seen = new Set<number>()
 const params = new URLSearchParams(location.search)
 const mapEye = new T.Vector3(),
@@ -210,15 +308,10 @@ function choose(i: number) {
   $('name').textContent = active.name
   $('number').textContent = 'Course ' + number(index) + ' / ' + number(tracks.length - 1)
   $('detail').textContent =
-    active.label +
-    ' · ' +
-    count +
-    (count === 1 ? ' obstacle' : ' obstacles') +
-    ' · ' +
-    r.course.time_limit_s +
-    ' s limit'
+    count + (count === 1 ? ' obstacle' : ' obstacles') + ' · ' + r.course.time_limit_s + ' s limit'
   $('current').textContent = number(index) + ' · ' + active.name
-  $('pilot').textContent = active.label
+  $('pilot').textContent = 'Replay · ' + active.label
+  $('watching').textContent = number(index) + ' · ' + active.name
   seek.max = String(active.end)
   tracks.forEach((t, j) => t.pin.setAttribute('aria-current', String(index === j)))
   params.set('course', String(index + 1))
@@ -232,7 +325,11 @@ function choose(i: number) {
   }
 }
 function setMode(next: string) {
+  free.release()
   mode = document.body.dataset.mode = next
+  $('lock').textContent = mode === 'free' ? 'Follow duck' : 'Free camera'
+  camera.near = mode === 'free' ? 0.018 : 0.38
+  camera.updateProjectionMatrix()
   orbit.enabled = mode === 'map'
   $('result').hidden = mode !== 'result'
 }
@@ -245,7 +342,10 @@ const eye = new T.Vector3(),
   look = new T.Vector3()
 let progress = 0
 function follow() {
-  const local = trackingPoint(active.run, elapsed, 0)
+  const spectator = mode === 'follow' || flight?.to === 'follow'
+  const local = spectator
+    ? trackingPoint(active.feed ?? active.run, active.time, 0)
+    : trackingPoint(active.run, elapsed, 0)
   progress = local.x
   const offset =
     view.value === 'Side'
@@ -262,9 +362,16 @@ function follow() {
   for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
 }
 let flight:
-  | { from: T.Vector3; target: T.Vector3; start: number; duration: number; back: boolean; lift: number }
+  | {
+      from: T.Vector3
+      target: T.Vector3
+      start: number
+      duration: number
+      to: 'map' | 'follow' | 'run'
+      lift: number
+    }
   | undefined
-function fly(back = false, transfer = false) {
+function fly(to: 'map' | 'follow' | 'run', transfer = false) {
   const target = mode === 'map' ? orbit.target.clone() : focus.clone()
   const from = camera.position.clone().sub(target)
   flight = {
@@ -272,7 +379,7 @@ function fly(back = false, transfer = false) {
     target,
     start: performance.now(),
     duration: reduced.matches ? 0 : transfer ? 2300 : 1600,
-    back,
+    to,
     lift: transfer ? 2.2 : 0.46,
   }
   setMode('flight')
@@ -280,8 +387,9 @@ function fly(back = false, transfer = false) {
 }
 function move(now: number) {
   if (!flight) return
-  const { from, target, start, duration, back, lift } = flight
-  const u = duration ? Math.min(1, (now - start) / duration) : 1
+  const { from, target, start, duration, to, lift } = flight
+  const back = to === 'map'
+  const u = duration ? T.MathUtils.clamp((now - start) / duration, 0, 1) : 1
   const k = u * u * u * (10 + u * (-15 + u * 6))
   follow()
   focus.lerpVectors(target, back ? mapCenter : look, k)
@@ -304,26 +412,22 @@ function move(now: number) {
       setMode('map')
       orbit.update()
     } else {
-      setMode('run')
-      play(true)
+      setMode(to)
+      play(to === 'run')
     }
   }
 }
 function start(i = index) {
   const transfer = mode !== 'map'
-  if (!transfer) {
-    mapEye.copy(camera.position)
-    mapCenter.copy(orbit.target)
-  }
+  if (!transfer) rememberMap()
   choose(i)
   elapsed = 0
-  active.group.add(fxRoot)
   audio.load(active.run)
-  fly(false, transfer)
+  fly('run', transfer)
 }
 function home() {
   tour = false
-  fly(true)
+  fly('map')
 }
 let finishedAt = 0
 function finish(now: number) {
@@ -359,6 +463,7 @@ function next() {
 function openBoard() {
   if (mode === 'flight') return
   play(false)
+  free.release()
   tour = false
   $('count').textContent = seen.size + ' of ' + tracks.length + ' runs viewed'
   board.showModal()
@@ -412,27 +517,6 @@ runFile.onchange = async () => {
     const i = runs.findIndex((r) => r.course.name === run.course.name)
     if (i < 0) throw Error('This course is outside the eight island tracks.')
     const original = runs[i]
-    const courseKey = ({
-      version,
-      deck,
-      segments,
-      water_z,
-      finish_x,
-      time_limit_s,
-      seed,
-    }: Replay['course']) =>
-      JSON.stringify([
-        version,
-        deck.top_z,
-        deck.half_width,
-        deck.runup,
-        deck.runout,
-        water_z,
-        finish_x,
-        time_limit_s,
-        seed,
-        segments.map((s) => [s.type, s.length, s.size ?? 0, s.count ?? 0, s.rate ?? 0]),
-      ])
     if (courseKey(original.course) !== courseKey(run.course))
       throw Error('The course geometry or rules differ from this track.')
     const f = run.frames,
@@ -494,7 +578,7 @@ $('tour').onclick = () => {
   tour = true
   start(0)
 }
-$('go').onclick = () => start()
+$('go').onclick = () => watch()
 $('prev').onclick = () => choose(index - 1)
 $('next').onclick = () => choose(index + 1)
 $('toggle').onclick = () => play(!playing)
@@ -527,11 +611,17 @@ for (const key of ['plus', 'minus'])
   }
 document.addEventListener('keydown', (e) => {
   if (board.open || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
-  if (e.key === 'Escape' && mode !== 'map') home()
+  if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && ['map', 'free', 'follow'].includes(mode))
+    return toggleCamera()
+  if (e.key === 'Escape' && mode !== 'map') return home()
+  if (mode === 'follow' || mode === 'free') {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') watch(index + (e.key === 'ArrowLeft' ? -1 : 1))
+    return
+  }
   if (e.target instanceof HTMLButtonElement && [' ', 'Enter'].includes(e.key)) return
   if (mode === 'map') {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') choose(index + (e.key === 'ArrowLeft' ? -1 : 1))
-    if (e.key === 'Enter') start()
+    if (e.key === 'Enter') watch()
   } else if (mode === 'run' && e.key === ' ') {
     e.preventDefault()
     play(!playing)
@@ -542,7 +632,7 @@ const ray = new T.Raycaster(),
   down = new T.Vector2()
 canvas.addEventListener('pointerdown', (e) => down.set(e.clientX, e.clientY))
 canvas.addEventListener('pointerup', (e) => {
-  if (mode !== 'map' || down.distanceTo(new T.Vector2(e.clientX, e.clientY)) > 6) return
+  if ((mode !== 'map' && mode !== 'free') || down.distanceTo(new T.Vector2(e.clientX, e.clientY)) > 6) return
   ray.setFromCamera(
     new T.Vector2((2 * e.clientX) / canvas.clientWidth - 1, 1 - (2 * e.clientY) / canvas.clientHeight),
     camera,
@@ -553,7 +643,7 @@ canvas.addEventListener('pointerup', (e) => {
     const p = point.clone().sub(t.offset).applyAxisAngle(axis, -t.rotation)
     return p.x > -0.27 && p.x < t.run.course.finish_x + 0.37 && Math.abs(p.z) < 0.34
   })
-  if (i >= 0) choose(i)
+  if (i >= 0) mode === 'free' ? watch(i) : choose(i)
 })
 choose(tracks[Number(params.get('course')) - 1] ? Number(params.get('course')) - 1 : 0)
 audio.load(active.run)
@@ -564,6 +654,36 @@ function tick(now: number) {
   last = now
   if (!reduced.matches || mode !== 'map') clock += dt
   water.value = clock
+  for (const [i, t] of tracks.entries()) {
+    if (t.feed) {
+      const latest = t.feed.frames.t.at(-1)!
+      t.time = Math.max(0, Math.min(latest - 0.04, Math.max(latest - 0.12, t.time + dt)))
+    } else t.time = demo ? (clock + i * 0.91) % t.end : 0
+  }
+  if (mode === 'map' && tracks.every((t) => t.feed)) {
+    const title = tracks.every((t) => now - t.received < 1500)
+      ? 'World 01 · Live local races'
+      : 'World 01 · Waiting for frames'
+    if ($('world').textContent !== title) $('world').textContent = title
+  }
+  if (mode === 'follow' || mode === 'free') {
+    const event = active.feed?.events.find(
+      (e) => e.t <= active.time && ['finish', 'fall', 'splash', 'timeout'].includes(e.type),
+    )
+    const label = event
+      ? ({ finish: 'Finish', fall: 'Fall', splash: 'Splash', timeout: 'Time up' } as Record<string, string>)[
+          event.type
+        ]
+      : 'Heat ' + active.heat
+    const title = active.feed
+      ? now - active.received < 1500
+        ? 'Live · ' + label + ' · ' + (event?.t ?? active.time).toFixed(1) + ' s'
+        : 'Waiting for frames'
+      : demo
+        ? 'Recorded demo'
+        : 'Starting races'
+    if ($('source').textContent !== title) $('source').textContent = title
+  }
   if (mode === 'flight') move(now)
   if (mode === 'map') {
     shift.subVectors(destination, orbit.target).multiplyScalar(reduced.matches ? 1 : 1 - Math.exp(-dt * 5))
@@ -571,40 +691,49 @@ function tick(now: number) {
     camera.position.add(shift)
     orbit.update()
     pins()
+  } else if (mode === 'free') {
+    free.update(dt)
+    camera.getWorldDirection(focus).add(camera.position)
   } else {
     if (playing) elapsed = Math.min(active.end, elapsed + dt)
     if (mode !== 'flight') {
       follow()
-      focus.copy(look)
-      camera.position.copy(eye)
-      camera.lookAt(look)
+      // Ease back to the next start without taking the controls away between heats.
+      const k = mode === 'follow' ? T.MathUtils.smoothstep(now - resetAt, 0, 880) : 1
+      focus.lerpVectors(resetFocus, look, k)
+      camera.position.lerpVectors(resetEye, eye, k)
+      camera.position.y += Math.sin(k * Math.PI) * 0.54
+      camera.lookAt(focus)
     }
     if (mode === 'run' && elapsed >= active.end) finish(now)
     if (mode === 'result' && tour && now - finishedAt > 2200) next()
     seek.value = String(elapsed)
     $('timer').textContent = elapsed.toFixed(2) + ' s'
   }
-  for (const [i, t] of tracks.entries()) {
-    const live = t === active && mode !== 'map'
-    const time = live ? elapsed : (clock + i * 0.91) % t.end
-    const f = t.run.frames,
+  const replay = mode === 'run' || mode === 'result' || flight?.to === 'run'
+  for (const t of tracks) {
+    const selected = t === active
+    const showingReplay = selected && replay
+    const time = showingReplay ? elapsed : t.time
+    const shown = showingReplay ? t.run : (t.feed ?? t.run)
+    const f = shown.frames,
       at = bracket(f.t, time)
     pose(t.obstacles, f.obstacles, at)
     t.built.supports.forEach((fn) => fn())
-    // Leave the runner in view while the camera lifts away from a finish.
-    if (live || (mode !== 'flight' && !seen.has(i))) pose(t.ducks, f.ducks[0], live ? at : bracket(f.t, 0))
+    pose(t.ducks, f.ducks[0], at)
     // Fade the start arch before the chase camera crosses it. Restore it from above.
-    if (live && view.value === 'Chase') t.gateOpacity = 1 - T.MathUtils.smoothstep(progress, 0.1, 0.23)
+    if (selected && (replay || mode === 'follow' || flight?.to === 'follow') && view.value === 'Chase')
+      t.gateOpacity = 1 - T.MathUtils.smoothstep(progress, 0.1, 0.23)
     else if (!flight) t.gateOpacity = 1
     const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y, 1.35, 2.1))
     t.built.animate?.(time, 0, 'island', opacity)
+    t.fx([shown], time, 1)
   }
-  fxRoot.visible = mode !== 'map'
-  if (fxRoot.visible) fx([active.run], elapsed, 1)
   audio.sync(elapsed, playing, 1)
   renderer.render(scene, camera)
   requestAnimationFrame(tick)
 }
 tick(last)
+localRaces()
 $('loading').hidden = true
 $<HTMLButtonElement>('go').disabled = false

@@ -4,11 +4,13 @@
 
 ![Eight numbered tracks around one pool](preview/island.jpg)
 
-[Island walkthrough](preview/island.mp4) · [Chase camera](preview/island-chase.jpg) · [Phone](preview/island-phone.jpg)
+[Live walkthrough](preview/island.mp4) · [Free camera](preview/island-free.jpg) · [Chase camera](preview/island-chase.jpg) · [Phone](preview/island-phone.jpg)
 
-Start `pnpm dev` in `render/` and open `/island/`. Follow the buoys from Spin Pier to Summit Circuit or choose any gate. Drag to explore, then select **Watch run**. The camera rises over the water to the next start when you choose **Next course**. **Benchmark → Tour all eight** follows the full route automatically.
+Start `pnpm dev` in `render/` and open `/island/`. Eight local time trials run simultaneously. Choose a gate and **Follow duck** to join a heat already underway. The arrows take you to another track while the other ducks keep racing.
 
-Each gate keeps its own recorded course geometry, timing and score. The buoys mark the route between missions. Live steering remains in the simulator. For a direct comparison, choose one of three pilots on Twin Beams or load a matching scored replay with **Open my run**. The island uses eight fixture courses, separate from the 12-course Cup below.
+Press **F** to fly freely. Drag to look, move with **WASD**, change height with **Q/E** and hold **Shift** for speed. Tap a track to follow its duck or press **Escape** to return to the map. Touch controls work on phones.
+
+Live attempts use the browser simulator and stay unranked. **Benchmark** holds the scored recordings. Choose a pilot, compare a local replay or use **Tour all eight** to follow the whole route. The island uses eight courses, separate from the 12-course Cup below.
 
 ## Competition and spectating
 
