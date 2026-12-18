@@ -1,4 +1,5 @@
 import { $, copy } from './shared'
+import { duckRuns, isReplay, arenaReplay } from './arena'
 import { loadSeason, element, avatar, badges, profile, type Duck } from './season'
 import badge from './badge.svg?no-inline'
 import type { World } from '../render/types'
@@ -70,7 +71,10 @@ async function show() {
     help.href = 'https://github.com/JJwilkin/MicroDuck-Wipeout/blob/main/contracts/duck-file.md'
     $('explain').append(element('br'), help)
   }
-  if (duck.status !== 'scored') return
+  if (duck.status !== 'scored') {
+    if (duck.status !== 'rejected' && !sample) await live(duck)
+    return
+  }
 
   $('performance').hidden = false
   $('points').textContent = '#' + duck.rank + ' · ' + duck.points + ' pts'
@@ -94,6 +98,25 @@ async function show() {
   }
   if (!duck.weak_spots.length) $('weak').textContent = 'No weak spots recorded.'
   await highlights(duck)
+}
+
+// While a duck races, list each finished run as a link to the Watch page and refresh.
+async function live(duck: Duck) {
+  const page = await duckRuns(duck.id).catch(() => null)
+  if (page?.queue_position && duck.status === 'found')
+    $('explain').append(element('br'), 'Place in the queue: ' + page.queue_position + '.')
+  if (page?.runs.length) {
+    const list = element('ol', '', 'runs')
+    for (const run of page.runs) {
+      const link = element('a', (run.title ?? 'Hidden course') + ' · ' + run.outcome.replaceAll('_', ' ') + ' · ' + run.points + ' pts')
+      link.href = './?run=' + encodeURIComponent(arenaReplay(run.replay))
+      const item = element('li')
+      item.append(link)
+      list.append(item)
+    }
+    $('explain').append(list)
+  }
+  setTimeout(() => location.reload(), 6000)
 }
 
 async function highlights(duck: Duck) {
@@ -136,8 +159,7 @@ async function highlights(duck: Duck) {
       $('course').textContent = run.title || 'Hidden course'
       detail.textContent = 'Loading replay…'
       try {
-        if (!/^replays\/[\w./-]+\.replay\.json$/.test(run.replay) || run.replay.includes('..'))
-          throw Error('Invalid replay path')
+        if (!isReplay(run.replay)) throw Error('Invalid replay path')
         const replay = await fetch(run.replay).then((r) => r.json())
         if (token !== active) return
         app.load([replay])

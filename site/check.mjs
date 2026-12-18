@@ -20,6 +20,8 @@ try {
   })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
+  // Check against the bundled sample board, not the live race server.
+  await page.route('https://jjwilkin-microduck-wipeout-arena.hf.space/**', (route) => route.abort())
   await page.goto(url + '?run=replays/highlights/hits-but-finishes.replay.json')
   await page.waitForFunction(() => window.wipeout?.app.duration > 0)
   await page.click('#train')

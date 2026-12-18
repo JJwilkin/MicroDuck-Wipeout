@@ -1,5 +1,6 @@
 import { $, copy } from './shared'
 import { standings } from './season'
+import { isReplay } from './arena'
 import gold from '../render/design/pilot-0.webp'
 import silver from '../render/design/pilot-1.webp'
 import bronze from '../render/design/pilot-2.webp'
@@ -400,7 +401,7 @@ const mine = params.has('mine') && localStorage.getItem('wipeout-last-replay')
 if (mine) {
   document.querySelector<HTMLButtonElement>('[data-tab=you]')!.click()
   await show(JSON.parse(mine), { title: 'Your last run' })
-} else if (run && /^replays\/[\w./-]+\.replay\.json$/.test(run) && !run.includes('..')) {
+} else if (run && isReplay(run)) {
   await open(run)
 } else if (board.highlights.length) playReel(0)
 tick()

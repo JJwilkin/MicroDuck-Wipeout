@@ -1,4 +1,5 @@
 import { $ } from './shared'
+import { arena, arenaReplay } from './arena'
 
 type Highlight = { title?: string; replay: string; outcome: string; points: number }
 export type Duck = {
@@ -26,6 +27,13 @@ export type Duck = {
 type Season = { season: { name: string; baseline: string; courses: number }; ducks: Duck[]; _note?: string }
 
 export async function loadSeason(): Promise<Season | null> {
+  // The live board comes from the race server; the bundled sample covers it being unreachable.
+  const live = await arena<Season>('api/board').catch(() => null)
+  if (live) {
+    for (const d of live.ducks)
+      for (const run of [d.best_run, d.worst_run]) if (run) run.replay = arenaReplay(run.replay)
+    return live
+  }
   const r = await fetch('data/ducks.json', { cache: 'no-cache' })
   if (r.status === 404) return null
   if (!r.ok) throw Error('Unable to load standings')

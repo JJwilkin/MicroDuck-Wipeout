@@ -61,6 +61,16 @@
             <li>
               <h3>Follow your duck</h3>
               <p id="timing">Checking season status…</p>
+              <form id="enter" class="actions">
+                <input
+                  id="duckRepo"
+                  name="repo"
+                  required
+                  aria-label="Your duck on Hugging Face"
+                  placeholder="https://huggingface.co/you/your-duck"
+                /><button class="gold">Race it</button>
+              </form>
+              <p id="enterStatus" role="status"></p>
             </li>
           </ol>
           <a class="button" href="./#ducks">See duck standings →</a>
