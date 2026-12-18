@@ -48,3 +48,7 @@ For races place the canvas in a positioned container and load several same-cours
 The quality selector benchmarks the first scene and lets you override it with low, medium or high. Use `?quality=high` for a direct link. High adds half-resolution ambient occlusion, warmth and highlight bloom. Medium and low reduce the draw buffer while leaving labels at CSS resolution. Playback adjusts resolution in response to sustained frame times. Photo mode focuses at the orbit target.
 
 Sound starts muted. Use **Sound off** to enable playback and the volume slider to adjust it. Event times and obstacle positions drive the mix. The renderer omits footsteps because v1 has no foot contacts. Run `node capture.mjs sound --world pool-party --out preview/sound` to mix full-length preview/effects videos with the same soundtrack and a short tail.
+
+The HUD uses the current recorded skill, horizontal trunk speed between adjacent samples and obstacle boundaries from the course. Final values are copied from the scorer. Focus the replay and press Space to toggle playback or Left and Right to seek by one second. The end card is announced as a status update. On narrow screens, use Settings for sound, quality, photo export and effects.
+
+Run `node capture.mjs desktop --world pool-party --out preview/desktop` or replace both instances of desktop with phone for the last 4.6 seconds of each run and its results.

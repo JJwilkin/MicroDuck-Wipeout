@@ -10,7 +10,7 @@ const canvas = document.querySelector('canvas')!
 const app = await createRenderer(canvas, { world, forceWebGL: params.has('gl') })
 const select = document.querySelector<HTMLSelectElement>('#fixture')!,
   camera = document.querySelector<HTMLSelectElement>('#camera')!
-const play = document.querySelector('button')!,
+const play = document.querySelector<HTMLButtonElement>('footer button')!,
   seek = document.querySelector('input')!,
   time = document.querySelector('output')!
 for (const path in fixtures) select.add(new Option(path.split('/').pop()!.split('.')[0], path))
@@ -28,7 +28,24 @@ select.onchange = async () => {
   app.play()
 }
 camera.onchange = () => app.setCamera(camera.value as Camera)
-play.onclick = () => (app.playing ? app.pause() : app.play())
+play.onclick = () => {
+  if (camera.value === 'photo') {
+    app.setCamera('chase')
+    camera.value = 'chase'
+  }
+  if (app.playing) app.pause()
+  else app.play()
+}
+canvas.onkeydown = (e) => {
+  if (e.key === ' ') {
+    e.preventDefault()
+    play.click()
+  }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault()
+    app.seek(app.time + (e.key === 'ArrowRight' ? 1 : -1))
+  }
+}
 seek.oninput = () => app.seek(+seek.value)
 document.querySelector<HTMLSelectElement>('#speed')!.onchange = (e) =>
   app.setSpeed(+(e.target as HTMLSelectElement).value)
@@ -53,6 +70,17 @@ else {
   }
   const t = Number(params.get('t'))
   if (Number.isFinite(t)) app.seek(t)
+  const tools = document.querySelector<HTMLElement>('#tools')!
+  const settings = document.querySelector<HTMLButtonElement>('#settings')!
+  settings.onclick = () =>
+    settings.setAttribute('aria-expanded', String(settings.getAttribute('aria-expanded') !== 'true'))
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && settings.getAttribute('aria-expanded') === 'true') {
+      settings.setAttribute('aria-expanded', 'false')
+      settings.focus()
+    }
+  })
+  canvas.addEventListener('pointerdown', () => settings.setAttribute('aria-expanded', 'false'))
   const mute = document.createElement('button')
   const level = document.createElement('input')
   level.type = 'range'
@@ -80,11 +108,11 @@ else {
     muted = false
     sound()
   }
-  document.querySelector('header')!.append(mute, level)
+  tools.append(mute, level)
   const quality = document.createElement('select')
   quality.setAttribute('aria-label', 'Graphics quality')
   for (const tier of ['auto', 'high', 'medium', 'low']) quality.add(new Option(tier, tier))
-  document.querySelector('header')!.append(quality)
+  tools.append(quality)
   const preset = params.get('quality')
   if (preset && ['low', 'medium', 'high'].includes(preset)) quality.value = preset
   let automatic: 'low' | 'medium' | 'high' = 'high'
@@ -108,7 +136,7 @@ else {
     }
     app.savePhoto()
   }
-  document.querySelector('header')!.append(save)
+  tools.append(save)
   const fx = document.createElement('select')
   fx.setAttribute('aria-label', 'Effects')
   for (const [label, level] of [
@@ -119,7 +147,7 @@ else {
   ])
     fx.add(new Option(label, level))
   fx.onchange = () => app.setEffects(fx.value === 'shake' ? 1 : +fx.value, fx.value === 'shake')
-  document.querySelector('header')!.append(fx)
+  tools.append(fx)
   if (world.pool) {
     const button = document.createElement('button')
     button.textContent = 'Edges'
@@ -129,7 +157,7 @@ else {
       button.setAttribute('aria-pressed', String(show))
       app.showEdges(show)
     }
-    document.querySelector('header')!.append(button)
+    tools.append(button)
   }
   update()
 }
