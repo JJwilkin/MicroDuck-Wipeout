@@ -72,10 +72,12 @@
           <div class="tabs" role="tablist">
             <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button
             ><button role="tab" data-tab="reel" aria-selected="false">Highlights</button
+            ><button role="tab" data-tab="ducks" aria-selected="false">Ducks</button
             ><button role="tab" data-tab="you" aria-selected="false">Your runs</button>
           </div>
           <div id="tab-board"></div>
           <div id="tab-reel" hidden></div>
+          <div id="tab-ducks" hidden></div>
           <div id="tab-you" hidden></div>
         </aside>
       </div>
@@ -96,9 +98,21 @@
         Build a pilot for Pollen’s Microduck. Train with any method, then publish your model on Hugging Face
         with the tag <code>microduck-wipeout</code>.
       </p>
-      <p>
-        <strong>Ranked entries are coming soon.</strong> The training tools and automatic evaluation on hidden
-        courses are still in development.
+      <h3>Race your duck</h3>
+      <form id="enter">
+        <label for="duckRepo">Paste the link to your duck on Hugging Face</label>
+        <div class="actions">
+          <input id="duckRepo" name="repo" required placeholder="https://huggingface.co/you/your-duck" /><button
+            class="gold"
+          >
+            Race it
+          </button>
+        </div>
+        <output role="status"></output>
+      </form>
+      <p class="note">
+        It races the season's hidden courses on our server and you watch every run as it lands. Tagged
+        ducks are also picked up on their own every few minutes.
       </p>
       <h3>Starter prompt</h3>
       <pre id="prompt"></pre>

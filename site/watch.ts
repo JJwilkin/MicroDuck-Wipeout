@@ -8,6 +8,7 @@ import { createRenderer, cameras, type Camera } from '../render/renderer'
 import { soundtrack } from '../render/sound'
 import type { Replay, World } from '../render/types'
 import world from '../worlds/pool-party/world.json'
+import { ARENA, ducksTab } from './ducks'
 
 type Run = { course: string; title?: string; outcome: string; points: number; time_s: number; replay: string }
 type Build = {
@@ -324,7 +325,24 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]'))
       $('tab-' + t.dataset.tab).hidden = t !== tab
     }
     if (tab.dataset.tab === 'you') renderYou()
+    if (tab.dataset.tab === 'ducks' && !ducksOpened) ducks.refresh()
+    ducksOpened = tab.dataset.tab === 'ducks'
   }
+const ducksTabButton = document.querySelector<HTMLButtonElement>('[data-tab=ducks]')!
+let ducksOpened = false
+const ducks = ducksTab(
+  $('tab-ducks'),
+  (url, title) => {
+    reelIndex = null
+    open(url, title)
+  },
+  () => {
+    ducksOpened = true
+    if (ducksTabButton.getAttribute('aria-selected') !== 'true') {
+      ducksTabButton.click()
+    }
+  },
+)
 
 const play = $<HTMLButtonElement>('play'),
   seek = $<HTMLInputElement>('seek')
@@ -373,7 +391,8 @@ $('sound').onclick = async () => {
 $('share').onclick = async () => {
   const url = new URL(location.href)
   url.hash = ''
-  url.search = '?run=' + encodeURIComponent(current)
+  const arena = current.startsWith(ARENA.href) && current.slice(ARENA.href.length).match(/^api\/replay\/([\w.-]+\/[\w.-]+)\/(\d+)$/)
+  url.search = arena ? '?duck=' + arena[1] + '&n=' + arena[2] : '?run=' + encodeURIComponent(current)
   await copy($('share'), url.toString())
 }
 $<HTMLInputElement>('file').onchange = async (e) => {
@@ -411,6 +430,9 @@ const mine = params.has('mine') && localStorage.getItem('wipeout-last-replay')
 if (mine) {
   document.querySelector<HTMLButtonElement>('[data-tab=you]')!.click()
   await show(JSON.parse(mine), { title: 'Your last run' })
+} else if (params.get('duck')) {
+  if (board.highlights.length) playReel(0)
+  ducks.open(params.get('duck')!, params.has('n') ? Number(params.get('n')) : undefined)
 } else if (run && /^replays\/[\w./-]+\.replay\.json$/.test(run) && !run.includes('..')) {
   await open(run)
 } else if (board.highlights.length) playReel(0)
