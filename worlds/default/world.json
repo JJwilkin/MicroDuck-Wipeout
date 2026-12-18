@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "default",
+  "title": "Plain",
+  "description": "A clean, neutral course with no theme: every segment is drawn from the CourseSpec numbers alone. The fallback world and the reference for writing new ones.",
+  "sky": {
+    "zenith": "#5d9fe0",
+    "horizon": "#cfe6f7",
+    "ground": "#8fb3c9",
+    "sun": { "azimuth_deg": -140, "elevation_deg": 58, "color": "#fff4e0", "intensity": 3.2 },
+    "ambient": 0.9,
+    "haze": { "color": "#cfe6f7", "distance_m": 45 }
+  },
+  "exposure": 1.0,
+  "materials": {
+    "deck": { "color": "#e9e4d8", "roughness": 0.85 },
+    "deck_side": { "color": "#9aa3ad", "roughness": 0.8 },
+    "line": { "color": "#ffffff", "roughness": 0.7 },
+    "mark": { "color": "#4a5968", "roughness": 0.7 },
+    "edge": { "color": "#35b8c6", "roughness": 0.7 },
+    "obstacle": { "color": "#e4572e", "roughness": 0.55 },
+    "obstacle_alt": { "color": "#f2b134", "roughness": 0.55 },
+    "obstacle_cool": { "color": "#3a7bd5", "roughness": 0.55 },
+    "slick": { "color": "#b9ecf5", "roughness": 0.06, "clearcoat": 1 },
+    "frame": { "color": "#33414f", "roughness": 0.6 },
+    "metal": { "color": "#aab4bf", "roughness": 0.35, "metalness": 0.8 },
+    "rope": { "color": "#f4f1e8", "roughness": 0.9 }
+  },
+  "water": {
+    "shallow": "#2f8fc4",
+    "deep": "#12537d",
+    "wave_m": 0.0015,
+    "foam": 0.5
+  },
+  "deck": { "top": "deck", "side": "deck_side", "edge": "edge", "marks": "mark", "bevel_m": 0.002 },
+  "start": { "line": "line" },
+  "finish": { "line": "frame" },
+  "segments": {
+    "steps": { "treads": ["obstacle", "obstacle_alt"], "nosing": "line" },
+    "ramp": { "slope": "obstacle", "top": "obstacle", "grip": "obstacle_alt" },
+    "rubble": { "blocks": ["obstacle_alt", "frame", "edge", "deck"] },
+    "slick": { "top": "slick", "streaks": "line" },
+    "bouncy": { "pads": ["obstacle", "obstacle_alt"], "rings": "line" },
+    "beam": {},
+    "sweeper": { "high": "obstacle", "low": "obstacle_alt", "post": "frame", "cap": "obstacle_alt", "bands": "line" },
+    "swing_ball": { "ball": "obstacle", "frame": "frame", "rope": "rope" },
+    "turntable": { "top": "edge", "side": "frame", "marks": "line", "hub": "obstacle_alt" },
+    "pusher": { "paddle": "obstacle", "housing": "frame", "rod": "metal" }
+  }
+}

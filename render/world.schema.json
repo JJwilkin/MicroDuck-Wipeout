@@ -1,0 +1,936 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "world.schema.json",
+  "title": "WorldPack",
+  "description": "A world pack's world.json. A world changes how a course looks and sounds. Nothing here can change a segment's size, position or motion: those come only from the CourseSpec and the Replay.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "name",
+    "title",
+    "description",
+    "sky",
+    "materials",
+    "water",
+    "deck",
+    "start",
+    "finish",
+    "segments"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "description": "Folder name under worlds/."
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "sky": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zenith",
+        "horizon",
+        "ground",
+        "sun",
+        "ambient"
+      ],
+      "properties": {
+        "zenith": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "horizon": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "ground": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "sun": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "azimuth_deg",
+            "elevation_deg",
+            "color",
+            "intensity"
+          ],
+          "properties": {
+            "azimuth_deg": {
+              "type": "number"
+            },
+            "elevation_deg": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 90
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "intensity": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "ambient": {
+          "type": "number",
+          "minimum": 0
+        },
+        "haze": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "color",
+            "distance_m"
+          ],
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "distance_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "clouds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "exposure": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "materials": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "roughness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "metalness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "clearcoat": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "sheen": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "sheen_color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "map": {
+            "type": "string",
+            "pattern": "^textures/.+\\.(webp|ktx2)$"
+          },
+          "bump_map": {
+            "type": "string",
+            "pattern": "^textures/.+\\.(webp|ktx2)$"
+          },
+          "bump_scale": {
+            "type": "number"
+          },
+          "tile_m": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "emissive": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        }
+      }
+    },
+    "water": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shallow",
+        "deep"
+      ],
+      "properties": {
+        "shallow": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "deep": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "floor": {
+          "type": "string",
+          "description": "A key of `materials`."
+        },
+        "depth_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "wave_m": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.01
+        },
+        "caustics": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "foam": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reflection": {
+          "type": "boolean"
+        },
+        "foam_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "pool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "half_width_m",
+            "margin_x_m",
+            "coping",
+            "surround"
+          ],
+          "properties": {
+            "half_width_m": {
+              "type": "number",
+              "minimum": 0.6
+            },
+            "margin_x_m": {
+              "type": "number",
+              "minimum": 0.2
+            },
+            "coping": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "surround": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "wall": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        }
+      }
+    },
+    "deck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "top",
+        "side"
+      ],
+      "properties": {
+        "top": {
+          "type": "string",
+          "description": "A key of `materials`."
+        },
+        "side": {
+          "type": "string",
+          "description": "A key of `materials`."
+        },
+        "edge": {
+          "type": "string",
+          "description": "A key of `materials`."
+        },
+        "marks": {
+          "type": "string",
+          "description": "A key of `materials`."
+        },
+        "bevel_m": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.004,
+          "description": "Capped so a rounded skin still matches its collision box."
+        }
+      }
+    },
+    "start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line"
+      ],
+      "properties": {
+        "line": {
+          "type": "string",
+          "description": "A key of `materials`."
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^models/.+\\.glb$"
+        }
+      }
+    },
+    "finish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line"
+      ],
+      "properties": {
+        "line": {
+          "type": "string",
+          "description": "A key of `materials`."
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^models/.+\\.glb$"
+        }
+      }
+    },
+    "segments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps",
+        "ramp",
+        "rubble",
+        "slick",
+        "bouncy",
+        "beam",
+        "sweeper",
+        "swing_ball",
+        "turntable",
+        "pusher"
+      ],
+      "properties": {
+        "flat": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "top": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "steps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "treads"
+          ],
+          "properties": {
+            "treads": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "A key of `materials`."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A key of `materials`."
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "nosing": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "ramp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "slope",
+            "top"
+          ],
+          "properties": {
+            "slope": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "top": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "grip": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "rubble": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "blocks"
+          ],
+          "properties": {
+            "blocks": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "A key of `materials`."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A key of `materials`."
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          }
+        },
+        "slick": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "top"
+          ],
+          "properties": {
+            "top": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "streaks": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "bouncy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pads"
+          ],
+          "properties": {
+            "pads": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "A key of `materials`."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A key of `materials`."
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "rings": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "beam": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "top": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "side": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "sweeper": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "high",
+            "low",
+            "post"
+          ],
+          "properties": {
+            "high": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "A key of `materials`."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "model"
+                  ],
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "pattern": "^models/.+\\.glb$"
+                    }
+                  }
+                }
+              ]
+            },
+            "low": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "A key of `materials`."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "model"
+                  ],
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "pattern": "^models/.+\\.glb$"
+                    }
+                  }
+                }
+              ]
+            },
+            "post": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "cap": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "bands": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "swing_ball": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ball",
+            "frame",
+            "rope"
+          ],
+          "properties": {
+            "ball": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "A key of `materials`."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "model"
+                  ],
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "pattern": "^models/.+\\.glb$"
+                    }
+                  }
+                }
+              ]
+            },
+            "frame": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "beam": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "rope": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "turntable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "top",
+            "side"
+          ],
+          "properties": {
+            "top": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "side": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "marks": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "hub": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        },
+        "pusher": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "paddle",
+            "housing",
+            "rod"
+          ],
+          "properties": {
+            "paddle": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "A key of `materials`."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "model"
+                  ],
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "pattern": "^models/.+\\.glb$"
+                    }
+                  }
+                }
+              ]
+            },
+            "housing": {
+              "type": "string",
+              "description": "A key of `materials`."
+            },
+            "rod": {
+              "type": "string",
+              "description": "A key of `materials`."
+            }
+          }
+        }
+      }
+    },
+    "set": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "pattern": "^models/.+\\.glb$"
+          },
+          "at": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "anchor",
+              "x",
+              "y"
+            ],
+            "properties": {
+              "anchor": {
+                "enum": [
+                  "start",
+                  "finish",
+                  "middle"
+                ]
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "yaw_deg": {
+                "type": "number"
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "along": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "y",
+              "every_m"
+            ],
+            "properties": {
+              "y": {
+                "type": "number",
+                "minimum": 0
+              },
+              "every_m": {
+                "type": "number",
+                "minimum": 0.1
+              },
+              "sides": {
+                "enum": [
+                  "both",
+                  "left",
+                  "right"
+                ]
+              },
+              "offset_m": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "yaw_deg": {
+                "type": "number"
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "jitter": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "yaw_deg": {
+                    "type": "number"
+                  },
+                  "scale": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          },
+          "floats": {
+            "type": "boolean"
+          },
+          "tints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "effects": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "splash": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "color",
+            "foam"
+          ],
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "foam": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          }
+        },
+        "hit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "colors"
+          ],
+          "properties": {
+            "colors": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "minItems": 1
+            }
+          }
+        },
+        "finish": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "colors"
+          ],
+          "properties": {
+            "colors": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "minItems": 1
+            }
+          }
+        },
+        "land": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "color"
+          ],
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          }
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "ambience": {
+          "type": "string",
+          "pattern": "^audio/"
+        },
+        "events": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            },
+            "jump": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            },
+            "land": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            },
+            "hit": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            },
+            "fall": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            },
+            "splash": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            },
+            "finish": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            },
+            "timeout": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^audio/"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

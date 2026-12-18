@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MicroDuck renderer</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #102337; color: #eef3f8; font: 14px/1.4 system-ui, sans-serif; }
+      #app { display: grid; grid-template-columns: 240px 1fr; height: 100%; }
+      aside { overflow: auto; padding: 12px; border-right: 1px solid #24405c; }
+      aside h1 { font-size: 15px; margin: 0 0 8px; }
+      aside h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #8fa7bd; margin: 16px 0 6px; }
+      button, select { font: inherit; color: inherit; background: #1b3550; border: 1px solid #2c4d6e; border-radius: 6px; padding: 5px 8px; cursor: pointer; }
+      button[aria-pressed="true"] { background: #2ac7cf; border-color: #2ac7cf; color: #06202b; }
+      .list button { display: block; width: 100%; text-align: left; margin-bottom: 4px; }
+      .row { display: flex; flex-wrap: wrap; gap: 4px; }
+      main { position: relative; min-width: 0; }
+      canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      #bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 8px; align-items: center; background: #102337cc; padding: 8px 10px; border-radius: 10px; }
+      #bar input[type="range"] { flex: 1; }
+      #clock { font-variant-numeric: tabular-nums; min-width: 96px; text-align: right; }
+      #card { position: absolute; top: 12px; left: 12px; background: #102337cc; padding: 8px 12px; border-radius: 10px; font-variant-numeric: tabular-nums; white-space: pre-line; }
+      #log { position: absolute; top: 12px; right: 12px; background: #102337cc; padding: 8px 12px; border-radius: 10px; max-height: 40%; overflow: hidden; font-variant-numeric: tabular-nums; white-space: pre; }
+      #error { color: #ff8a80; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <aside>
+        <h1>MicroDuck renderer</h1>
+        <h2>World</h2>
+        <select id="world"></select>
+        <h2>Fixtures</h2>
+        <div id="fixtures" class="list"></div>
+        <h2>Camera</h2>
+        <div id="cameras" class="row"></div>
+        <h2>Speed</h2>
+        <div id="speeds" class="row"></div>
+        <h2>Checks</h2>
+        <div class="row">
+          <button id="overlay" aria-pressed="false">Collision overlay</button>
+          <button id="quality" aria-pressed="true">High quality</button>
+        </div>
+        <p id="stats"></p>
+        <p id="error"></p>
+      </aside>
+      <main>
+        <canvas id="view"></canvas>
+        <div id="card"></div>
+        <div id="log"></div>
+        <div id="bar">
+          <button id="toggle">Play</button>
+          <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" />
+          <span id="clock"></span>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/dev/main.ts"></script>
+  </body>
+</html>

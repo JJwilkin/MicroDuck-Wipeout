@@ -1,0 +1,31 @@
+{
+  "name": "@microduck/render",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "render:fixtures": "node tools/render-fixtures.mjs",
+    "render:turntable": "node tools/render-turntable.mjs",
+    "check:world": "node tools/check-world.mjs",
+    "check:poses": "node tools/check-poses.mjs",
+    "build:world": "node tools/build-world.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "ajv": "^8.20.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
