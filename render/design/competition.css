@@ -1,0 +1,727 @@
+/* Keep the design picker separate from the actual replay controls. */
+.switch button {
+  white-space: nowrap;
+  padding-inline: 13px;
+}
+@media (max-width: 1240px) {
+  .switch button svg {
+    display: none;
+  }
+  .switch button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1060px) {
+  header .wrap {
+    grid-template-columns: 1fr auto;
+    padding-block: 10px;
+    gap: 8px;
+  }
+  .switch {
+    grid-area: 2/1/3/-1;
+    justify-self: stretch;
+  }
+  .switch button {
+    flex: 1;
+  }
+}
+@media (max-width: 630px) {
+  .switch {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-radius: 17px;
+  }
+  .switch button {
+    padding: 0 2px;
+    font-size: clamp(11px, 3.35vw, 14px);
+  }
+}
+#podium,
+#duel,
+#second,
+#raceNote,
+.tvControls {
+  display: none;
+}
+:is([data-style='podium'], [data-style='duel'], [data-style='tv']) {
+  --radius: 18px;
+  --corner: 10px;
+  --stroke: 1px solid var(--line);
+  --button: 0 0 transparent;
+  --shadow: 0 4px 14px #1120300a;
+  header,
+  .action,
+  .badge,
+  .clip,
+  .round {
+    box-shadow: none;
+  }
+  .brand {
+    transform: none;
+  }
+  .brand svg {
+    filter: none;
+  }
+  h1 {
+    text-shadow: none;
+    -webkit-text-stroke: 0;
+  }
+  aside {
+    display: none;
+  }
+  .action {
+    border: none;
+  }
+  .switch {
+    background: #00132c44;
+  }
+  #import {
+    border: 1px solid #fff5;
+    background: #ffffff10;
+    color: white;
+  }
+  #import:hover {
+    background: #ffffff25;
+  }
+  .layout {
+    margin-top: 0;
+  }
+}
+#podium small,
+#duel small {
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  font-weight: 850;
+  font-size: 12px;
+}
+/* Standings across the top, then a player and the same filterable reel. */
+[data-style='podium'] {
+  --ink: #103e3a;
+  --blue: #06594e;
+  --soft: #ebf4ee;
+  --quiet: #43645e;
+  --line: #d7e2d8;
+  --accent: #108276;
+  --sun: #ffd764;
+  body {
+    background: #faf8ee;
+  }
+  #podium {
+    display: grid;
+    grid-template-columns: 36% 1fr;
+    position: relative;
+    isolation: isolate;
+    background: #0d7166;
+    color: #fff;
+    border-radius: 22px;
+    overflow: hidden;
+    margin-top: 24px;
+  }
+  #podium:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 68% 100%, #96d7b977, transparent 66%),
+      repeating-conic-gradient(from 8deg at 67% 130%, #fff0 0deg 9deg, #fff1 9deg 17deg);
+    mask-image: linear-gradient(90deg, transparent 12%, black 78%);
+    z-index: -1;
+  }
+  .cupIntro {
+    padding: 34px 0 38px clamp(24px, 3vw, 54px);
+    align-self: center;
+  }
+  .cupIntro small {
+    color: #c7f0e2;
+  }
+  .cupIntro h2 {
+    margin: 10px 0 12px;
+    text-transform: uppercase;
+    font:
+      clamp(50px, 5.9vw, 88px)/0.92 Barlow,
+      sans-serif;
+    max-width: 5em;
+  }
+  .cupIntro em {
+    display: block;
+    color: var(--sun);
+    font-style: normal;
+  }
+  .cupIntro p {
+    font-weight: 550;
+    max-width: 285px;
+    line-height: 1.5;
+    color: #e5f7ed;
+  }
+  #compare {
+    margin-top: 20px;
+    justify-self: start;
+  }
+  #roster {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: end;
+    padding: 12px 6% 0 1%;
+    gap: 5px;
+  }
+  #roster button {
+    display: grid;
+    justify-content: stretch;
+    gap: 0;
+    position: relative;
+    border-radius: 16px 16px 0 0;
+  }
+  #roster button:first-child {
+    grid-area: 1/2;
+  }
+  #roster img {
+    width: 100%;
+    height: clamp(152px, 14vw, 222px);
+    object-fit: contain;
+    position: relative;
+    translate: 0 12%;
+    z-index: 1;
+    filter: drop-shadow(2px 5px 5px #04352d66);
+    transition: translate 0.2s;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #roster button:hover img {
+      translate: 0 8%;
+    }
+  }
+  #roster button:hover .plinth {
+    filter: brightness(1.05);
+  }
+  .plinth svg {
+    width: 15px;
+    height: 15px;
+    vertical-align: -2px;
+    margin-right: 4px;
+  }
+  .plinth {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    align-content: start;
+    position: relative;
+    background: var(--medal);
+    color: #112f38;
+    border-radius: 14px 14px 0 0;
+    min-height: 148px;
+    padding: 16px 4px;
+    box-shadow: inset 0 6px #fff5;
+  }
+  .plinth b {
+    position: absolute;
+    right: 3%;
+    bottom: 0;
+    font:
+      102px/0.9 Barlow,
+      sans-serif;
+    opacity: 0.13;
+  }
+  .plinth strong {
+    font:
+      clamp(23px, 2.25vw, 35px)/1.15 Lilita,
+      sans-serif;
+  }
+  .plinth span {
+    font-size: 18px;
+  }
+  #roster .plinth small {
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    margin-top: 4px;
+  }
+  #roster button:first-child .plinth {
+    min-height: 180px;
+  }
+  #roster button:last-child .plinth {
+    min-height: 120px;
+  }
+}
+:is([data-style='podium'], [data-style='tv']) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(350px, 30%, 445px);
+    gap: 24px;
+    align-items: start;
+  }
+  #podium,
+  footer {
+    grid-column: 1/-1;
+  }
+  .layout {
+    display: block;
+    min-width: 0;
+  }
+  .reel {
+    margin: 0;
+    min-width: 0;
+  }
+  .row {
+    display: block;
+  }
+  .row h2 {
+    font-size: 26px;
+  }
+  .filters {
+    margin-top: 12px;
+    gap: 4px;
+  }
+  .filters button {
+    padding-inline: 14px;
+  }
+  #next,
+  #back {
+    display: none;
+  }
+  #clips {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: clamp(367px, 32vw, 514px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-snap-type: y proximity;
+    scrollbar-width: thin;
+    margin: 8px 0 0;
+    padding: 2px 8px 4px 2px;
+  }
+  .clip {
+    flex: none;
+    display: grid;
+    grid-template-columns: 38% 1fr;
+    align-items: center;
+    gap: 0;
+    min-height: 78px;
+  }
+  .clip img {
+    aspect-ratio: 1.65;
+    height: 100%;
+    width: 100%;
+    min-height: 78px;
+  }
+  .clip b {
+    padding: 10px 12px;
+    font: 750 16px/1.28 system-ui;
+  }
+  .clip span {
+    top: auto;
+    bottom: 6px;
+    left: 6px;
+    padding: 4px;
+    font-size: 11px;
+  }
+  .clip[aria-current='true'] {
+    box-shadow: 0 0 0 1px var(--blue);
+  }
+  footer {
+    padding-top: 0;
+  }
+}
+[data-style='tv'] {
+  --ink: #f8f5f1;
+  --quiet: #c3c1cc;
+  --blue: #ff966e;
+  --sun: #ff966e;
+  --paper: #252534;
+  --soft: #363645;
+  --line: #403e50;
+  --accent: #ff936b;
+  body {
+    background: #15141f;
+  }
+  header {
+    background: #201f2c;
+  }
+  .switch {
+    background: #14131f;
+  }
+  main {
+    padding-top: 30px;
+  }
+  .switch [aria-pressed='true'],
+  .filters [aria-pressed='true'] {
+    background: #ff966e;
+    color: #281c25;
+  }
+  .screen {
+    height: clamp(415px, 38vw, 610px);
+  }
+  #clips {
+    max-height: clamp(477px, 41vw, 670px);
+  }
+  .clip[aria-current='true'] {
+    background: #412f37;
+  }
+  .tvControls {
+    display: flex;
+    gap: 22px;
+    padding: 14px 20px;
+    align-items: center;
+    border-top: var(--stroke);
+  }
+  .tvControls button {
+    min-height: 40px;
+  }
+  .tvControls button:hover {
+    color: var(--sun);
+  }
+  .tvControls label {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    cursor: pointer;
+  }
+  #autoplay {
+    accent-color: var(--sun);
+    width: 19px;
+    height: 19px;
+  }
+  .row h2,
+  .caption h2 {
+    font-family: system-ui;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+  .badge {
+    background: #292235ed;
+  }
+  .row h2 svg {
+    filter: none;
+  }
+}
+/* One clock drives both camera feeds. */
+[data-style='duel'] {
+  --ink: #132747;
+  --blue: #162b51;
+  --paper: #fff;
+  --soft: #edf1fa;
+  --line: #d5deed;
+  --accent: #3257b9;
+  --sun: #ffcc53;
+  body {
+    background: #f0f4fb;
+  }
+  #duel {
+    display: block;
+    margin-top: 30px;
+  }
+  .matchTitle,
+  .matchTools {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+  .matchTitle small {
+    color: #486284;
+  }
+  .matchTitle h2 {
+    font:
+      clamp(42px, 4vw, 68px)/1 Barlow,
+      sans-serif;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+  #start {
+    min-height: 46px;
+    padding: 0 16px;
+    background: white;
+    border: var(--stroke);
+  }
+  #lineup,
+  .feeds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: relative;
+  }
+  #lineup {
+    margin-top: 24px;
+    color: white;
+    isolation: isolate;
+    border-radius: var(--radius) var(--radius) 0 0;
+    overflow: hidden;
+  }
+  #lineup > div {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 55px 14px 20px;
+    min-width: 0;
+    position: relative;
+    background: linear-gradient(115deg, #3764cc, #1a3d89);
+  }
+  #lineup > div + div {
+    flex-direction: row-reverse;
+    background: linear-gradient(115deg, #a6362f, #d95131);
+    padding-inline: 55px 20px;
+    text-align: right;
+  }
+  #lineup:after {
+    content: 'VS';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 4px solid white;
+    width: 60px;
+    height: 60px;
+    font:
+      31px Barlow,
+      sans-serif;
+  }
+  #lineup img {
+    width: 95px;
+    height: 104px;
+    object-fit: cover;
+    object-position: top;
+    align-self: end;
+    margin-bottom: -14px;
+  }
+  #lineup div + div img {
+    transform: scaleX(-1);
+  }
+  #lineup select {
+    display: block;
+    padding: 0 4px;
+    background: transparent;
+    font:
+      clamp(25px, 2.4vw, 40px)/1.1 Barlow,
+      sans-serif;
+    text-transform: uppercase;
+    margin-inline: -4px;
+    max-width: 100%;
+  }
+  #lineup strong {
+    margin-left: auto;
+    white-space: nowrap;
+    font:
+      clamp(25px, 2.5vw, 46px) Barlow,
+      sans-serif;
+  }
+  #lineup div + div strong {
+    margin: 0 auto 0 0;
+  }
+  .feeds .screen[data-finished]::after {
+    content: 'Finished';
+    background: var(--blue);
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--sun);
+    padding: 6px 13px;
+    border-radius: 8px;
+    font:
+      22px Barlow,
+      sans-serif;
+    text-transform: uppercase;
+  }
+  #lineup label {
+    min-width: 0;
+  }
+  #lineup small {
+    color: #fffc;
+  }
+  .player {
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .layout {
+    display: block;
+  }
+  .reel,
+  .caption,
+  .badge,
+  #share {
+    display: none;
+  }
+  .screen {
+    height: clamp(345px, 29vw, 520px);
+    min-width: 0;
+  }
+  .feeds {
+    gap: 3px;
+  }
+  #second,
+  #rival {
+    display: block;
+  }
+  #rival {
+    height: 100%;
+    width: 100%;
+    touch-action: none;
+  }
+  #raceNote {
+    display: block;
+    text-align: center;
+    padding: 4px 15px 20px;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  footer {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 980px) {
+  :is([data-style='podium'], [data-style='tv']) main {
+    grid-template-columns: 100%;
+    gap: 20px;
+  }
+  [data-style='tv'] .screen {
+    height: auto;
+  }
+  [data-style='podium'] #podium {
+    grid-template-columns: 1fr;
+  }
+  [data-style='podium'] .cupIntro {
+    padding: 18px 18px 0;
+  }
+  [data-style='podium'] .cupIntro h2 {
+    font-size: 44px;
+    max-width: none;
+  }
+  [data-style='podium'] .cupIntro em {
+    display: inline;
+  }
+  [data-style='podium'] .cupIntro p {
+    max-width: none;
+  }
+  [data-style='podium'] #roster {
+    padding: 0 12px;
+    align-self: end;
+  }
+  [data-style='duel'] #lineup img {
+    display: none;
+  }
+  [data-style='duel'] .screen {
+    aspect-ratio: auto;
+    height: 36vw;
+  }
+  [data-style='duel'] #lineup > div {
+    padding: 14px 36px 14px 12px;
+    gap: 4px;
+  }
+  [data-style='duel'] #lineup > div + div {
+    padding-inline: 36px 12px;
+  }
+  [data-style='duel'] #lineup:after {
+    width: 46px;
+    height: 46px;
+    font-size: 24px;
+  }
+}
+@media (max-width: 700px) {
+  [data-style='podium'] #podium {
+    margin-top: 16px;
+  }
+  [data-style='podium'] #roster {
+    padding: 0 5px;
+    gap: 2px;
+  }
+  [data-style='podium'] #roster img {
+    height: 104px;
+    translate: 0 12%;
+  }
+  [data-style='podium'] #roster .plinth {
+    min-height: 100px;
+    padding: 12px 1px;
+  }
+  [data-style='podium'] #roster button:first-child .plinth {
+    min-height: 122px;
+  }
+  [data-style='podium'] #roster button:last-child .plinth {
+    min-height: 84px;
+  }
+  [data-style='podium'] .plinth strong {
+    font-size: clamp(15px, 4.5vw, 22px);
+  }
+  [data-style='podium'] .plinth span {
+    font-size: 13px;
+  }
+  #podium .cupIntro small {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  #podium .plinth svg {
+    display: none;
+  }
+  [data-style='podium'] #roster .plinth small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  [data-style='podium'] .plinth b {
+    font-size: 56px;
+  }
+  [data-style='podium'] .cupIntro p {
+    font-size: 13px;
+  }
+  [data-style='podium'] #compare {
+    margin-top: 10px;
+  }
+  [data-style='duel'] .matchTitle {
+    display: block;
+  }
+  [data-style='duel'] .matchTools {
+    margin-top: 14px;
+    justify-content: start;
+    gap: 8px;
+  }
+  [data-style='duel'] .matchTools button {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  [data-style='duel'] #lineup {
+    margin-top: 14px;
+  }
+  [data-style='duel'] #lineup > div {
+    display: grid;
+    gap: 2px;
+    padding: 11px 18px 11px 8px;
+  }
+  [data-style='duel'] #lineup > div + div {
+    padding-inline: 18px 8px;
+  }
+  [data-style='duel'] #lineup:after {
+    width: 32px;
+    height: 32px;
+    border: 2px solid;
+    font-size: 18px;
+  }
+  [data-style='duel'] #lineup select {
+    font-size: clamp(16px, 5.6vw, 26px);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    min-height: 34px;
+  }
+  [data-style='duel'] #lineup div + div select {
+    text-align: right;
+  }
+  [data-style='duel'] #lineup strong,
+  [data-style='duel'] #lineup div + div strong {
+    margin: 0;
+    font-size: 22px;
+  }
+  [data-style='duel'] .screen {
+    height: 54vw;
+  }
+  [data-style='tv'] .tvControls {
+    gap: 8px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  [data-style='tv'] .tvControls svg {
+    display: none;
+  }
+  [data-style='tv'] main {
+    padding-top: 16px;
+  }
+}

@@ -36,6 +36,38 @@ try {
   await page.click('.pilot:first-child button')
   await page.waitForURL('**/?style=club&clip=hits-but-finishes')
   assert.equal(await page.locator('#title').textContent(), 'Last ball standing')
+  await page.click('[data-theme=tv]')
+  await page.click('[data-category=finish]')
+  await page.click('#advance')
+  await page.waitForURL('**/?style=tv&clip=jump-and-finish')
+  await page.check('#autoplay')
+  await page.locator('#seek').press('End')
+  await page.waitForURL('**/?style=tv&clip=three-duck-race')
+
+  await page.click('[data-theme=podium]')
+  await page.click('#compare')
+  await page.waitForSelector('#play:enabled')
+  // The finish events are 260 ms apart. Only the blue robot has finished at 20.6 s.
+  async function atFinish() {
+    return page.evaluate(async () => {
+      const seek = document.querySelector('#seek')
+      seek.value = '20.60'
+      seek.dispatchEvent(new Event('input'))
+      await new Promise(requestAnimationFrame)
+      return Array.from(document.querySelectorAll('#lineup>div'), (card, i) => [
+        card.querySelector('select').selectedOptions[0].text,
+        card.querySelector('strong').textContent,
+        document.querySelectorAll('.feeds .screen')[i].hasAttribute('data-finished'),
+      ])
+    })
+  }
+  const left = ['Dodger v2', '20.74 s', false],
+    right = ['Dodger v1', '20.48 s', true]
+  assert.deepEqual(await atFinish(), [left, right])
+  await page.locator('#lineup select').first().selectOption('1')
+  await page.reload()
+  await page.waitForSelector('#play:enabled')
+  assert.deepEqual(await atFinish(), [right, left])
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

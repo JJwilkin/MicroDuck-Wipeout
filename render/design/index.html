@@ -6,6 +6,7 @@
     <title>MicroDuck Wipeout · Watch designs</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./watch.css" />
+    <link rel="stylesheet" href="./competition.css" />
   </head>
   <body>
     <svg
@@ -93,6 +94,9 @@
           <button data-theme="race" aria-pressed="false">
             <svg><use href="#flag" /></svg>Race Day
           </button>
+          <button data-theme="podium" aria-pressed="false">Podium</button>
+          <button data-theme="duel" aria-pressed="false">Head to head</button>
+          <button data-theme="tv" aria-pressed="false">Replay TV</button>
         </div>
         <button class="action" id="import">
           <svg><use href="#upload" /></svg>Open replay
@@ -101,20 +105,51 @@
       </div>
     </header>
     <main class="wrap">
+      <section id="podium" aria-label="Cup standings">
+        <div class="cupIntro">
+          <small>Final standings &nbsp; / &nbsp; 12 courses</small>
+          <h2>Pool Party <em>Cup</em></h2>
+          <p>Three autopilots. One run per course. Highest average score wins.</p>
+          <button class="action" id="compare">
+            <svg><use href="#flag" /></svg>Compare pilots
+          </button>
+        </div>
+        <div id="roster"></div>
+      </section>
+      <section id="duel" aria-label="Race comparison">
+        <div class="matchTitle">
+          <div>
+            <small>Course 103 &nbsp; / &nbsp; Four obstacles</small>
+            <h2>Head to head</h2>
+          </div>
+          <div class="matchTools">
+            <button id="start">
+              <svg><use href="#again" /></svg>From start
+            </button>
+            <button id="finish" class="action">
+              <svg><use href="#flag" /></svg>Slow-mo finish
+            </button>
+          </div>
+        </div>
+        <div id="lineup"></div>
+      </section>
       <div class="layout">
         <section class="player" aria-label="Watch a replay">
-          <div class="screen">
-            <canvas id="view" tabindex="0" aria-label="Loading replay"></canvas>
-            <div class="badge">
-              <svg><use href="#again" /></svg><span>Replay</span>
+          <div class="feeds">
+            <div class="screen">
+              <canvas id="view" tabindex="0" aria-label="Loading replay"></canvas>
+              <div class="badge">
+                <svg><use href="#again" /></svg><span>Replay</span>
+              </div>
+              <button class="round" id="share" aria-label="Copy replay link" title="Copy replay link">
+                <svg><use href="#link" /></svg>
+              </button>
+              <div class="caption">
+                <h2 id="title">Loading the pool…</h2>
+                <span id="pilot"></span>
+              </div>
             </div>
-            <button class="round" id="share" aria-label="Copy replay link" title="Copy replay link">
-              <svg><use href="#link" /></svg>
-            </button>
-            <div class="caption">
-              <h2 id="title">Loading the pool…</h2>
-              <span id="pilot"></span>
-            </div>
+            <div class="screen" id="second"><canvas id="rival" aria-label="Opponent replay"></canvas></div>
           </div>
           <div class="deck">
             <button id="play" class="action" disabled>
@@ -136,6 +171,19 @@
               <svg><use href="#mute" /></svg>
             </button>
           </div>
+          <div class="tvControls">
+            <button id="moment">
+              <svg><use href="#bolt" /></svg>Key moment
+            </button>
+            <button id="advance">
+              Next clip <svg><use href="#right" /></svg>
+            </button>
+            <label><input type="checkbox" id="autoplay" />Autoplay</label>
+          </div>
+          <p id="raceNote">
+            Independent runs on the same course, synchronized to one clock. Select a pilot’s name to swap
+            racers.
+          </p>
         </section>
         <aside>
           <div class="banner">

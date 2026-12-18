@@ -8,4 +8,4 @@
 
 - [Lilita One](https://www.npmjs.com/package/@fontsource/lilita-one/v/5.3.1), Latin regular by Juan Montoreano, [SIL OFL 1.1](design/lilita-one-LICENSE.txt).
 - [Barlow Condensed](https://www.npmjs.com/package/@fontsource/barlow-condensed/v/5.3.1), Latin black italic by the Barlow Project Authors, [SIL OFL 1.1](design/barlow-condensed-LICENSE.txt).
-- The highlight thumbnails are frames from the Pool Party renderer with the Microduck model credited above. The icons are original SVG drawings.
+- The highlight thumbnails and transparent pilot portraits use the Microduck model credited above, rendered at recorded poses from Pool Party replays. The icons are original SVG drawings.

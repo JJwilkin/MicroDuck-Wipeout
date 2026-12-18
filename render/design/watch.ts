@@ -14,7 +14,18 @@ function style(name: string) {
   history.replaceState(null, '', '?' + params)
 }
 style([...themes].find((button) => button.dataset.theme === params.get('style'))?.dataset.theme ?? 'club')
-for (const button of themes) button.onclick = () => style(button.dataset.theme!)
+const duel = params.get('style') === 'duel'
+function switchTo(name: string) {
+  if (duel || name === 'duel') {
+    if (name === params.get('style')) return
+    // A duel uses two renderers. Give it a separate lifetime so both are released on exit.
+    location.search = '?style=' + name
+    return
+  }
+  style(name)
+  queueNext()
+  arrows()
+}
 
 const fixtures = import.meta.glob<Replay>('../../astra/fixtures/*.replay.json', { import: 'default' })
 const clips = [
@@ -68,8 +79,25 @@ function caption() {
   canvas.parentElement!.classList.toggle('result', !!label)
 }
 let lastTime = -1
+let syncLanes: ((t: number) => void) | undefined
+let rival: typeof app | undefined
+let refresh = 0
+function play() {
+  app.play()
+  // Sample the second lane after the main renderer advances on this animation frame.
+  cancelAnimationFrame(refresh)
+  refresh = requestAnimationFrame(draw)
+}
+const autoplay = $<HTMLInputElement>('autoplay')
+let nextTimer = 0
+function queueNext() {
+  clearTimeout(nextTimer)
+  if (autoplay.checked && params.get('style') === 'tv' && app.time >= app.duration)
+    nextTimer = window.setTimeout(advance, 1400)
+}
+autoplay.onchange = queueNext
 function draw() {
-  requestAnimationFrame(draw)
+  refresh = requestAnimationFrame(draw)
   audio.sync(app.time, app.playing, app.playbackRate)
   const ended = app.time >= app.duration
   const text = app.playing ? 'Pause' : ended ? 'Replay' : 'Play'
@@ -78,15 +106,18 @@ function draw() {
     player.innerHTML =
       icon(app.playing ? 'pause' : ended ? 'again' : 'triangle') + '<span>' + text + '</span>'
     caption()
+    queueNext()
   }
   if (lastTime === app.time) return
   lastTime = app.time
+  syncLanes?.(app.time)
   seek.value = String(app.time)
   seek.style.setProperty('--progress', (100 * app.time) / app.duration + '%')
-  const value = clock(app.time) + ' / ' + clock(app.duration)
+  const value = duel ? app.time.toFixed(2) + ' s' : clock(app.time) + ' / ' + clock(app.duration)
   if ($('time').textContent !== value) $('time').textContent = value
 }
 async function show(id: string, start = 0, local?: Replay) {
+  clearTimeout(nextTimer)
   const request = ++ticket
   const clip = clips.find((c) => c[0] === id)
   const replay = local ?? (await fixtures['../../astra/fixtures/' + id + '.replay.json']())
@@ -119,16 +150,22 @@ async function show(id: string, start = 0, local?: Replay) {
   else params.set('clip', id)
   history.replaceState(null, '', '?' + params)
   await audio.load(replay)
-  if (request === ticket && request > 1) {
-    app.play()
+  if (request === ticket && request > 1 && !duel) {
+    play()
     canvas.scrollIntoView({ block: 'nearest', behavior: motion })
   }
 }
-for (const camera of cameras) if (camera !== 'photo') angle.add(new Option(camera, camera))
+for (const camera of cameras) {
+  if (camera === 'photo' || (duel && ['auto', 'orbit'].includes(camera))) continue
+  angle.add(new Option(camera, camera))
+}
 angle.value = 'chase'
-angle.onchange = () => app.setCamera(angle.value as Camera)
+angle.onchange = () => {
+  app.setCamera(angle.value as Camera)
+  rival?.setCamera(angle.value as Camera)
+}
 speed.onchange = () => app.setSpeed(+speed.value)
-player.onclick = () => (app.playing ? app.pause() : app.play())
+player.onclick = () => (app.playing ? app.pause() : play())
 canvas.onkeydown = (e) => {
   if (e.key === ' ') player.click()
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
@@ -165,6 +202,12 @@ file.onchange = async () => {
 }
 
 pilots.forEach(([, name, pts, finished, medal, wash, shell, clip], i) => {
+  const podium = document.createElement('button')
+  podium.style.setProperty('--medal', medal)
+  podium.innerHTML = `<img src="./pilot-${i}.webp" alt=""><span class="plinth"><b>${i + 1}</b><strong>${name}</strong><span>${icon('triangle')}${pts} avg pts</span><small>${finished}/12 finished</small></span>`
+  podium.title = 'Watch a highlight featuring ' + name
+  podium.onclick = () => show(clip)
+  $('roster').append(podium)
   const item = document.createElement('details')
   item.className = 'pilot'
   item.name = 'pilot'
@@ -245,7 +288,7 @@ for (const filter of filters)
     for (const other of filters) other.setAttribute('aria-pressed', String(other === filter))
     for (const b of strip.querySelectorAll('button'))
       b.hidden = filter.dataset.category !== 'all' && b.dataset.kind !== filter.dataset.category
-    strip.scrollLeft = 0
+    strip.scrollTop = strip.scrollLeft = 0
     arrows()
   }
 function arrows() {
@@ -266,6 +309,104 @@ function slide(dir: number) {
 }
 $('next').onclick = () => slide(1)
 $('back').onclick = () => slide(-1)
-const first = clips.find((c) => c[0] === params.get('clip')) ?? clips[0]
-await show(first[0], first === clips[0] ? 3.84 : 0)
+function advance() {
+  const visible = Array.from(strip.querySelectorAll<HTMLButtonElement>('button:not([hidden])'))
+  const index = visible.findIndex((b) => b.getAttribute('aria-current') === 'true')
+  const next = visible[(index + 1) % visible.length]
+  next.click()
+  if (
+    next.offsetTop < strip.scrollTop ||
+    next.offsetTop + next.offsetHeight > strip.scrollTop + strip.clientHeight
+  )
+    strip.scrollTop = next.offsetTop
+}
+$('advance').onclick = advance
+$('moment').onclick = () => {
+  const event = current.events.find((e) => ['hit', 'jump', 'fall', 'splash', 'finish'].includes(e.type))
+  if (!event) return message('No key event recorded in this replay.')
+  app.seek(Math.max(0, event.t - 1.5))
+  play()
+}
+
+// Keep the recorded sample order and shared obstacle timeline when isolating a lane.
+function lane(race: Replay, i: number): Replay {
+  const f = race.frames
+  return {
+    ...race,
+    ducks: [race.ducks[i]],
+    results: [race.results![i]],
+    frames: {
+      ...f,
+      ducks: [f.ducks[i]],
+      skill: f.skill && [f.skill[i]],
+      command: f.command && [f.command[i]],
+    },
+    events: race.events
+      .filter((e) => e.duck === undefined || e.duck === i)
+      .map((e) => (e.duck === undefined ? e : { ...e, duck: 0 })),
+  }
+}
+async function comparison() {
+  const race = await fixtures['../../astra/fixtures/three-duck-race.replay.json']()
+  const runners = pilots.map(([key, name], i) => {
+    const index = race.ducks.findIndex((d) => !d.ghost && d.build?.pilot === key)
+    const replay = lane(race, index)
+    return { name, replay, i, finish: replay.events.find((e) => e.type === 'finish')!.t }
+  })
+  const pair = ['left', 'right'].map((key, i) => runners[Number(params.get(key) ?? i)] ?? runners[i])
+  if (pair[0] === pair[1]) pair[1] = runners[pair[0].i === 0 ? 1 : 0]
+  const other = await createRenderer($<HTMLCanvasElement>('rival'), { world, forceWebGL: params.has('gl') })
+  rival = other
+  $('audio').title = 'Lane 1 sound'
+  $('audio').setAttribute('aria-label', 'Lane 1 sound')
+  const feeds = document.querySelectorAll('.feeds .screen')
+  syncLanes = (t) => {
+    other.seek(t)
+    pair.forEach((runner, i) => feeds[i].toggleAttribute('data-finished', t >= runner.finish))
+  }
+  const lineup = $('lineup')
+  const cards = pair.map((_, index) => {
+    const card = document.createElement('div')
+    card.innerHTML = `<img alt=""><label><small>Lane 0${index + 1}</small><select aria-label="Pilot in lane ${index + 1}"></select></label><strong></strong>`
+    const select = card.querySelector('select')!
+    for (const r of runners) select.add(new Option(r.name, String(r.i)))
+    select.onchange = () => {
+      const chosen = runners[+select.value]
+      if (pair[1 - index] === chosen) pair[1 - index] = pair[index]
+      pair[index] = chosen
+      loadPair(app.time)
+    }
+    lineup.append(card)
+    return card
+  })
+  function loadPair(t: number) {
+    pair.forEach((r, i) => {
+      const card = cards[i]
+      card.querySelector('img')!.src = './pilot-' + r.i + '.webp'
+      card.querySelector('select')!.value = String(r.i)
+      card.querySelector('strong')!.textContent = r.replay.results![0].finish_time_s + ' s'
+      params.set(i ? 'right' : 'left', String(r.i))
+    })
+    other.load([pair[1].replay])
+    return show('', t, pair[0].replay)
+  }
+  function restart(at: number, rate: number) {
+    speed.value = rate === 1 ? '1' : '.5'
+    app.setSpeed(rate)
+    app.seek(at)
+    play()
+  }
+  $('start').onclick = () => restart(0, 1)
+  $('finish').onclick = () => restart(Math.min(pair[0].finish, pair[1].finish) - 1.6, 0.5)
+  $('import').innerHTML = icon('link') + 'Copy match'
+  $('import').onclick = () => $('share').click()
+  await loadPair(6.8)
+}
+for (const button of themes) button.onclick = () => switchTo(button.dataset.theme!)
+$('compare').onclick = () => switchTo('duel')
+if (duel) await comparison()
+else {
+  const first = clips.find((c) => c[0] === params.get('clip')) ?? clips[0]
+  await show(first[0], first === clips[0] ? 3.84 : 0)
+}
 draw()
