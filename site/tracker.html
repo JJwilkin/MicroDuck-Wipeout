@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Live tracker · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./pool.css" />
+  </head>
+  <body class="watch">
+    <!-- mast -->
+    <main class="wrap competition">
+      <div class="line">
+        <div>
+          <small class="eyebrow live">Live tracker</small>
+          <h1 id="headline">Ducks entered</h1>
+        </div>
+        <a class="button gold" href="train.html">Enter your duck →</a>
+      </div>
+      <dl id="counts" class="card pad" aria-live="polite"></dl>
+      <p id="message" class="note" role="status"></p>
+      <div class="lanes">
+        <section class="card">
+          <div class="line pad">
+            <div>
+              <small class="eyebrow" id="showing">Now showing</small>
+              <h2 id="duck"></h2>
+              <p class="note" id="detail"></p>
+            </div>
+            <a class="button" id="profile" hidden>Duck page</a>
+          </div>
+          <div id="view"><canvas aria-label="Race replay" tabindex="0"></canvas></div>
+        </section>
+        <section class="card pad">
+          <small class="eyebrow">Best so far</small>
+          <ol id="top"></ol>
+          <h3>Latest</h3>
+          <ol id="events" aria-live="polite"></ol>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./tracker.ts"></script>
+  </body>
+</html>
