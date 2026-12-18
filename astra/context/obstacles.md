@@ -17,6 +17,9 @@ to the duck and what its skin must communicate. Colours are per world; silhouett
 | `turntable` | A spinning disc; the duck is carried round | That it turns, and which way (surface markings) |
 | `pusher` | Paddles punch in fast from alternating sides, then retract slowly | Where each paddle is, which side, and how far it reaches |
 
+Snow Peak adds mountain pieces (slope, camber, ledge, ridge, chute, gap, moguls, snowball) and
+surfaces; see `astra/context/snow-peak.md`.
+
 Notes for skins:
 
 - A sweeper arm, ball or paddle is drawn at the pose of its body in the `Replay`. Supports
