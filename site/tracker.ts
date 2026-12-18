@@ -2,7 +2,7 @@
 // lands), the best ducks so far and a feed of what just happened. Polls GET /api/live.
 import { $ } from './shared'
 import { arena, arenaReplay } from './arena'
-import { element, profile, type Duck } from './season'
+import { element, entry, profile, type Duck } from './season'
 import type { Replay, World } from '../render/types'
 
 type Run = { n: number; title?: string; outcome: string; points: number; replay: string }
@@ -22,10 +22,10 @@ type Event = {
 type Live = {
   counts: { ducks: number; builders: number; entered_today: number; races: number; queued: number }
   now_racing: { duck: Duck; runs: Run[] } | null
-  top: (Duck & { best_run: Run | null })[]
+  top: Duck[]
   events: Event[]
 }
-type Clip = { key: string; url: string; duck: Duck | { id: string; name: string }; label: string; live: boolean }
+type Clip = { key: string; url: string; duck: Duck; run: NonNullable<Duck['best_run']>; live: boolean }
 
 const [{ createRenderer }, { default: world }] = await Promise.all([
   import('../render/renderer'),
@@ -41,59 +41,95 @@ let playing: Clip | null = null
 let bestIndex = 0
 let busyUntil = 0
 
+const tracker = $('tracker')
+const expand = $('expand')
+function wallMode(on: boolean) {
+  tracker.classList.toggle('wall', on)
+  expand.setAttribute('aria-pressed', String(on))
+  expand.title = on ? 'Exit full screen' : 'Full screen'
+}
+document.onfullscreenchange = () => wallMode(!!document.fullscreenElement)
+document.onkeydown = (e) => {
+  if (e.key === 'Escape' && !document.fullscreenElement) wallMode(false)
+}
+expand.onclick = async () => {
+  if (document.fullscreenElement) return document.exitFullscreen()
+  if (tracker.classList.contains('wall')) return wallMode(false)
+  try {
+    await tracker.requestFullscreen()
+  } catch {
+    // Embedded Spaces can disallow native fullscreen. Fill the iframe instead.
+    wallMode(true)
+  }
+}
+
 function counts(c: Live['counts']) {
-  const tiles: [string, number][] = [
-    ['ducks entered', c.ducks],
-    ['builders', c.builders],
-    ['entered today', c.entered_today],
-    ['races run', c.races],
-  ]
-  $('counts').replaceChildren(
-    ...tiles.map(([label, value]) => {
-      const tile = element('div')
-      tile.append(element('dd', value.toLocaleString()), element('dt', label))
-      return tile
-    }),
-  )
-  $('headline').textContent = c.ducks === 1 ? '1 duck entered' : c.ducks.toLocaleString() + ' ducks entered'
+  const values = [c.ducks, c.builders, c.entered_today, c.races]
+  $('totals')
+    .querySelectorAll('dd')
+    .forEach((tile, i) => {
+      const text = values[i].toLocaleString()
+      if (tile.textContent === text) return
+      tile.textContent = text
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        tile.animate([{ transform: 'translateY(5px)', opacity: 0.3 }, {}], { duration: 300 })
+    })
 }
 
 function describe(e: Event) {
-  const who = e.name + (e.house ? '' : ' by @' + e.author)
   switch (e.type) {
     case 'entered':
-      return who + ' entered'
+      return 'Entered'
     case 'racing':
-      return who + ' started racing'
+      return 'Started racing'
     case 'run':
-      return who + ': ' + (e.title ?? 'hidden course') + ', ' + e.outcome!.replaceAll('_', ' ') + ', ' + e.points + ' pts'
+      return (e.title ?? 'hidden course') + ', ' + e.outcome!.replaceAll('_', ' ') + ', ' + e.points + ' pts'
     case 'scored':
-      return who + ' finished the season at #' + e.rank + ' with ' + e.points + ' pts'
+      return 'Scored #' + e.rank + ' with ' + e.points + ' pts'
     case 'rejected':
-      return who + ' was rejected: ' + e.reason
+      return 'Rejected · ' + e.reason
   }
 }
 
 function render(live: Live) {
   counts(live.counts)
-  $('top').replaceChildren(
-    ...live.top.map((d) => {
+  if (JSON.stringify(latest?.top) !== JSON.stringify(live.top)) {
+    const rows = live.top.map((d) => {
       const item = element('li')
-      const link = element('a', d.name)
-      link.href = profile(d.id)
-      item.append(link, ' · ' + d.points + ' pts · ' + d.finished + '/' + d.progress.total + ' finished')
+      item.append(entry(d, false))
       return item
-    }),
-  )
-  if (!live.top.length) $('top').append(element('li', 'No scores yet.'))
-  $('events').replaceChildren(
-    ...live.events.slice(0, 12).map((e) => {
-      const item = element('li', describe(e))
-      item.prepend(element('time', new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' '))
+    })
+    $('top').replaceChildren(...rows)
+    if (!rows.length) $('top').append(element('li', 'Waiting for the first score.'))
+  }
+  if (JSON.stringify(latest?.events) !== JSON.stringify(live.events)) {
+    const feed = $('feed')
+    const items = live.events.map((e) => {
+      const item = element('li')
+      item.dataset.type = e.type
+      const time = element(
+        'time',
+        new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      )
+      time.dateTime = e.t
+      const text = element('div')
+      const link = element('a', e.name)
+      link.href = profile(e.duck)
+      text.append(link, e.house ? '' : ' · @' + e.author, element('p', describe(e)))
+      item.append(text, time)
       return item
-    }),
-  )
+    })
+    feed.replaceChildren(...items)
+    if (!items.length) feed.append(element('li', 'New entries and results will appear here.'))
+    feed.scrollTop = 0
+  }
   const racing = live.now_racing
+  if (!live.counts.ducks) $('message').textContent = 'No community entries yet. Be the first to enter a duck!'
+  else if (racing && !racing.runs.length)
+    $('message').textContent = racing.duck.name + ' is getting ready to race.'
+  else $('message').textContent = ''
+  if (!playing && !racing?.runs.length && !live.top.some((d) => d.best_run))
+    $('profile').textContent = racing ? 'Waiting for the first run' : 'Nothing racing yet'
   for (const run of racing?.runs ?? []) {
     const key = racing!.duck.id + '/' + run.n
     if (seen.has(key)) continue
@@ -104,7 +140,7 @@ function render(live: Live) {
       key,
       url: arenaReplay(run.replay),
       duck: racing!.duck,
-      label: (run.title ?? 'Hidden course') + ' · ' + run.outcome.replaceAll('_', ' ') + ' · ' + run.points + ' pts',
+      run,
       live: true,
     })
   }
@@ -122,7 +158,7 @@ function nextClip(): Clip | null {
     key: 'best/' + d.id,
     url: arenaReplay(d.best_run!.replay),
     duck: d,
-    label: 'Best run · ' + (d.best_run!.title ?? 'Hidden course') + ' · ' + d.best_run!.points + ' pts',
+    run: d.best_run!,
     live: false,
   }
 }
@@ -137,13 +173,21 @@ async function play(clip: Clip) {
     app.seek(0)
     app.play()
     $('showing').textContent = clip.live ? 'Racing now' : 'Best so far'
-    $('duck').textContent = clip.duck.name
-    $('detail').textContent = clip.label
+    const { run, duck } = clip
+    $('view').classList.add('ready')
+    $('course').textContent = run.title ?? 'Hidden course'
+    $('result').textContent =
+      run.outcome[0].toUpperCase() + run.outcome.slice(1).replaceAll('_', ' ') + ' · ' + run.points + ' pts'
+    $('progress').textContent = clip.live
+      ? 'Season progress · ' + duck.progress.done + '/' + duck.progress.total + ' courses'
+      : 'Highlight replay · New runs play as they arrive'
     const link = $<HTMLAnchorElement>('profile')
     link.href = profile(clip.duck.id)
-    link.hidden = false
+    link.textContent = duck.name
     busyUntil = 0
   } catch {
+    playing = null
+    $('progress').textContent = 'Replay unavailable. Trying again…'
     busyUntil = performance.now() + 3000
   }
 }
@@ -151,7 +195,6 @@ async function play(clip: Clip) {
 async function poll() {
   try {
     render(await arena<Live>('api/live'))
-    $('message').textContent = ''
   } catch (e) {
     $('message').textContent = (e as Error).message
   }

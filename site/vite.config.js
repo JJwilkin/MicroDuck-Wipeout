@@ -15,6 +15,8 @@ export default {
             let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
             if (ctx.filename.endsWith('/index.html'))
               mast = mast.replace('href="./?watch">Watch', 'href="./?watch" aria-current="page">Watch')
+            if (ctx.filename.endsWith('/tracker.html'))
+              mast = mast.replace('href="tracker.html"', 'href="tracker.html" aria-current="page"')
             return html.replace('<!-- mast -->', mast)
           }
           return readFileSync(new URL('../render/island/index.html', import.meta.url), 'utf8')
