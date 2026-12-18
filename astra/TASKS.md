@@ -12,7 +12,7 @@ You may edit only the Status and PR columns of this file.
 | G1 | Renderer shell | `prompts/G1-renderer.md` | `astra/fixtures/` holds at least one `*.replay.json` | in review | [#6](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/6) |
 | G2 | Duck materials, variants and gear meshes | `prompts/G2-duck.md` | G1 is `in review` or `done` | in review | [#7](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/7) |
 | W1 | First world pack (obstacle skins, water, set, light) | `prompts/W1-first-world.md` | G1 is `in review` or `done`, and `astra/decisions.md` names an approved concept | in review | [#8](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/8) |
-| G5 | Effects from events | `prompts/G5-effects.md` | G1 is `in review` or `done` | in progress | |
+| G5 | Effects from events | `prompts/G5-effects.md` | G1 is `in review` or `done` | in review | [#9](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/9) |
 | G6 | Cameras, auto-director, instant replay | `prompts/G6-cameras.md` | G1 is `in review` or `done` | todo | |
 | G7 | Ghosts, races, name tags | `prompts/G7-ghosts.md` | G1 is `in review` or `done`, and a fixture with more than one duck exists | todo | |
 | G8 | Post-processing and quality tiers | `prompts/G8-post.md` | W1 is `in review` or `done` | todo | |
