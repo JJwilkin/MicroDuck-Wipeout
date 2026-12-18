@@ -156,8 +156,8 @@ function buildCourse(sim) {
   const bodies = new Map()
   for (let g = 0; g < model.ngeom; g++) {
     const body = model.geom_bodyid[g]
-    const mocap = model.body_mocapid[body] >= 0
-    if ((body !== 0 && !mocap) || model.geom_group[g] === 3) continue
+    const moving = body !== 0
+    if (sim.robotGeom[g] || model.geom_group[g] === 3) continue
     if (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM.value, g) === 'water') continue
     const m = geomMesh(model, g)
     if (!m) continue
@@ -165,7 +165,7 @@ function buildCourse(sim) {
       const group = new THREE.Group()
       bodies.set(body, group)
       courseView.add(group)
-      if (mocap) followers.push({ body, group })
+      if (moving) followers.push({ body, group })
     }
     bodies.get(body).add(m)
   }
