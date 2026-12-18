@@ -23,7 +23,7 @@ OUT = ROOT / "astra" / "fixtures"
 #: Fixture name -> runs as (course, pilot, seed, colour). Several runs make one multi-duck
 #: replay; ``ghosts`` marks which of them are drawn as ghosts.
 FIXTURES = {
-    "clean-finish": {"runs": [("course-d1-s130", "dodge-v2", 0, "yellow")]},
+    "clean-finish": {"runs": [("course-d1-s100", "dodge-v2", 0, "yellow")]},
     "hits-but-finishes": {"runs": [("course-d2-s101", "dodge-v2", 0, "blue")]},
     "sweeper-knockdown": {"runs": [("drill-sweeper-d1", "centerline-v0", 0, "yellow")]},
     "sweeper-splash": {"runs": [("drill-sweeper-d3", "centerline-v0", 0, "purple")]},
@@ -34,11 +34,11 @@ FIXTURES = {
     "turntable-ride": {"runs": [("drill-turntable-d1", "dodge-v2", 0, "yellow")]},
     "turntable-spinout": {"runs": [("drill-turntable-d3", "dodge-v2", 0, "blue")]},
     "three-duck-race": {
-        "runs": [("course-d1-s142", "dodge-v2", 0, "yellow"),
-                 ("course-d1-s142", "dodge-v1", 0, "blue"),
-                 ("course-d1-s142", "centerline-v0", 0, "purple"),
-                 ("course-d1-s142", "dodge-v2", 1, "gray"),
-                 ("course-d1-s142", "dodge-v2", 2, "gray")],
+        "runs": [("course-d1-s103", "dodge-v2", 0, "yellow"),
+                 ("course-d1-s103", "dodge-v1", 0, "blue"),
+                 ("course-d1-s103", "centerline-v0", 0, "purple"),
+                 ("course-d1-s103", "dodge-v2", 1, "gray"),
+                 ("course-d1-s103", "dodge-v2", 2, "gray")],
         "ghosts": (3, 4),
     },
 }

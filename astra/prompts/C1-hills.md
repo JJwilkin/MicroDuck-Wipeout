@@ -21,8 +21,8 @@ fields"), `render/course.ts`, `render/island/island.ts`, and these fixtures:
 2. `slope`: a solid wedge from the water up to a top face that runs at the given grade.
 3. `gap`: open water, no deck. Make the two deck ends read as cliff edges so the gap is
    obvious from the chase camera.
-4. Banked slick pads: a `slick` segment's `rate` is now its sideways grade (0.08 on every
-   generated course): level with the deck on the centre line, higher on the left edge, lower
+4. Banked slick pads: a `slick` segment's `rate` is now its sideways grade (0.08 on level 2 and 3
+   generated courses, 0 on level 1): level with the deck on the centre line, higher on the left edge, lower
    on the right. Tilt the ice sheet to match; today it is drawn flat, so ducks look like they
    float or sink by up to 2 cm on it.
 5. `surface.friction`: below about 0.3 it is ice. Make it look slippery and different from

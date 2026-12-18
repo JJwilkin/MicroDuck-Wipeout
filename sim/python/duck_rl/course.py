@@ -45,7 +45,7 @@ DECK_TOP_M = 0.03
 DECK_HALF_WIDTH_M = 0.22
 START_RUNUP_M = 0.35
 FINISH_RUNOUT_M = 0.3
-#: Sideways grade of slick pads.
+#: Sideways grade of slick pads from level 2.
 SLICK_BANK = 0.08
 DECK_RGBA = "0.95 0.8 0.25 1"
 WATER_RGBA = "0.15 0.45 0.85 1"
@@ -129,9 +129,11 @@ def _segment(kind: str, d: int, rng: random.Random) -> Segment:
     if kind == "rubble":
         return Segment("rubble", 0.5, size=round(0.004 + 0.004 * d, 3))
     if kind == "slick":
-        # Ice banked 8% to one side. Standing still, the duck creeps downhill and off the
-        # edge (in 3 to 9 s at friction 0.25, about a minute at 0.35); walking gets across.
-        return Segment("slick", 0.5, size=round(0.4 - 0.05 * d, 3), rate=SLICK_BANK)
+        # From level 2 the ice is banked 8% to one side: standing still, the duck creeps
+        # downhill and off the edge (in 3 to 9 s at friction 0.25); walking gets across.
+        # Level 1 stays flat so the gentle courses stay finishable.
+        return Segment("slick", 0.5, size=round(0.4 - 0.05 * d, 3),
+                       rate=SLICK_BANK if d >= 2 else 0.0)
     if kind == "bouncy":
         return Segment("bouncy", 0.6, size=round(0.01 + 0.015 * d, 3), count=3)
     if kind == "beam":
