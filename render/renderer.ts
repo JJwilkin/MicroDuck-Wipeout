@@ -1,3 +1,4 @@
+import { hud } from './hud'
 import { quality, type Quality } from './quality'
 import { alignStart, race } from './race'
 import { director } from './director'
@@ -69,6 +70,10 @@ export async function createRenderer(
   canvas: HTMLCanvasElement,
   { world, forceWebGL = false }: { world: World; forceWebGL?: boolean },
 ) {
+  const summary = document.createElement('span')
+  summary.style.cssText = 'position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden'
+  summary.setAttribute('role', 'status')
+  canvas.after(summary)
   const overlay = document.createElement('canvas')
   overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;width:100%;height:100%'
   overlay.setAttribute('aria-hidden', 'true')
@@ -114,7 +119,15 @@ export async function createRenderer(
       photo.render()
     } else display.render()
     context.clearRect(0, 0, overlay.width, overlay.height)
-    if (mode !== 'photo') race(context, camera, runs, ducks)
+    if (mode !== 'photo' && runs.length) {
+      const ended = time >= duration
+      if (!ended) race(context, camera, runs, ducks)
+      const { lo, hi, u } = bracket(runs[0].frames.t, time)
+      const description = hud(context, runs[0], time, u === 1 ? hi : lo, ended, review)
+      canvas.setAttribute('aria-label', description)
+      const result = ended ? description : ''
+      if (summary.textContent !== result) summary.textContent = result
+    }
   }
   orbit.addEventListener('change', () => {
     if (orbit.enabled) render()
@@ -387,6 +400,7 @@ export async function createRenderer(
     },
     dispose() {
       pause()
+      summary.remove()
       overlay.remove()
       observer.disconnect()
       orbit.dispose()

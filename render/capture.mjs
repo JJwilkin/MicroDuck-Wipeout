@@ -18,6 +18,7 @@ const {
   },
   allowPositionals: true,
 })
+const hud = mode === 'phone' || mode === 'desktop'
 const reel = mode === 'reels'
 const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
@@ -26,11 +27,13 @@ const errors = []
 try {
   const page = await browser.newPage({
     viewport:
-      mode === 'test'
-        ? { width: 1440, height: 900 }
-        : reel
-          ? { width: 480, height: 270 }
-          : { width: 768, height: 432 },
+      mode === 'phone'
+        ? { width: 390, height: 720 }
+        : mode === 'test'
+          ? { width: 1440, height: 900 }
+          : reel
+            ? { width: 480, height: 270 }
+            : { width: 768, height: 432 },
   })
   page.on('pageerror', (e) => {
     errors.push(e.message)
@@ -171,7 +174,7 @@ try {
     )
   } else {
     await mkdir(out, { recursive: true })
-    const fps = reel ? 15 : 30
+    const fps = hud || reel ? 15 : 30
     const turn = mode === 'turntable'
     for (const variant of turn ? ['yellow', 'blue', 'purple', 'gray'] : [''])
       for (const path of paths) {
@@ -179,7 +182,7 @@ try {
         if (only && only !== name) continue
 
         const [duration, start] = await page.evaluate(
-          async ([path, turn, variant, short, reel]) => {
+          async ([path, turn, variant, short, reel, hud]) => {
             const { app, open } = studio
             const r = await open(path)
             if (turn) {
@@ -200,6 +203,7 @@ try {
               app.setCamera('auto')
               return [app.directedDuration, 0]
             }
+            if (hud) return [6, Math.max(0, app.duration - 4.6)]
             if (!short || turn) return [turn ? 4 : app.duration, 0]
             const action = r.events.find((e) =>
               ['hit', 'jump', 'finish', 'fall', 'splash', 'timeout'].includes(e.type),
@@ -207,7 +211,7 @@ try {
             const start = Math.max(0, Math.min(app.duration - 3, (action?.t ?? 2) - 1.5))
             return [Math.min(3, app.duration), start]
           },
-          [path, turn, variant, short, reel],
+          [path, turn, variant, short, reel, hud],
         )
         const output = out + '/' + (turn ? 'duck-' + variant : name) + '.mp4'
         const ff = spawn(
@@ -231,7 +235,7 @@ try {
             '-preset',
             'fast',
             '-crf',
-            reel ? '29' : short ? '26' : '21',
+            reel ? '29' : hud || short ? '26' : '21',
             '-movflags',
             '+faststart',
             reel ? output + '.part.mp4' : output,
@@ -241,7 +245,7 @@ try {
         const exit = once(ff, 'close')
         for (let f = 0; f <= Math.ceil(fps * duration); f++) {
           const data = await page.evaluate(
-            ([t, turn, reel]) => {
+            ([t, turn, reel, hud]) => {
               const { app, canvas } = studio
               if (turn) {
                 const a = (Math.PI * t) / 2
@@ -253,11 +257,11 @@ try {
               }
               if (reel) app.seekDirected(t)
               else app.seek(turn ? 0.5 : t)
-              return (app.bodies.length > 1 ? app.snapshot() : canvas)
+              return (hud || app.bodies.length > 1 ? app.snapshot() : canvas)
                 .toDataURL('image/jpeg', 0.94)
                 .split(',')[1]
             },
-            [start + f / fps, turn, reel],
+            [start + f / fps, turn, reel, hud],
           )
           if (!ff.stdin.write(Buffer.from(data, 'base64'))) await once(ff.stdin, 'drain')
         }
