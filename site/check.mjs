@@ -69,7 +69,8 @@ try {
 
   const driver = page.locator('#driver')
   const course = async () => {
-    await driver.locator('#go:enabled').waitFor()
+    // Loading MuJoCo, the scene and the policies takes over 30 s on a busy CI runner.
+    await driver.locator('#go:enabled').waitFor({ timeout: 90_000 })
     return [
       await page.evaluate(() => window.splashGame.sim.course.name),
       await driver.locator('#courseTitle').textContent(),
