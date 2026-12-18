@@ -52,6 +52,11 @@
         flex: 1;
         accent-color: #ffc432;
       }
+      main {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+      }
       canvas {
         display: block;
         width: 100%;
@@ -68,7 +73,7 @@
       ><select aria-label="Replay" id="fixture"></select
       ><select aria-label="Camera" id="camera"></select>
     </header>
-    <canvas aria-label="Course replay"></canvas>
+    <main><canvas aria-label="Course replay"></canvas></main>
     <footer>
       <button id="play">Play</button
       ><input type="range" aria-label="Time" min="0" step=".01" value="0" /><output></output

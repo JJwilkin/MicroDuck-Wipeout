@@ -43,7 +43,7 @@ try {
   await page.goto(
     server.resolvedUrls.local[0] + '?capture&world=' + encodeURIComponent(world) + (gl ? '&gl' : ''),
   )
-  await page.addStyleTag({ content: 'canvas{position:fixed;inset:0;width:100vw;height:100vh}' })
+  await page.addStyleTag({ content: 'main{position:fixed!important;inset:0;width:100vw;height:100vh}' })
   await page.waitForFunction(() => window.studio !== undefined)
   const paths = await page.evaluate(() => studio.paths)
   if (mode === 'test') {
@@ -86,6 +86,19 @@ try {
       return failures
     })
     assert.deepEqual(mismatches, [])
+    const aligned = await page.evaluate(async () => {
+      const { app, paths, open } = studio
+      const run = await open(paths[0]),
+        delayed = structuredClone(run)
+      delayed.frames.t = delayed.frames.t.map((t) => t + 2)
+      delayed.events.forEach((e) => (e.t += 2))
+      app.load([run, delayed])
+      app.seek(3.7)
+      return app.bodies.map((row) =>
+        row.map((o) => [o.name, ...o.matrixWorld.elements.map((x) => +x.toFixed(7))]),
+      )
+    })
+    assert.deepEqual(aligned, [aligned[0], aligned[0]])
     console.log(
       '1440x900 fps',
       await page.evaluate(async () => {
@@ -117,7 +130,7 @@ try {
               copy.ducks[0].color = variant
               app.load([copy])
             }
-            app.setCamera(turn ? 'orbit' : 'side')
+            app.setCamera(turn ? 'orbit' : r.ducks.length > 1 ? 'auto' : 'side')
             if (turn) {
               const row = app.bodies[0]
               for (const o of row[0].parent.children) o.visible = row.includes(o)
@@ -183,7 +196,9 @@ try {
               }
               if (reel) app.seekDirected(t)
               else app.seek(turn ? 0.5 : t)
-              return canvas.toDataURL('image/jpeg', 0.94).split(',')[1]
+              return (app.bodies.length > 1 ? app.snapshot() : canvas)
+                .toDataURL('image/jpeg', 0.94)
+                .split(',')[1]
             },
             [start + f / fps, turn, reel],
           )

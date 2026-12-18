@@ -1,3 +1,4 @@
+import { alignStart, race } from './race'
 import { director } from './director'
 import { pass, uniform } from 'three/tsl'
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
@@ -67,6 +68,11 @@ export async function createRenderer(
   canvas: HTMLCanvasElement,
   { world, forceWebGL = false }: { world: World; forceWebGL?: boolean },
 ) {
+  const overlay = document.createElement('canvas')
+  overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;width:100%;height:100%'
+  overlay.setAttribute('aria-hidden', 'true')
+  canvas.after(overlay)
+  const context = overlay.getContext('2d')!
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL })
   const [makeDuck] = await Promise.all([loadDuck(), renderer.init()])
   renderer.shadowMap.enabled = true
@@ -104,6 +110,8 @@ export async function createRenderer(
       focus.value = orbit.getDistance()
       photo.render()
     } else renderer.render(scene, camera)
+    context.clearRect(0, 0, overlay.width, overlay.height)
+    if (mode !== 'photo') race(context, camera, runs, ducks)
   }
   orbit.addEventListener('change', () => {
     if (orbit.enabled) render()
@@ -177,6 +185,8 @@ export async function createRenderer(
   function resize() {
     const w = canvas.clientWidth || canvas.width,
       h = canvas.clientHeight || canvas.height
+    overlay.width = w
+    overlay.height = h
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     renderer.setSize(w, h, false)
@@ -241,8 +251,8 @@ export async function createRenderer(
     }
     pause()
     clear(root)
-    runs = replays
-    cuts = director(first)
+    runs = replays.length > 1 ? replays.map(alignStart) : replays
+    cuts = director(runs[0])
     clock = 0
     review = false
     duration = Math.max(...runs.map((r) => r.frames.t.at(-1)!))
@@ -315,6 +325,15 @@ export async function createRenderer(
       review = shot.review
       draw(shot.t)
     },
+    snapshot() {
+      const output = document.createElement('canvas')
+      output.width = overlay.width
+      output.height = overlay.height
+      const ctx = output.getContext('2d')!
+      ctx.drawImage(canvas, 0, 0, output.width, output.height)
+      ctx.drawImage(overlay, 0, 0)
+      return output
+    },
     savePhoto() {
       pause()
       render()
@@ -349,6 +368,7 @@ export async function createRenderer(
     },
     dispose() {
       pause()
+      overlay.remove()
       observer.disconnect()
       orbit.dispose()
       clear(root)
