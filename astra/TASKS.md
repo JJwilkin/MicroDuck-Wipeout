@@ -14,7 +14,7 @@ You may edit only the Status and PR columns of this file.
 | W1 | First world pack (obstacle skins, water, set, light) | `prompts/W1-first-world.md` | G1 is `in review` or `done`, and `astra/decisions.md` names an approved concept | in review | [#8](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/8) |
 | G5 | Effects from events | `prompts/G5-effects.md` | G1 is `in review` or `done` | in review | [#9](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/9) |
 | G6 | Cameras, auto-director, instant replay | `prompts/G6-cameras.md` | G1 is `in review` or `done` | in review | [#10](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/10) |
-| G7 | Ghosts, races, name tags | `prompts/G7-ghosts.md` | G1 is `in review` or `done`, and a fixture with more than one duck exists | in progress | |
+| G7 | Ghosts, races, name tags | `prompts/G7-ghosts.md` | G1 is `in review` or `done`, and a fixture with more than one duck exists | in review | [#11](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/11) |
 | G8 | Post-processing and quality tiers | `prompts/G8-post.md` | W1 is `in review` or `done` | todo | |
 | G9 | Audio | `prompts/G9-audio.md` | G5 is `in review` or `done` | todo | |
 | HUD | In-run HUD and results card | `prompts/HUD.md` | G1 is `in review` or `done` | todo | |
