@@ -1,3 +1,4 @@
+import { quality, type Quality } from './quality'
 import { alignStart, race } from './race'
 import { director } from './director'
 import { pass, uniform } from 'three/tsl'
@@ -98,18 +99,20 @@ export async function createRenderer(
   let cuts: ReturnType<typeof director>,
     clock = 0,
     review = false
+  const display = quality(renderer, scene, camera)
   let photo: T.RenderPipeline | undefined
   const focus = uniform(0.5)
   function render() {
     if (mode === 'photo') {
       if (!photo) {
         const scenePass = pass(scene, camera)
+        scenePass.updateBeforeType = T.NodeUpdateType.RENDER
         photo = new T.RenderPipeline(renderer)
         photo.outputNode = dof(scenePass.getTextureNode(), scenePass.getViewZNode(), focus, 0.11, 2)
       }
       focus.value = orbit.getDistance()
       photo.render()
-    } else renderer.render(scene, camera)
+    } else display.render()
     context.clearRect(0, 0, overlay.width, overlay.height)
     if (mode !== 'photo') race(context, camera, runs, ducks)
   }
@@ -211,6 +214,7 @@ export async function createRenderer(
     }
   }
   function tick(now: number) {
+    display.measure(now - last)
     const prev = time
     const dt = (Math.max(0, now - last) * speed) / 1000
     const wasReview = review
@@ -348,6 +352,21 @@ export async function createRenderer(
       draw(t)
       last = performance.now()
     },
+    setQuality(tier: Quality) {
+      display.select(tier)
+      draw(time)
+    },
+    async benchmark() {
+      await new Promise(requestAnimationFrame)
+      const start = performance.now()
+      for (let j = 0; j < 18; j++) {
+        await new Promise(requestAnimationFrame)
+        if (!runs.length) break
+        render()
+      }
+      const fps = 18000 / (performance.now() - start)
+      return fps >= 53 ? ('high' as const) : fps >= 35 ? ('medium' as const) : ('low' as const)
+    },
     setEffects(level: number, shakeOnHit = false) {
       intensity = T.MathUtils.clamp(level, 0, 1)
       shake = shakeOnHit
@@ -373,6 +392,7 @@ export async function createRenderer(
       orbit.dispose()
       clear(root)
       sun.shadow.dispose()
+      display.dispose()
       photo?.dispose()
       renderer.dispose()
       listeners.clear()
