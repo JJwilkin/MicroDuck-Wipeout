@@ -44,3 +44,5 @@ Effects sample replay time directly so pausing and seeking preserve the impact f
 Choose **auto** for event cuts and half-speed overhead inserts after a fall or splash. **Photo** pauses playback, gives orbit control and focuses at the orbit target. Use **Save PNG** for a still. Run `node capture.mjs reels --world pool-party --out preview/reels` for one minute per fixture at 15 fps. Short runs repeat the directed sequence to fill the minute.
 
 For races place the canvas in a positioned container and load several same-course replays, or one multi-duck replay. The top row identifies competitors by number, with diamonds for ghosts. Each bottom lane shows recorded trunk position relative to the finish. Ducks may overlap because the race fixture combines independent runs.
+
+The quality selector benchmarks the first scene and lets you override it with low, medium or high. Use `?quality=high` for a direct link. High adds half-resolution ambient occlusion, warmth and highlight bloom. Medium and low reduce the draw buffer while leaving labels at CSS resolution. Playback adjusts resolution in response to sustained frame times. Photo mode focuses at the orbit target.

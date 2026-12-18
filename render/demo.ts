@@ -47,6 +47,24 @@ else {
   }
   const t = Number(params.get('t'))
   if (Number.isFinite(t)) app.seek(t)
+  const quality = document.createElement('select')
+  quality.setAttribute('aria-label', 'Graphics quality')
+  for (const tier of ['auto', 'high', 'medium', 'low']) quality.add(new Option(tier, tier))
+  document.querySelector('header')!.append(quality)
+  const preset = params.get('quality')
+  if (preset && ['low', 'medium', 'high'].includes(preset)) quality.value = preset
+  let automatic: 'low' | 'medium' | 'high' = 'high'
+  function applyQuality() {
+    app.setQuality(quality.value === 'auto' ? automatic : (quality.value as typeof automatic))
+  }
+  quality.onchange = applyQuality
+  if (quality.value === 'auto')
+    app.benchmark().then((tier) => {
+      automatic = tier
+      quality.options[0].text = 'auto · ' + tier
+      if (quality.value === 'auto') applyQuality()
+    })
+  else applyQuality()
   const save = document.createElement('button')
   save.textContent = 'Save PNG'
   save.onclick = () => {
