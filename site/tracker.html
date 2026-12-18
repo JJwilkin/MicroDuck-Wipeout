@@ -6,36 +6,71 @@
     <title>Live tracker · MicroDuck Wipeout</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./pool.css" />
+    <link rel="stylesheet" href="./tracker.css" />
   </head>
   <body class="watch">
     <!-- mast -->
-    <main class="wrap competition">
-      <div class="line">
-        <div>
-          <small class="eyebrow live">Live tracker</small>
-          <h1 id="headline">Ducks entered</h1>
-        </div>
-        <a class="button gold" href="train.html">Enter your duck →</a>
-      </div>
-      <dl id="counts" class="card pad" aria-live="polite"></dl>
-      <p id="message" class="note" role="status"></p>
-      <div class="lanes">
-        <section class="card">
-          <div class="line pad">
+    <main class="wrap" id="tracker">
+      <header class="scoreboard">
+        <h1>Live tracker</h1>
+        <dl id="totals" aria-live="polite">
+          <div>
+            <dt>Ducks entered</dt>
+            <dd>—</dd>
+          </div>
+          <div>
+            <dt>Builders</dt>
+            <dd>—</dd>
+          </div>
+          <div>
+            <dt>Entered today</dt>
+            <dd>—</dd>
+          </div>
+          <div>
+            <dt>Races run</dt>
+            <dd>—</dd>
+          </div>
+        </dl>
+        <a class="button gold" href="train.html#enter">Enter your duck →</a>
+      </header>
+      <p id="message" role="status">Connecting to the race server…</p>
+      <div class="broadcast">
+        <section class="card stage">
+          <div class="line">
             <div>
-              <small class="eyebrow" id="showing">Now showing</small>
-              <h2 id="duck"></h2>
-              <p class="note" id="detail"></p>
+              <small class="eyebrow" id="showing">Pool Party</small>
+              <h2><a id="profile">Waiting for a race</a></h2>
             </div>
-            <a class="button" id="profile" hidden>Duck page</a>
+            <button id="expand" aria-label="Full screen" title="Full screen" aria-pressed="false">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+              </svg>
+            </button>
           </div>
           <div id="view"><canvas aria-label="Race replay" tabindex="0"></canvas></div>
+          <div class="line result">
+            <div>
+              <h3 id="course">Season races</h3>
+              <p id="progress">New runs play as they arrive.</p>
+            </div>
+            <strong id="result"></strong>
+          </div>
         </section>
-        <section class="card pad">
-          <small class="eyebrow">Best so far</small>
+        <section class="card leaders">
+          <h2>Best so far</h2>
           <ol id="top"></ol>
-          <h3>Latest</h3>
-          <ol id="events" aria-live="polite"></ol>
+        </section>
+        <section class="card activity">
+          <h2>Race feed</h2>
+          <ol id="feed" aria-live="polite" aria-relevant="additions"></ol>
         </section>
       </div>
     </main>
