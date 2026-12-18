@@ -27,8 +27,9 @@ self-hosted or from Google Fonts with a licence recorded in `site/LICENSES.md`.
    shown by more than colour alone. All numbers come from `data/leaderboard.json`.
 3. **Readable course names**: show a friendly name and the course's obstacle list instead of
    ids like `course-d1-s100`. Names come from data, not hard-coded in the page: propose them
-   in the PR description and read them from an optional `name` field in
-   `leaderboard.json` / `courses.json`, falling back to the id. (A platform PR adds the field.)
+   in the PR description and read them from the optional `title` field (CourseSpec,
+   `sim/web/courses.json` and each run in `leaderboard.json`), falling back to `name`, the
+   course id. (A platform PR adds the field.)
 4. **Replay controls**: play/pause, scrubber with markers for events from `Replay.events`
    (jump, hit, splash, fall, finish), speed, camera as visible choices (not a bare select),
    sound and share. Keyboard: Space play/pause, arrows seek, number keys cameras.
