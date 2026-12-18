@@ -8,7 +8,7 @@ You may edit only the Status and PR columns of this file.
 
 | # | Task | Prompt | Ready when | Status | PR |
 | --- | --- | --- | --- | --- | --- |
-| PERF | Keep the island responsive on slow machines (do this first) | `prompts/PERF-island.md` | Always | todo | |
+| PERF | Keep the island responsive on slow machines (do this first) | `prompts/PERF-island.md` | Always | in review | [#36](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/36) |
 | 00 | Art board and three world concepts | `prompts/00-art-board.md` | Always | in review | [#4](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/4) |
 | G1 | Renderer shell | `prompts/G1-renderer.md` | `astra/fixtures/` holds at least one `*.replay.json` | in review | [#6](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/6) |
 | G2 | Duck materials, variants and gear meshes | `prompts/G2-duck.md` | G1 is `in review` or `done` | in review | [#7](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/7) |
@@ -28,6 +28,6 @@ You may edit only the Status and PR columns of this file.
 | W2 | Snow Peak world pack | `prompts/W2-snow-peak.md` | `astra/decisions.md` names an approved Snow Peak concept, and `astra/fixtures/` holds a replay whose course has `"world": "snow-peak"` | todo | |
 | SK | Skates: blade meshes, retracting holder, ice spray, HUD badge | `prompts/SK-skates.md` | `astra/fixtures/` holds a replay whose duck `bodies` include `skate_l` | todo | |
 | MAP | World map and the gondola trip between worlds | `prompts/MAP-worlds.md` | W2 is `in review` or `done` | todo | |
-| C1 | Hills, gaps and ice: draw `slope`, `gap`, `surface` and `walls`; island courses 7 and 8 become the hill courses | `prompts/C1-hills.md` | `astra/fixtures/gap-splash.replay.json` exists on `main` | todo | |
+| C1 | Hills, gaps and ice: draw `slope`, `gap`, `surface` and `walls`; island courses 7 and 8 become the hill courses | `prompts/C1-hills.md` | `astra/fixtures/gap-splash.replay.json` exists on `main` | in review | [#37](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/37) |
 
 More worlds are added as rows that use `prompts/world-template.md`.

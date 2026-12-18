@@ -14,11 +14,11 @@ const green = '#35b57d',
   lime = '#86d250',
   dark = '#18866d',
   sand = '#ffda94'
-export function resort(root: T.Group, route: T.Vector3[][]) {
+export function resort(root: T.Group, route: T.Vector3[][], reflections: boolean) {
   const water = new T.Mesh(new T.PlaneGeometry(70, 70))
   root.add(water)
   water.receiveShadow = true
-  const time = poolWater(water, world)
+  const time = poolWater(water, world, reflections)
   const batches = new Map<string, T.BufferGeometry[]>()
   function put(g: T.BufferGeometry, tint: string, x: number, y: number, z: number) {
     if (!batches.has(tint)) batches.set(tint, [])

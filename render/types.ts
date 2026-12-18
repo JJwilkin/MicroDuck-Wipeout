@@ -2,11 +2,13 @@ import type defaults from '../worlds/default/world.json'
 import type pool from '../worlds/pool-party/world.json'
 export type World = typeof defaults & { pool?: typeof pool.pool }
 export type Segment = {
-  type: Exclude<keyof World['skins'], 'start' | 'finish' | 'deck'>
+  type: Exclude<keyof World['skins'], 'start' | 'finish' | 'deck'> | 'slope' | 'gap'
   length: number
   size?: number
   count?: number
   rate?: number
+  surface?: { friction: number }
+  walls?: number
 }
 export type Course = {
   version: 1

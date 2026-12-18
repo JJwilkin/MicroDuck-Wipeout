@@ -107,6 +107,35 @@ try {
       console.log(name)
     }
   } else if (mode === 'test') {
+    // Probe the actual surfaces in millimetres, including open water between the lips.
+    const { Group, Raycaster, Vector3 } = await import('three/webgpu')
+    const { course } = await server.ssrLoadModule('/course.ts')
+    const { default: pack } = await import('../worlds/default/world.json', { with: { type: 'json' } })
+    const root = new Group()
+    course(
+      root,
+      {
+        deck: { top_z: 0.03, half_width: 0.22, runup: 0.35, runout: 0.3 },
+        water_z: 0,
+        finish_x: 1.6,
+        seed: 0,
+        segments: [
+          { type: 'slope', length: 0.5, size: 0.2, walls: 0.03 },
+          { type: 'gap', length: 0.25, size: 0.04 },
+          { type: 'slick', length: 0.5, rate: 0.08 },
+        ],
+      },
+      pack,
+    )
+    root.updateMatrixWorld()
+    const height = (x, y = 0) => {
+      const ray = new Raycaster(new Vector3(x, y, 1), new Vector3(0, 0, -1))
+      return Math.round(ray.intersectObject(root)[0].point.z * 1000)
+    }
+    assert.deepEqual(
+      [height(0.6), height(0.6, 0.214), height(0.98), height(1.3, 0.15), height(1.3, -0.15), height(1.75)],
+      [80, 111, 0, 182, 158, 170],
+    )
     const mismatches = await page.evaluate(async () => {
       const { app, paths, open } = studio,
         failures = []
