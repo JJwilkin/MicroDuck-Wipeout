@@ -17,6 +17,8 @@ button,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:12px;padding:8px 14px;min-height:44px;background:var(--ink);color:#fff;font-weight:700}
 button:disabled{opacity:.55;cursor:default}
 button.soft{background:#fff;color:var(--ink);box-shadow:0 2px 0 #0b2a4a33}
+[hidden]{display:none!important}
+a.soft{display:inline-flex;align-items:center;border-radius:12px;padding:8px 14px;min-height:44px;background:#fff;color:var(--ink);font-weight:700;text-decoration:none;box-shadow:0 2px 0 #0b2a4a33}
 button:focus-visible,select:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
 .bar{position:fixed;inset:0 0 auto 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;pointer-events:none}
 .bar>*{pointer-events:auto}
@@ -61,6 +63,7 @@ kbd{font:inherit;font-weight:700;background:#fff;border-radius:6px;padding:0 7px
 <canvas id="view"></canvas>
 
 <div class="bar">
+  <a class="soft" href="../" title="Watch replays and the leaderboard">← Watch</a>
   <h1>Splash course</h1>
   <select id="course" aria-label="Course"></select>
   <button class="soft" id="next" title="Next course (N)">Next</button>
@@ -82,6 +85,7 @@ kbd{font:inherit;font-weight:700;background:#fff;border-radius:6px;padding:0 7px
   <button class="soft" id="download" hidden>Download runs</button>
   <button class="soft" id="copy">Copy runs as JSONL</button>
   <button class="soft" id="replay" hidden>Download last replay</button>
+  <a class="soft" id="watch3d" href="../?mine" hidden>Watch it in 3D</a>
 </div>
 
 <div class="pad" id="padL"><button data-key="KeyA" aria-label="Turn left">&#8630;</button><button data-key="KeyD" aria-label="Turn right">&#8631;</button></div>

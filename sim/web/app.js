@@ -467,9 +467,28 @@ function finish() {
   }, score) ?? null
   $('replay').hidden = !lastReplay
   if (score.duration_s < 1) { $('recorded').textContent = 'Too short to record.'; return }
+  keepForWatchPage(course.name, score, lastReplay)
   runs.push(row)
   keep(row)
   fillPicker()
+}
+
+// ---------- Watch page hand-off ----------
+/** Keeps the last replay and the best run per course in this browser, for the Watch page ("Your runs"). */
+function keepForWatchPage(courseName, score, replay) {
+  try {
+    const bests = JSON.parse(localStorage.getItem('wipeout-human-bests') ?? '{}')
+    const old = bests[courseName]
+    if (!old || score.points > old.points) {
+      bests[courseName] = {
+        course: courseName, outcome: score.outcome, points: score.points,
+        time_s: score.finish_time_s ?? score.duration_s, at: new Date().toISOString(),
+      }
+      localStorage.setItem('wipeout-human-bests', JSON.stringify(bests))
+    }
+    if (replay) localStorage.setItem('wipeout-last-replay', JSON.stringify(replay))
+    $('watch3d').hidden = !replay
+  } catch { $('watch3d').hidden = true }
 }
 
 // ---------- recording ----------
