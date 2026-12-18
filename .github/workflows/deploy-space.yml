@@ -1,0 +1,72 @@
+name: Deploy to Hugging Face
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Serialize releases in push order, including when several PRs merge together.
+concurrency:
+  group: space-${{ github.ref }}
+  queue: max
+
+permissions:
+  contents: read
+
+env:
+  SPACE: jjwilkin/microduck-wipeout
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm install --global pnpm@11.21.0
+      - name: Test with the published Cup and local highlight fixtures
+        run: |
+          mkdir -p site/content/data site/content/replays/highlights
+          curl -fsSL --retry 3 "https://huggingface.co/spaces/$SPACE/resolve/main/data/leaderboard.json" \
+            -o site/content/data/leaderboard.json
+          cp astra/fixtures/*.replay.json site/content/replays/highlights/
+          tools/build_site.sh
+          node site/check.mjs
+
+      # Leave scores and recordings on the Space. Local builds include a sample duck board.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: site
+          path: |
+            dist/site/
+            !dist/site/data/
+            !dist/site/replays/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+      - run: pipx install hf==2.8.0
+      - name: Publish the tested build
+        env:
+          HF_OIDC_RESOURCE: spaces/${{ env.SPACE }}
+        run: |
+          hf upload "$SPACE" site . --repo-type space --commit-message "Deploy $GITHUB_SHA"
+          hf spaces wait "$SPACE" --timeout 5m
