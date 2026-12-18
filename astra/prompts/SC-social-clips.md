@@ -5,8 +5,16 @@ The clips and stills for the first three weeks of X posts, rendered from fixture
 Pool Party world, ready to upload without further editing.
 
 ## Read first
-`astra/AGENTS.md`, `astra/context/social.md` (the plan, the calendar and the rules every clip
-follows), `astra/context/vision.md`, `astra/prompts/TR-trailer.md`.
+`astra/AGENTS.md`, `astra/context/vision.md`, `astra/prompts/TR-trailer.md`.
+
+## Rules for every clip
+- Motion in the first second. No slow fade-in.
+- Most viewers watch muted: the HUD or a short burned-in caption says what is happening.
+- Outcomes, times and scores on screen come from `Replay.results` and `events` only.
+- End card on any clip over 10 seconds: the MicroDuck Wipeout logo, the site address
+  `huggingface.co/spaces/jjwilkin/microduck-wipeout`, and the line
+  "Robot: Pollen Robotics Microduck". Never imply Pollen made or endorses the game.
+- Music only if it is licensed for this use, recorded in `media/LICENSES.md`.
 
 ## Build
 A scripted, re-runnable edit (like the trailer's) that renders each item below with the
@@ -22,9 +30,6 @@ renderer itself. Output goes in `media/social/<name>/` as `<name>-16x9.mp4` (192
 | `turntable` | 10 to 15 s | `turntable-ride` and `turntable-spinout` side by side, captioned "rides the disc" / "spins out". |
 | `splash-montage` | 25 to 35 s | Every splash and knockdown fixture, fastest cuts, end card. For the year-end post. |
 | `world` | 10 to 15 s | Pool Party flyover with the director cameras, then a clean run. Plus `world/poll.jpg`: the three concept heroes from `astra/art-board/` side by side, labelled. |
-
-If a new fixture lands in `astra/fixtures/` that `astra/context/social.md` marks as "fixture
-needed", add a clip for it in the same style.
 
 ## Done when
 Every clip in the table exists in both shapes, you have watched each one, the HUD or caption
