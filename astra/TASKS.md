@@ -10,14 +10,14 @@ You may edit only the Status and PR columns of this file.
 | --- | --- | --- | --- | --- | --- |
 | 00 | Art board and three world concepts | `prompts/00-art-board.md` | Always | in review | [#4](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/4) |
 | G1 | Renderer shell | `prompts/G1-renderer.md` | `astra/fixtures/` holds at least one `*.replay.json` | in review | [#6](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/6) |
-| G2 | Duck materials, variants and gear meshes | `prompts/G2-duck.md` | G1 is `in review` or `done` | todo | |
-| W1 | First world pack (obstacle skins, water, set, light) | `prompts/W1-first-world.md` | G1 is `in review` or `done`, and `astra/decisions.md` names an approved concept | todo | |
-| G5 | Effects from events | `prompts/G5-effects.md` | G1 is `in review` or `done` | todo | |
-| G6 | Cameras, auto-director, instant replay | `prompts/G6-cameras.md` | G1 is `in review` or `done` | todo | |
-| G7 | Ghosts, races, name tags | `prompts/G7-ghosts.md` | G1 is `in review` or `done`, and a fixture with more than one duck exists | todo | |
-| G8 | Post-processing and quality tiers | `prompts/G8-post.md` | W1 is `in review` or `done` | todo | |
-| G9 | Audio | `prompts/G9-audio.md` | G5 is `in review` or `done` | todo | |
-| HUD | In-run HUD and results card | `prompts/HUD.md` | G1 is `in review` or `done` | todo | |
+| G2 | Duck materials, variants and gear meshes | `prompts/G2-duck.md` | G1 is `in review` or `done` | in review | [#7](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/7) |
+| W1 | First world pack (obstacle skins, water, set, light) | `prompts/W1-first-world.md` | G1 is `in review` or `done`, and `astra/decisions.md` names an approved concept | in review | [#8](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/8) |
+| G5 | Effects from events | `prompts/G5-effects.md` | G1 is `in review` or `done` | in review | [#9](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/9) |
+| G6 | Cameras, auto-director, instant replay | `prompts/G6-cameras.md` | G1 is `in review` or `done` | in review | [#10](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/10) |
+| G7 | Ghosts, races, name tags | `prompts/G7-ghosts.md` | G1 is `in review` or `done`, and a fixture with more than one duck exists | in review | [#11](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/11) |
+| G8 | Post-processing and quality tiers | `prompts/G8-post.md` | W1 is `in review` or `done` | in review | [#12](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/12) |
+| G9 | Audio | `prompts/G9-audio.md` | G5 is `in review` or `done` | in review | [#13](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/13) |
+| HUD | In-run HUD and results card | `prompts/HUD.md` | G1 is `in review` or `done` | in review | [#14](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/14) |
 | TR | Launch trailer from fixture replays | `prompts/TR-trailer.md` | W1, G5 and G6 are `done` | todo | |
 
 More worlds are added as rows that use `prompts/world-template.md`.

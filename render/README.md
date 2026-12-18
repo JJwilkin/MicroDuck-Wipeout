@@ -34,3 +34,21 @@ view.dispose()
 The canvas needs a CSS size. Load validated v1 replays of the same course. The first replay supplies moving obstacle poses. Seeking redraws without dispatching events. For live input load the first sample, then append increasing times via `pushFrame({t, ducks, obstacles, skill, events})`. It extends that replay in place. Each duck row and the obstacle row are flat sequences of seven values per body in the recorded order.
 
 Rubble follows the platform's integer-seeded Python random stream in segment, x, y order. A ramp rises over the first third, holds level, then descends. Steps and slopes always return to deck height in CourseSpec v1.
+
+The viewer opens Pool Party by default. Use `?world=default` for the plain deck or `?fixture=hits-but-finishes&camera=side&t=3.5` for the ramp. **Edges** overlays the generated geometry in Pool Party. The follow cameras use a fixed viewing height and a centered 0.8 s window of recorded horizontal positions. Robot and obstacle poses still use only the adjacent frames.
+
+For short review clips run `pnpm render:fixtures --world pool-party --out ../worlds/pool-party/preview --short`. This captures three seconds around the first major event. Omit `--short` for full runs.
+
+Effects sample replay time directly so pausing and seeking preserve the impact frame. Use `view.setEffects(0)` to disable them or pass a level from zero to one. The optional second argument enables brief impact shake. The default camera stays steady.
+
+Choose **auto** for event cuts and half-speed overhead inserts after a fall or splash. **Photo** pauses playback, gives orbit control and focuses at the orbit target. Use **Save PNG** for a still. Run `node capture.mjs reels --world pool-party --out preview/reels` for one minute per fixture at 15 fps. Short runs repeat the directed sequence to fill the minute.
+
+For races place the canvas in a positioned container and load several same-course replays, or one multi-duck replay. The top row identifies competitors by number, with diamonds for ghosts. Each bottom lane shows recorded trunk position relative to the finish. Ducks may overlap because the race fixture combines independent runs.
+
+The quality selector benchmarks the first scene and lets you override it with low, medium or high. Use `?quality=high` for a direct link. High adds half-resolution ambient occlusion, warmth and highlight bloom. Medium and low reduce the draw buffer while leaving labels at CSS resolution. Playback adjusts resolution in response to sustained frame times. Photo mode focuses at the orbit target.
+
+Sound starts muted. Use **Sound off** to enable playback and the volume slider to adjust it. Event times and obstacle positions drive the mix. The renderer omits footsteps because v1 has no foot contacts. Run `node capture.mjs sound --world pool-party --out preview/sound` to mix full-length preview/effects videos with the same soundtrack and a short tail.
+
+The HUD uses the current recorded skill, horizontal trunk speed between adjacent samples and obstacle boundaries from the course. Final values are copied from the scorer. Focus the replay and press Space to toggle playback or Left and Right to seek by one second. The end card is announced as a status update. On narrow screens, use Settings for sound, quality, photo export and effects.
+
+Run `node capture.mjs desktop --world pool-party --out preview/desktop` or replace both instances of desktop with phone for the last 4.6 seconds of each run and its results.

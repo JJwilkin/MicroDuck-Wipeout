@@ -1,9 +1,16 @@
+import { hud } from './hud'
+import { quality, type Quality } from './quality'
+import { alignStart, race } from './race'
+import { director } from './director'
+import { pass, uniform } from 'three/tsl'
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
+import { effects } from './effects'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { course } from './course'
 import { loadDuck } from './duck'
 import type { Replay, World, Event, Frame } from './types'
-export const cameras = ['chase', 'side', 'overhead', 'orbit'] as const
+export const cameras = ['chase', 'side', 'overhead', 'obstacle', 'finish', 'auto', 'orbit', 'photo'] as const
 export type Camera = (typeof cameras)[number]
 const up = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2)
 
@@ -31,10 +38,27 @@ function pose(objects: T.Object3D[], samples: number[][], { lo, hi, u }: ReturnT
       .slerp(rot.set(b[k + 4], b[k + 5], b[k + 6], b[k + 3]).normalize(), u)
   })
 }
+// A centered camera rail is deterministic when seeking or changing speed.
+// Only the camera samples a wider window. Body poses always use the current frame.
+function trackingPoint(run: Replay, t: number, duck: number) {
+  const { frames, course } = run
+  const k = 7 * Math.max(0, run.ducks[duck].bodies.indexOf('trunk_base'))
+  let x = 0,
+    y = 0
+  for (let j = -10; j <= 10; j++) {
+    const { lo, hi, u } = bracket(frames.t, t + j * 0.04)
+    const a = frames.ducks[duck][lo],
+      b = frames.ducks[duck][hi]
+    x += T.MathUtils.lerp(a[k], b[k], u)
+    y += T.MathUtils.lerp(a[k + 1], b[k + 1], u)
+  }
+  return new T.Vector3(x / 21, course.deck.top_z + 0.12, -y / 21)
+}
 function clear(root: T.Group) {
   const materials = new Set<T.Material>()
   root.traverse((o) => {
-    if (o instanceof T.Mesh) {
+    if (o instanceof T.InstancedMesh) o.dispose()
+    if (o instanceof T.Mesh || o instanceof T.LineSegments || o instanceof T.Sprite) {
       o.geometry.dispose()
       materials.add(o.material)
     }
@@ -46,9 +70,20 @@ export async function createRenderer(
   canvas: HTMLCanvasElement,
   { world, forceWebGL = false }: { world: World; forceWebGL?: boolean },
 ) {
+  const summary = document.createElement('span')
+  summary.style.cssText = 'position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden'
+  summary.setAttribute('role', 'status')
+  canvas.after(summary)
+  const overlay = document.createElement('canvas')
+  overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;width:100%;height:100%'
+  overlay.setAttribute('aria-hidden', 'true')
+  canvas.after(overlay)
+  const context = overlay.getContext('2d')!
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL })
   const [makeDuck] = await Promise.all([loadDuck(), renderer.init()])
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+
   const scene = new T.Scene(),
     root = new T.Group(),
     camera = new T.PerspectiveCamera(44, 1, 0.008, 50)
@@ -56,7 +91,8 @@ export async function createRenderer(
   const sun = new T.DirectionalLight(0xfff7ea, world.lighting.sun)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
-  sun.shadow.normalBias = 0.0012
+  sun.shadow.radius = 2.4
+  sun.shadow.normalBias = 0.0007
   sun.shadow.bias = -0.00024
   Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 10 })
   scene.background = new T.Color(world.sky)
@@ -65,10 +101,42 @@ export async function createRenderer(
   orbit.enabled = false
   orbit.minDistance = 0.13
   orbit.maxPolarAngle = Math.PI * 0.48
+  let cuts: ReturnType<typeof director>,
+    clock = 0,
+    review = false
+  const display = quality(renderer, scene, camera)
+  let photo: T.RenderPipeline | undefined
+  const focus = uniform(0.5)
+  function render() {
+    if (mode === 'photo') {
+      if (!photo) {
+        const scenePass = pass(scene, camera)
+        scenePass.updateBeforeType = T.NodeUpdateType.RENDER
+        photo = new T.RenderPipeline(renderer)
+        photo.outputNode = dof(scenePass.getTextureNode(), scenePass.getViewZNode(), focus, 0.11, 2)
+      }
+      focus.value = orbit.getDistance()
+      photo.render()
+    } else display.render()
+    context.clearRect(0, 0, overlay.width, overlay.height)
+    if (mode !== 'photo' && runs.length) {
+      const ended = time >= duration
+      if (!ended) race(context, camera, runs, ducks)
+      const { lo, hi, u } = bracket(runs[0].frames.t, time)
+      const description = hud(context, runs[0], time, u === 1 ? hi : lo, ended, review)
+      canvas.setAttribute('aria-label', description)
+      const result = ended ? description : ''
+      if (summary.textContent !== result) summary.textContent = result
+    }
+  }
   orbit.addEventListener('change', () => {
-    if (orbit.enabled) renderer.render(scene, camera)
+    if (orbit.enabled) render()
   })
   const listeners = new Map<string, Set<(event: Event) => void>>()
+  let fx: ReturnType<typeof effects>,
+    intensity = 1,
+    shake = false
+  let built: ReturnType<typeof course>
   let runs: Replay[] = [],
     ducks: T.Mesh[][] = [],
     obstacles: T.Group[] = [],
@@ -89,29 +157,52 @@ export async function createRenderer(
       if (!i) pose(obstacles, f.obstacles, at)
     }
     supports.forEach((fn) => fn())
-    const focus = ducks[0].find((o) => o.name === 'trunk_base') ?? ducks[0][0]
-    const { x, y, z } = focus.position
-    const target = new T.Vector3(x, Math.max(z, 0.1), -y)
+    const shot = mode === 'auto' ? cuts.shot(time) : { view: mode, duck: 0 }
+    let view = review ? 'overhead' : shot.view
+    const target = trackingPoint(runs[0], time, shot.duck)
+    let distance = 0.8
+    if (mode === 'auto' && ducks.length > 1 && view !== 'finish') {
+      const xs = runs.flatMap((r) => r.ducks.map((_, i) => trackingPoint(r, time, i).x))
+      const min = Math.min(...xs),
+        max = Math.max(...xs)
+      target.x = (min + max) / 2
+      distance = Math.max(distance, ((max - min + 0.32) * 1.4) / camera.aspect)
+      view = 'side'
+    }
+    const { x, z } = target
+    built.animate?.(time, x, view)
+    const bump = fx(runs, time, intensity)
     sun.target.position.copy(target)
     sun.position.set(x - 1.5, 3, 2)
-    if (mode !== 'orbit') {
+    if (!orbit.enabled) {
       camera.up.set(0, 1, 0)
-      if (mode === 'chase') {
-        camera.position.set(x - 0.59, target.y + 0.295, 0.31 - y)
+      if (view === 'chase') {
+        camera.position.set(x - 0.59, target.y + 0.295, 0.31 + z)
         target.x += 0.122
       }
-      if (mode === 'side') camera.position.set(x - 0.08, target.y + 0.37, 0.8 - y)
-      if (mode === 'overhead') {
-        camera.position.set(x, 1.18, -y)
+      if (view === 'side') camera.position.set(x - 0.08, target.y + 0.4625 * distance, distance + z)
+      if (view === 'finish') camera.position.set(runs[0].course.finish_x + 0.39, 0.49, 0.48)
+      if (view === 'obstacle') {
+        const nearest = obstacles.reduce<T.Group | undefined>(
+          (best, o) => (!best || Math.abs(o.position.x - x) < Math.abs(best.position.x - x) ? o : best),
+          undefined,
+        )
+        camera.position.set(nearest?.position.x ?? x + 0.15, 0.59, -0.5)
+      }
+      if (view === 'overhead') {
+        camera.position.set(x, 1.18, z)
         camera.up.set(1, 0, 0)
       }
       camera.lookAt(target)
+      if (shake) camera.position.y += bump
     }
-    renderer.render(scene, camera)
+    render()
   }
   function resize() {
     const w = canvas.clientWidth || canvas.width,
       h = canvas.clientHeight || canvas.height
+    overlay.width = w
+    overlay.height = h
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     renderer.setSize(w, h, false)
@@ -136,15 +227,28 @@ export async function createRenderer(
     }
   }
   function tick(now: number) {
+    display.measure(now - last)
     const prev = time
-    draw(time + (Math.max(0, now - last) * speed) / 1000)
+    const dt = (Math.max(0, now - last) * speed) / 1000
+    const wasReview = review
+    if (mode === 'auto') {
+      const shot = cuts.at((clock += dt))
+      review = shot.review
+      if (review && !wasReview) emit(prev, cuts.at(clock - dt).t + dt)
+      draw(shot.t)
+    } else draw(time + dt)
     last = now
-    emit(prev, time)
-    frame = time < duration ? requestAnimationFrame(tick) : 0
+    if (!review && !wasReview) emit(prev, time)
+    frame = time < duration || review ? requestAnimationFrame(tick) : 0
   }
   function play() {
     if (frame || !runs.length) return
-    if (time >= duration) draw(0)
+    if (mode === 'photo') setCamera('chase')
+    if (time >= duration) {
+      clock = 0
+      review = false
+      draw(0)
+    }
     if (time === 0) emit(-Infinity, 0)
     last = performance.now()
     frame = requestAnimationFrame(tick)
@@ -164,9 +268,13 @@ export async function createRenderer(
     }
     pause()
     clear(root)
-    runs = replays
+    runs = replays.length > 1 ? replays.map(alignStart) : replays
+    cuts = director(runs[0])
+    clock = 0
+    review = false
     duration = Math.max(...runs.map((r) => r.frames.t.at(-1)!))
-    const built = course(root, first.course, world)
+    fx = effects(root, world)
+    built = course(root, first.course, world)
     obstacles = first.obstacles.map((name) => {
       const o = built.bodies.get(name)
       if (!o) throw Error('Unknown obstacle ' + name)
@@ -176,11 +284,14 @@ export async function createRenderer(
     ducks = runs.flatMap((r) => r.ducks.map(makeDuck))
     for (const bodies of ducks) root.add(...bodies)
     draw(0)
-    if (mode === 'orbit') setCamera(mode)
+    if (orbit.enabled) setCamera(mode)
   }
   function setCamera(name: Camera) {
     mode = name
-    orbit.enabled = name === 'orbit'
+    review = false
+    if (cuts) clock = cuts.clock(time)
+    if (name === 'photo') pause()
+    orbit.enabled = name === 'orbit' || name === 'photo'
     if (orbit.enabled && ducks.length) {
       orbit.target.copy(ducks[0][0].position).applyQuaternion(up)
       camera.up.set(0, 1, 0)
@@ -219,9 +330,64 @@ export async function createRenderer(
     pause,
     setCamera,
     pushFrame,
+    get directedDuration() {
+      return cuts.duration
+    },
+    get reviewing() {
+      return review
+    },
+    seekDirected(t: number) {
+      clock = t
+      const shot = cuts.at(t)
+      review = shot.review
+      draw(shot.t)
+    },
+    snapshot() {
+      const output = document.createElement('canvas')
+      output.width = overlay.width
+      output.height = overlay.height
+      const ctx = output.getContext('2d')!
+      ctx.drawImage(canvas, 0, 0, output.width, output.height)
+      ctx.drawImage(overlay, 0, 0)
+      return output
+    },
+    savePhoto() {
+      pause()
+      render()
+      const link = document.createElement('a')
+      link.download = 'microduck.png'
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+    },
     seek(t: number) {
+      review = false
+      clock = cuts.clock(t)
       draw(t)
       last = performance.now()
+    },
+    setQuality(tier: Quality) {
+      display.select(tier)
+      draw(time)
+    },
+    async benchmark() {
+      await new Promise(requestAnimationFrame)
+      const start = performance.now()
+      for (let j = 0; j < 18; j++) {
+        await new Promise(requestAnimationFrame)
+        if (!runs.length) break
+        render()
+      }
+      const fps = 18000 / (performance.now() - start)
+      return fps >= 53 ? ('high' as const) : fps >= 35 ? ('medium' as const) : ('low' as const)
+    },
+    setEffects(level: number, shakeOnHit = false) {
+      intensity = T.MathUtils.clamp(level, 0, 1)
+      shake = shakeOnHit
+      draw(time)
+    },
+    showEdges(visible: boolean) {
+      built.overlay.visible = visible
+      draw(time)
     },
     setSpeed(x: number) {
       if (!Number.isFinite(x) || x <= 0) throw Error('Expected positive speed')
@@ -234,10 +400,14 @@ export async function createRenderer(
     },
     dispose() {
       pause()
+      summary.remove()
+      overlay.remove()
       observer.disconnect()
       orbit.dispose()
       clear(root)
       sun.shadow.dispose()
+      display.dispose()
+      photo?.dispose()
       renderer.dispose()
       listeners.clear()
       runs = []
@@ -247,6 +417,9 @@ export async function createRenderer(
     },
     get duration() {
       return duration
+    },
+    get playbackRate() {
+      return speed * (review ? 0.5 : 1)
     },
     get playing() {
       return !!frame

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>MicroDuck • Replay room</title>
     <link rel="icon" href="data:," />
     <style>
@@ -52,6 +52,11 @@
         flex: 1;
         accent-color: #ffc432;
       }
+      main {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+      }
       canvas {
         display: block;
         width: 100%;
@@ -60,6 +65,88 @@
       output {
         font-variant-numeric: tabular-nums;
       }
+      body {
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+      }
+      header button {
+        background: #254460;
+        color: white;
+        min-width: 0;
+      }
+      button[aria-pressed='true'] {
+        background: #7ce8d9;
+        color: #102337;
+      }
+      :focus-visible {
+        outline: 3px solid #ffc432;
+        outline-offset: 3px;
+      }
+      input {
+        min-width: 40px;
+      }
+      canvas {
+        touch-action: none;
+      }
+      #settings {
+        display: none;
+      }
+      #tools {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      @media (max-width: 1200px), (max-height: 550px) {
+        header,
+        footer {
+          gap: 6px;
+          padding: 7px 8px;
+          font-size: 13px;
+        }
+        header strong {
+          display: none;
+        }
+        header {
+          flex-wrap: nowrap;
+          justify-content: center;
+        }
+        #fixture {
+          min-width: 0;
+          flex: 1;
+        }
+        #settings {
+          display: block;
+        }
+        #tools {
+          position: absolute;
+          right: 8px;
+          top: calc(env(safe-area-inset-top) + 52px);
+          z-index: 2;
+          background: #102337;
+          padding: 12px;
+          border-radius: 10px;
+          display: grid;
+          grid-template-columns: auto auto;
+          gap: 8px;
+        }
+        #settings[aria-expanded='false'] + #tools {
+          display: none;
+        }
+        #tools input {
+          justify-self: center;
+        }
+        button,
+        select {
+          min-height: 38px;
+          padding: 6px;
+        }
+        footer button {
+          min-width: 4.8em;
+        }
+        output {
+          min-width: 4.3em;
+        }
+      }
     </style>
   </head>
   <body>
@@ -67,8 +154,10 @@
       <strong><b>MICRODUCK</b> / Replay room</strong
       ><select aria-label="Replay" id="fixture"></select
       ><select aria-label="Camera" id="camera"></select>
+      <button id="settings" aria-expanded="false" aria-controls="tools">Settings</button>
+      <div id="tools"></div>
     </header>
-    <canvas aria-label="Course replay"></canvas>
+    <main><canvas tabindex="0" role="img" aria-label="Course replay"></canvas></main>
     <footer>
       <button id="play">Play</button
       ><input type="range" aria-label="Time" min="0" step=".01" value="0" /><output></output
