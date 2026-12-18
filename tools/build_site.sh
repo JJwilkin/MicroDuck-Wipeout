@@ -11,5 +11,6 @@ mkdir -p dist/site/play
 cp sim/web/*.js sim/web/*.json sim/web/*.wasm sim/web/index.html dist/site/play/
 [ -f site/content/data/leaderboard.json ] || PYTHONPATH=sim/python python tools/make_site_data.py
 cp -r site/content/* dist/site/
+[ -f dist/site/data/ducks.json ] || cp astra/fixtures/site/ducks.json dist/site/data/ducks.json
 cp space/README.md dist/site/README.md
 echo "built dist/site ($(du -sh dist/site | cut -f1))"
