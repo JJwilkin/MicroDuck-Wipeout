@@ -1,3 +1,4 @@
+import { effects } from './effects'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { course } from './course'
@@ -50,7 +51,8 @@ function trackingPoint(run: Replay, t: number) {
 function clear(root: T.Group) {
   const materials = new Set<T.Material>()
   root.traverse((o) => {
-    if (o instanceof T.Mesh || o instanceof T.LineSegments) {
+    if (o instanceof T.InstancedMesh) o.dispose()
+    if (o instanceof T.Mesh || o instanceof T.LineSegments || o instanceof T.Sprite) {
       o.geometry.dispose()
       materials.add(o.material)
     }
@@ -88,6 +90,9 @@ export async function createRenderer(
     if (orbit.enabled) renderer.render(scene, camera)
   })
   const listeners = new Map<string, Set<(event: Event) => void>>()
+  let fx: ReturnType<typeof effects>,
+    intensity = 1,
+    shake = false
   let built: ReturnType<typeof course>
   let runs: Replay[] = [],
     ducks: T.Mesh[][] = [],
@@ -112,6 +117,7 @@ export async function createRenderer(
     const target = trackingPoint(runs[0], time)
     const { x, z } = target
     built.animate?.(time, x, mode)
+    const bump = fx(runs, time, intensity)
     sun.target.position.copy(target)
     sun.position.set(x - 1.5, 3, 2)
     if (mode !== 'orbit') {
@@ -126,6 +132,7 @@ export async function createRenderer(
         camera.up.set(1, 0, 0)
       }
       camera.lookAt(target)
+      if (shake) camera.position.y += bump
     }
     renderer.render(scene, camera)
   }
@@ -186,6 +193,7 @@ export async function createRenderer(
     clear(root)
     runs = replays
     duration = Math.max(...runs.map((r) => r.frames.t.at(-1)!))
+    fx = effects(root, world)
     built = course(root, first.course, world)
     obstacles = first.obstacles.map((name) => {
       const o = built.bodies.get(name)
@@ -242,6 +250,11 @@ export async function createRenderer(
     seek(t: number) {
       draw(t)
       last = performance.now()
+    },
+    setEffects(level: number, shakeOnHit = false) {
+      intensity = T.MathUtils.clamp(level, 0, 1)
+      shake = shakeOnHit
+      draw(time)
     },
     showEdges(visible: boolean) {
       built.overlay.visible = visible
