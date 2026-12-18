@@ -1,3 +1,7 @@
+import prompt from '../starter/PROMPT.md?raw'
+import gold from '../render/design/pilot-0.webp'
+import silver from '../render/design/pilot-1.webp'
+import bronze from '../render/design/pilot-2.webp'
 // Watch page: plays recorded replays with Astra's renderer, lists the autopilot leaderboard,
 // the highlight reel and the visitor's own runs from the Play page.
 import { createRenderer, cameras, type Camera } from '../render/renderer'
@@ -21,46 +25,122 @@ type Board = {
   builds: Build[]
   highlights: { title: string; replay: string }[]
 }
-type HumanBest = { course: string; title?: string; outcome: string; points: number; time_s: number; at: string }
+type HumanBest = {
+  course: string
+  title?: string
+  outcome: string
+  points: number
+  time_s: number
+  at: string
+}
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const training = $<HTMLDialogElement>('training')
+$('prompt').textContent = prompt
+$('train').onclick = () => training.showModal()
+if (location.hash === '#train') training.showModal()
+$('upload').onclick = () => $<HTMLInputElement>('file').click()
+async function copy(button: HTMLElement, value: string) {
+  const label = button.textContent
+  try {
+    await navigator.clipboard.writeText(value)
+    button.textContent = 'Copied'
+  } catch {
+    window.prompt('Copy this text', value)
+  }
+  setTimeout(() => (button.textContent = label), 1700)
+}
+$('copyPrompt').onclick = () => copy($('copyPrompt'), prompt)
+function drive(course: string) {
+  return 'play/?course=' + encodeURIComponent(course)
+}
 const canvas = document.querySelector('canvas')!
 const params = new URLSearchParams(location.search)
 const app = await createRenderer(canvas, { world: world as World, forceWebGL: params.has('gl') })
 const audio = soundtrack(world as World)
-const board: Board = await fetch('data/leaderboard.json').then((r) => r.json())
+const board: Board = await fetch('data/leaderboard.json')
+  .then((r) => r.json())
+  .catch(() => {
+    $('now').textContent = 'The Cup is unavailable'
+    $('notice').textContent =
+      'Reload the page to try again. You can still visit the live island or play a course.'
+    return { cup: { name: 'Pool Party Cup', about: '', courses: [] }, builds: [], highlights: [] }
+  })
 
-const camera = $<HTMLSelectElement>('camera')
-for (const name of cameras) if (name !== 'photo') camera.add(new Option(name))
-camera.value = 'auto'
-app.setCamera('auto')
-camera.onchange = () => app.setCamera(camera.value as Camera)
+const modes = ['auto', ...cameras.filter((c) => c !== 'auto' && c !== 'photo')] as Camera[]
+const choices = modes.map((name, i) => {
+  const b = document.createElement('button')
+  b.textContent = name
+  b.title = i + 1 + ' · ' + name
+  b.setAttribute('aria-keyshortcuts', String(i + 1))
+  b.onclick = () => {
+    app.setCamera(name)
+    choices.forEach((other) => other.setAttribute('aria-pressed', String(b === other)))
+  }
+  $('camera').append(b)
+  return b
+})
+choices[0].click()
 $<HTMLSelectElement>('speed').onchange = (e) => app.setSpeed(+(e.target as HTMLSelectElement).value)
 
 let reelIndex: number | null = null
 let current = ''
 
 function describe(replay: Replay, title?: string) {
-  const duck = replay.ducks[0]
-  const result = replay.results?.[0] as { outcome?: string; points?: number } | undefined
-  const who = duck?.build?.pilot === 'human' ? 'A human driver' : (duck?.label ?? 'A duck')
-  $('now').innerHTML = ''
-  const line = document.createElement('div')
-  line.textContent = title ?? `${who} on ${(replay.course as { title?: string }).title ?? replay.course.name}`
-  const sub = document.createElement('small')
-  sub.textContent = [
-    replay.course.segments.map((s) => s.type).filter((t) => t !== 'flat').join(' · '),
-    result?.outcome && `${result.outcome}, ${Math.round(result.points ?? 0)} points`,
-  ]
-    .filter(Boolean)
-    .join('   ·   ')
-  $('now').append(line, sub)
+  const course = replay.course as Replay['course'] & { title?: string }
+  const who = replay.ducks[0].label ?? replay.ducks[0].id
+  $('now').textContent = course.title ?? course.name
+  const obstacles = course.segments.filter((s) => s.type !== 'flat').map((s) => s.type.replaceAll('_', ' '))
+  $('obstacles').textContent = obstacles.join(' · ') || 'Flat sprint'
+  const link = $<HTMLAnchorElement>('try')
+  const playable =
+    board.cup.courses.includes(course.name) ||
+    course.name.startsWith('drill-') ||
+    course.name.startsWith('gauntlet-') ||
+    course.name.startsWith('course-')
+  link.href = playable ? drive(course.name) : 'play/'
+  link.textContent = playable ? 'Play course' : 'Play a course'
+  $('markers').replaceChildren()
+  $('events').replaceChildren()
+  const description = document.createElement('span')
+  description.textContent = title ?? who
+  $('events').append(description)
+  const groups = new Map<string, number[]>()
+  for (const event of replay.events) {
+    if (
+      !['jump', 'hit', 'fall', 'splash', 'finish'].includes(event.type) ||
+      replay.ducks[event.duck ?? 0]?.ghost
+    )
+      continue
+    const mark = document.createElement('i')
+    mark.className = event.type
+    mark.style.left = (100 * event.t) / app.duration + '%'
+    $('markers').append(mark)
+    if (!groups.has(event.type)) groups.set(event.type, [])
+    groups.get(event.type)!.push(event.t)
+  }
+  for (const [type, times] of groups) {
+    const button = document.createElement('button')
+    button.className = type
+    button.textContent = type
+    button.title = 'Jump to ' + type + ' · ' + times.join(', ') + ' s'
+    button.onclick = () => {
+      reelIndex = null
+      const t = times.find((t) => t > app.time + 0.1) ?? times[0]
+      app.pause()
+      app.seek(t)
+    }
+    $('events').append(button)
+  }
 }
-
+let request = 0
 async function show(replay: Replay, opts: { title?: string; link?: string } = {}) {
+  const id = ++request
+  endedAt = 0
   app.pause()
   app.load([replay])
   await audio.load(replay)
+  if (id !== request) return
   $<HTMLInputElement>('seek').max = String(app.duration)
   app.seek(0)
   app.play()
@@ -72,72 +152,81 @@ async function show(replay: Replay, opts: { title?: string; link?: string } = {}
 }
 
 async function open(path: string, title?: string) {
-  const replay: Replay = await fetch(path).then((r) => r.json())
-  await show(replay, { title, link: path })
+  const id = ++request
+  $('notice').textContent = ''
+  try {
+    const replay: Replay = await fetch(path).then((r) => r.json())
+    if (id === request) await show(replay, { title, link: path })
+  } catch {
+    if (id === request) {
+      reelIndex = null
+      $('notice').textContent = 'Unable to load that run. Pick another from the leaderboard.'
+    }
+  }
 }
 
 // ---------- leaderboard ----------
-function fmt(run: Run) {
-  return run.outcome === 'finished' ? run.time_s.toFixed(1) + ' s' : run.outcome
-}
 function renderBoard() {
   const root = $('tab-board')
-  root.innerHTML = ''
-  const h = document.createElement('h2')
-  h.innerHTML = `<b>${board.cup.name}</b>`
-  const p = document.createElement('p')
-  p.className = 'note'
-  p.textContent = board.cup.about
-  const table = document.createElement('table')
-  table.innerHTML =
-    '<thead><tr><th>#</th><th>Build</th><th class="num">Points</th><th class="num">Finished</th></tr></thead>'
-  const body = document.createElement('tbody')
-  board.builds.forEach((b, i) => {
-    const row = document.createElement('tr')
-    row.className = 'build'
-    row.title = b.about
-    for (const [text, num] of [
-      [String(i + 1), false],
-      [b.name, false],
-      [b.points.toFixed(0), true],
-      [`${b.finished}/${b.runs.length}`, true],
-    ] as const) {
-      const td = document.createElement('td')
-      td.textContent = text
-      if (num) td.className = 'num'
-      row.append(td)
-    }
-    const rows = b.runs.map((run) => {
-      const r = document.createElement('tr')
-      r.className = 'run'
-      r.hidden = i !== 0
-      r.dataset.replay = run.replay
-      const a = document.createElement('td')
-      a.textContent = '▶ ' + (run.title ?? run.course)
-      a.colSpan = 2
-      const pts = document.createElement('td')
-      pts.className = 'num'
-      pts.textContent = run.points.toFixed(0)
-      const out = document.createElement('td')
-      out.className = 'num outcome-' + run.outcome
-      out.textContent = fmt(run)
-      r.append(a, pts, out)
-      r.onclick = () => {
-        reelIndex = null
-        open(run.replay, `${b.name} on ${run.title ?? run.course}`)
+  const heading = document.createElement('h2')
+  heading.textContent = board.cup.name
+  const info = document.createElement('p')
+  info.className = 'note'
+  info.textContent = board.cup.courses.length + ' courses · Ranked by average points'
+  root.append(heading, info)
+  $('leader').textContent = board.builds[0]?.name ?? 'the leader'
+  const list = document.createElement('div')
+  list.className = 'breakdown'
+  const buttons = board.builds.map((build, i) => {
+    const button = document.createElement('button')
+    button.className = 'build'
+    button.innerHTML =
+      '<b></b><img alt=""><span><strong></strong><small></small></span><span class="points"><strong></strong><small></small></span>'
+    button.querySelector('b')!.textContent = String(i + 1)
+    button.querySelector('img')!.src = [gold, silver, bronze][i] ?? gold
+    button.querySelector('strong')!.textContent = build.name
+    const about = button.querySelector('small')!
+    about.textContent = build.about.replace(/^Stock duck\. /, '').split(/[;]/)[0]
+    button.title = build.about
+    button.querySelector('.points strong')!.textContent = build.points + ' pts'
+    button.querySelector('.points small')!.textContent =
+      build.finished + '/' + build.runs.length + ' finished'
+    button.onclick = () => {
+      buttons.forEach((el) => el.setAttribute('aria-pressed', String(el === button)))
+      const title = document.createElement('h3')
+      title.textContent = build.name + ' · Course results'
+      list.replaceChildren(title)
+      for (const run of build.runs) {
+        const name = run.title ?? run.course
+        const row = document.createElement('div')
+        row.className = 'run'
+        const watch = document.createElement('button')
+        watch.dataset.replay = run.replay
+        watch.classList.toggle('playing', current === run.replay)
+        watch.innerHTML = '<strong></strong><span></span><b></b>'
+        watch.querySelector('strong')!.textContent = '▶ ' + name
+        const status = watch.querySelector('span')!
+        status.textContent =
+          run.outcome === 'finished' ? '✓ ' + run.time_s + ' s' : run.outcome.replaceAll('_', ' ')
+        status.className = run.outcome
+        watch.querySelector('b')!.textContent = run.points + ' pts'
+        watch.onclick = () => {
+          reelIndex = null
+          open(run.replay, build.name)
+        }
+        const play = document.createElement('a')
+        play.href = drive(run.course)
+        play.textContent = 'Play'
+        play.setAttribute('aria-label', 'Play ' + name)
+        row.append(watch, play)
+        list.append(row)
       }
-      return r
-    })
-    row.onclick = () => rows.forEach((r) => (r.hidden = !r.hidden))
-    body.append(row, ...rows)
+    }
+    root.append(button)
+    return button
   })
-  table.append(body)
-  const how = document.createElement('p')
-  how.className = 'note'
-  how.textContent =
-    'Points per course: 100 plus seconds to spare for a finish, otherwise 100 × the share of the course covered. ' +
-    'Click a build to see its runs, and a run to watch it.'
-  root.append(h, p, table, how)
+  root.append(list)
+  buttons[0]?.click()
 }
 
 // ---------- highlight reel ----------
@@ -171,7 +260,10 @@ function renderYou() {
   try {
     bests = JSON.parse(localStorage.getItem('wipeout-human-bests') ?? '{}')
   } catch {}
-  const last = localStorage.getItem('wipeout-last-replay')
+  let last: string | null = null
+  try {
+    last = localStorage.getItem('wipeout-last-replay')
+  } catch {}
   const h = document.createElement('h2')
   h.textContent = 'Your best runs'
   root.append(h)
@@ -183,7 +275,8 @@ function renderYou() {
     root.append(p)
   } else {
     const table = document.createElement('table')
-    table.innerHTML = '<thead><tr><th>Course</th><th class="num">Points</th><th class="num">Result</th></tr></thead>'
+    table.innerHTML =
+      '<thead><tr><th>Course</th><th class="num">Points</th><th class="num">Result</th></tr></thead>'
     const body = document.createElement('tbody')
     for (const r of rows) {
       const tr = document.createElement('tr')
@@ -217,7 +310,7 @@ function renderYou() {
   p.textContent =
     'Your runs stay in this browser for now. To share one, use "Download last replay" after a run; anyone can open the file here. A shared human leaderboard comes with sign-in.'
   const cta = document.createElement('a')
-  cta.className = 'cta'
+  cta.className = 'button'
   cta.href = 'play/'
   cta.textContent = 'Drive a duck'
   root.append(p, cta)
@@ -247,13 +340,25 @@ seek.oninput = () => {
   reelIndex = null
   app.seek(+seek.value)
 }
-canvas.onkeydown = (e) => {
+document.onkeydown = (e) => {
+  if (
+    training.open ||
+    e.metaKey ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.target instanceof HTMLSelectElement ||
+    e.target instanceof HTMLInputElement
+  )
+    return
+  if (choices[Number(e.key) - 1]) choices[Number(e.key) - 1].click()
+  if (e.key === ' ' && e.target instanceof HTMLButtonElement) return
   if (e.key === ' ') {
     e.preventDefault()
     play.click()
   }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault()
+    reelIndex = null
     app.seek(app.time + (e.key === 'ArrowRight' ? 1 : -1))
   }
 }
@@ -267,10 +372,9 @@ $('sound').onclick = async () => {
 }
 $('share').onclick = async () => {
   const url = new URL(location.href)
+  url.hash = ''
   url.search = '?run=' + encodeURIComponent(current)
-  await navigator.clipboard.writeText(url.toString())
-  $('share').textContent = 'Copied'
-  setTimeout(() => ($('share').textContent = 'Copy link'), 1500)
+  await copy($('share'), url.toString())
 }
 $<HTMLInputElement>('file').onchange = async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0]
@@ -291,7 +395,7 @@ function tick() {
   $('time').textContent = app.time.toFixed(2) + ' s'
   if (reelIndex !== null && !app.playing && app.time >= app.duration) {
     endedAt ||= performance.now()
-    if (performance.now() - endedAt > 1500) {
+    if (performance.now() - endedAt > 2500) {
       endedAt = 0
       playReel(reelIndex + 1)
     }
@@ -309,6 +413,6 @@ if (mine) {
   await show(JSON.parse(mine), { title: 'Your last run' })
 } else if (run && /^replays\/[\w./-]+\.replay\.json$/.test(run) && !run.includes('..')) {
   await open(run)
-} else playReel(0)
+} else if (board.highlights.length) playReel(0)
 tick()
 Object.assign(window, { wipeout: { app, board } })

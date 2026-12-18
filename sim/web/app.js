@@ -345,7 +345,8 @@ function load(i) {
   $('botpin').style.left = 100 * (progress ?? 0) + '%'
   $('botpin').hidden = !outcome
   const what = course.segments.filter((s) => s.type !== 'flat').map((s) => NAMES[s.type])
-  $('brief').textContent = `${label(course)}: ${[...new Set(what)].join(', ')}. You have ${Math.round(course.time_limit_s)} seconds.`
+  $('courseTitle').textContent = $('resultCourse').textContent = course.title ?? course.name
+  $('brief').textContent = [...new Set(what), course.time_limit_s + ' s limit'].join(' · ')
   $('go').disabled = false
   $('go').textContent = 'Start (Enter)'
   $('intro').hidden = false
@@ -452,6 +453,9 @@ function finish() {
     course: { ...course, kind: undefined, bot: undefined },
     path: run.path, commands: run.commands, skills: run.skills, jumps: run.jumps,
   }
+  $('result').dataset.outcome = score.outcome
+  $('recorded').textContent = ''
+  $('watch3d').hidden = true
   $('verdict').textContent = { finished: 'Finished!', splashed: 'Splash!', fell: 'Fell over', timed_out: 'Out of time' }[score.outcome]
   $('rTime').textContent = (score.finish_time_s ?? score.duration_s).toFixed(1) + ' s'
   $('rPoints').textContent = Math.round(score.points)
@@ -691,7 +695,7 @@ async function boot(saved) {
       loadMujoco(), json('duck.json'), json('scenes.json'), json('courses.json'), json('duckmesh.json'),
     ])
     installRobot(mujoco, duck)
-    let wanted = saved?.course
+    let wanted = new URLSearchParams(location.search).get('course') ?? saved?.course
     try { wanted ??= localStorage.getItem('splash-course') } catch {}
     index = Math.max(0, courses.findIndex((c) => c.name === wanted))
     buildDuck(meshes.bodies, unpack64(meshes.data).buffer)

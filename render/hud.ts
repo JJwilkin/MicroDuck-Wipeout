@@ -28,12 +28,12 @@ export function hud(
   const width = Math.min(w - 2 * margin, 544)
   const x = margin,
     y = ducks.length > 1 ? Math.ceil(ducks.length / Math.max(1, Math.floor(w / 111))) * 25 + 12 : margin
-  const ink = '#102337ee',
-    accent = '#ffc432'
+  const ink = '#103654f5',
+    accent = '#ffdb5c'
   function panel(x: number, y: number, width: number, height: number) {
     ctx.fillStyle = ink
     ctx.beginPath()
-    ctx.roundRect(x, y, width, height, 9)
+    ctx.roundRect(x, y, width, height, 16)
     ctx.fill()
   }
   function text(label: string, x: number, y: number, size: number, limit: number, color = 'white') {
@@ -62,7 +62,13 @@ export function hud(
       cardWidth = Math.min(528, w - 2 * margin),
       left = (w - cardWidth) / 2
     panel(left, margin, cardWidth, 43 + rows.length * rowHeight)
-    text('RESULTS', left + 15, margin + 25, 15, cardWidth - 30, accent)
+    ctx.save()
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.roundRect(left + 12, margin + 9, 107, 26, 10)
+    ctx.fill()
+    text('Run results', left + 23, margin + 27, 14, 90, ink)
+    ctx.restore()
     rows.forEach(([name, value], i) => {
       const top = margin + 48 + rowHeight * i
       text(name, left + 15, top, 14, compact ? cardWidth - 30 : cardWidth * 0.44)
@@ -93,7 +99,7 @@ export function hud(
     const left = x + 12,
       length = width - 24,
       line = y + (compact ? 50 : 34)
-    ctx.fillStyle = '#597083'
+    ctx.fillStyle = '#87b9cf'
     ctx.fillRect(left, line, length, 4)
     ctx.fillStyle = accent
     ctx.fillRect(left, line, length * progress, 4)
