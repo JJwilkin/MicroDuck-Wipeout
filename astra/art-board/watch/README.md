@@ -1,16 +1,15 @@
 # Pool Party · Watch designs
 
-![Splash Club and Race Day at the same recorded moment](preview/compare.jpg)
+![Splash Club and Poolside at the same recorded moment](preview/compare.jpg)
 
-[Watch the walkthrough](preview/watch.mp4) or run `pnpm dev` from `render/` and open `/design/` on the local server. Switch designs mid-run, expand a pilot, or filter the reel to wipeouts. The prototype opens paused just before a swing ball hits.
+[Watch the walkthrough](preview/watch.mp4) or run `pnpm dev` from `render/` and open `/design/?style=poolside` on the local server. Switch designs mid-run, expand a pilot, or filter the reel to wipeouts. The prototype opens paused just before a swing ball hits.
 
-| | Splash Club | Race Day |
-| --- | --- | --- |
-| Preview | [Desktop](preview/club.jpg) · [Phone](preview/club-phone.jpg) | [Desktop](preview/race.jpg) · [Phone](preview/race-phone.jpg) |
-| First read | Watch the obstacle and the duck | Compare the pilots |
-| Visual cues | Pool tiles, a gold cup, raised buttons and enamel medals | Checkered flag, slanted type and high-contrast scores |
+| | Splash Club | Poolside | Race Day |
+| --- | --- | --- | --- |
+| Preview | [Desktop](preview/club.jpg) · [Phone](preview/club-phone.jpg) | [Desktop](preview/poolside.jpg) · [Phone](preview/poolside-phone.jpg) | [Desktop](preview/race.jpg) · [Phone](preview/race-phone.jpg) |
+| Visual cues | Bright pool tiles, raised buttons and enamel medals | Faint tiles, flat medals and a smaller trophy | Checkered flag, slanted type and high-contrast scores |
 
-**Recommendation** — Use Splash Club for Watch and Play. The medal colors echo the pool set, and the yellow primary control stays easy to spot against the water. Borrow Race Day’s large numbers for split times and personal bests. Keep the replay first on a phone.
+**Recommendation** — Use Poolside for Watch and Play. The duck logo, gold cup and yellow Play button keep the pool theme clear. The quieter background leaves the robot and obstacles as the brightest part of the page.
 
 ## Applying it to the site
 

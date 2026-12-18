@@ -6,16 +6,15 @@ import world from '../../worlds/pool-party/world.json'
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const params = new URLSearchParams(location.search)
 const motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+const themes = document.querySelectorAll<HTMLButtonElement>('[data-theme]')
 function style(name: string) {
   document.documentElement.dataset.style = name
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-theme]'))
-    button.setAttribute('aria-pressed', String(button.dataset.theme === name))
+  for (const button of themes) button.setAttribute('aria-pressed', String(button.dataset.theme === name))
   params.set('style', name)
   history.replaceState(null, '', '?' + params)
 }
-style(params.get('style') === 'race' ? 'race' : 'club')
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-theme]'))
-  button.onclick = () => style(button.dataset.theme!)
+style([...themes].find((button) => button.dataset.theme === params.get('style'))?.dataset.theme ?? 'club')
+for (const button of themes) button.onclick = () => style(button.dataset.theme!)
 
 const fixtures = import.meta.glob<Replay>('../../astra/fixtures/*.replay.json', { import: 'default' })
 const clips = [

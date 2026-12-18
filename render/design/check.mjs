@@ -13,7 +13,7 @@ try {
   await page.waitForSelector('#play:enabled')
   await page.locator('#seek').press('End')
   await page.waitForSelector('.result')
-  for (const theme of ['race', 'club']) {
+  for (const theme of ['race', 'poolside', 'club']) {
     await page.click('[data-theme=' + theme + ']')
     await page.evaluate(() => document.fonts.ready)
     const result = await page.evaluate(() => {
