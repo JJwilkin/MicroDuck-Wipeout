@@ -1,0 +1,269 @@
+#tracker {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: 18px;
+  min-height: 710px;
+  height: min(100dvh - 80px, 990px);
+}
+.scoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--ink);
+  color: white;
+  border-radius: 22px;
+  box-shadow: var(--shade);
+}
+.scoreboard h1 {
+  font-size: clamp(26px, 2.6vw, 42px);
+}
+#totals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+  flex: 1;
+  margin: 0 2vw;
+  color: #c2efee;
+  font-size: 13px;
+  font-weight: 700;
+}
+#totals div {
+  display: flex;
+  flex-direction: column-reverse;
+  border-left: 1px solid #ffffff38;
+}
+#totals dd {
+  margin: 0;
+  font: clamp(26px, 2.4vw, 46px)/1.1 var(--display);
+  color: white;
+}
+#totals div:first-child dd {
+  color: var(--sun);
+}
+#message:empty {
+  display: none;
+}
+#message {
+  background: #fff6d4;
+  padding: 10px 16px;
+  border-radius: 14px;
+}
+.broadcast {
+  flex: 1;
+  display: grid;
+  min-height: 0;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) max(355px, 32%);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.stage {
+  grid-row: 1/3;
+  display: flex;
+  flex-direction: column;
+}
+#profile {
+  overflow-wrap: anywhere;
+  color: inherit;
+  text-decoration: none;
+}
+#profile[href]::after {
+  content: ' ↗';
+  color: var(--teal);
+  font-size: 0.68em;
+}
+#expand {
+  padding: 0;
+}
+#expand[aria-pressed='true'] {
+  background: var(--sun);
+}
+#tracker #view {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+  max-height: none;
+  background: url('../render/design/pilot-0.webp') center / auto 60% no-repeat #b8eee9;
+}
+#view:not(.ready) canvas {
+  visibility: hidden;
+}
+.result {
+  background: var(--ink);
+  color: white;
+}
+#progress {
+  font-size: 13px;
+  color: #bceaea;
+  margin-top: 4px;
+}
+#result {
+  font: 22px var(--display);
+  color: var(--sun);
+  white-space: nowrap;
+}
+.leaders,
+.activity {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 6px;
+}
+.leaders {
+  max-height: min(44dvh, 462px);
+}
+.broadcast ol {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#top .entry:hover {
+  background: var(--foam);
+}
+#feed li {
+  display: flex;
+  align-items: baseline;
+  padding: 10px 0;
+  gap: 9px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+#feed li[data-type]::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #74a9c5;
+}
+#feed [data-type='scored']::before {
+  background: #ebb426;
+}
+#feed :is([data-type='entered'], [data-type='racing'])::before {
+  background: #00957e;
+}
+#feed [data-type='rejected']::before {
+  background: #e04a2d;
+}
+#feed a {
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+#feed a:hover,
+#profile[href]:hover {
+  text-decoration: underline;
+}
+#feed time {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--quiet);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+#tracker.wall {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  height: 100dvh;
+  min-height: 0;
+  width: 100%;
+  padding: 1.5vw;
+  background: #e4f7f8;
+  overflow: auto;
+}
+.wall .gold {
+  display: none;
+}
+.wall #totals {
+  margin-right: 0;
+}
+@media (min-width: 1450px) {
+  .wall :is(#totals, #feed li, .badges > *, #progress, .entry small) {
+    font-size: 18px;
+  }
+  .wall :is(.entry > span:not(.badges) > strong, h3, #result) {
+    font-size: 28px;
+  }
+  .wall h2 {
+    font-size: 36px;
+  }
+  .wall .leaders {
+    max-height: 50dvh;
+  }
+}
+@media (max-width: 900px) {
+  #tracker {
+    height: auto;
+    gap: 12px;
+    padding-block: 12px;
+  }
+  .broadcast {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .broadcast > * {
+    flex: none;
+  }
+  #tracker #view {
+    flex: none;
+    height: min(46dvh, 77vw);
+  }
+  .leaders {
+    max-height: none;
+  }
+  #feed {
+    max-height: 360px;
+  }
+  .scoreboard {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    gap: 12px;
+  }
+  #totals {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 11px;
+  }
+  #totals div:first-child {
+    border: none;
+  }
+  .result {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  #progress {
+    font-size: 12px;
+  }
+  #result {
+    font-size: 18px;
+  }
+  #tracker .eyebrow {
+    margin: 0;
+  }
+  .leaders,
+  .activity {
+    padding: 12px 14px 4px;
+  }
+  .broadcast h2 {
+    font-size: 22px;
+  }
+}
+@media (max-width: 430px) {
+  .mast nav a {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .mast .live:before {
+    display: none;
+  }
+  #totals div {
+    justify-content: flex-end;
+    padding: 0 3px;
+  }
+}

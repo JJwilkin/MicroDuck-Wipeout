@@ -69,7 +69,8 @@ try {
 
   const driver = page.locator('#driver')
   const course = async () => {
-    await driver.locator('#go:enabled').waitFor()
+    // Loading MuJoCo, the scene and the policies takes over 30 s on a busy CI runner.
+    await driver.locator('#go:enabled').waitFor({ timeout: 90_000 })
     return [
       await page.evaluate(() => window.splashGame.sim.course.name),
       await driver.locator('#courseTitle').textContent(),
@@ -98,6 +99,34 @@ try {
   await page.waitForFunction(() => window.splashGame.sim.course.name === 'drill-steps-d1')
   assert.deepEqual(await course(), ['drill-steps-d1', 'Coral Steps'])
   assert.equal(await canvas.evaluate((c) => c === document.querySelector('#ocean')), true)
+  // A new server run must take over the idle highlight, including its result and profile.
+  const sample = JSON.parse(await readFile('astra/fixtures/site/live.json', 'utf8'))
+  await page.route('**/api/live', (route) => route.fulfill({ json: sample }))
+  await page.route('**/api/replay/**', (route) =>
+    route.fulfill({ path: 'astra/fixtures/clean-finish.replay.json' }),
+  )
+  await page.goto(url + 'tracker.html')
+  await page.waitForSelector('#view.ready')
+  const broadcast = () =>
+    page.locator('#showing, #profile, #course, #progress, #result').evaluateAll((nodes) =>
+      nodes.map((node) => node.textContent),
+    )
+  assert.deepEqual(await broadcast(), [
+    'Best so far',
+    'Dodger v2',
+    'Season course 4',
+    'Highlight replay · New runs play as they arrive',
+    'Finished · 169.5 pts',
+  ])
+  sample.now_racing = { duck: sample.top[1], runs: [sample.events[1]] }
+  await page.getByText('Racing now', { exact: true }).waitFor()
+  assert.deepEqual(await broadcast(), [
+    'Racing now',
+    'Course Pilot',
+    'Season course 4',
+    'Season progress · 4/4 courses',
+    'Finished · 173.5 pts',
+  ])
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
