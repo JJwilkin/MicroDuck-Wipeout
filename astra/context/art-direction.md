@@ -1,9 +1,9 @@
 # Art direction
 
-Status: **draft, not yet approved.** The first Astra run (`prompts/00-art-board.md`) produces
-the art board; this page is updated when a direction is chosen.
+Status: **approved direction: pool party** (2026-12-17). The approved concept images are in
+`astra/art-board/concept-pool-party/`; where they and this page differ, the images win.
 
-## Starting direction
+## Direction
 
 A sunny summer game-show set built over a pool.
 

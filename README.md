@@ -27,7 +27,8 @@ hears, and nothing that changes a score. See `AGENTS.md`.
 ## Status
 
 Milestone 0 is in progress. Done: the contracts, the Astra context kit and task queue, the
-existing simulation and game moved in, and ten fixture replays recorded from the Python sim.
-Not yet done: the browser sim does not write `Replay` files or seed its servo-lag noise, and
-`server/` and `render/` are empty. The scorer lives in `sim/python/duck_rl/scoring.py` with a
+existing simulation and game moved in, and fourteen fixture replays.
+The browser game records every run as a `Replay` too, with a seed
+that reproduces it. Not yet done: the rollers and stilts bodies, and `server/` and `render/`
+are empty. The scorer lives in `sim/python/duck_rl/scoring.py` with a
 JavaScript port in `sim/web/scoring.js`.

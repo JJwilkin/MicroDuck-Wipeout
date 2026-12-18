@@ -1,9 +1,9 @@
 # Fixtures
 
 Recorded replays the renderer is built and checked against. Each `<name>.replay.json`
-validates against `contracts/replay.schema.json` and embeds its course. They come from the
-Python simulation with the stock duck and Pollen's velstand walking policy, at 50 Hz;
-`tools/make_fixtures.py` records them again.
+validates against `contracts/replay.schema.json` and embeds its course. All but one come from
+the Python simulation with the stock duck, at 50 Hz; `tools/make_fixtures.py` records them
+again. `idle-timeout` comes from the browser game's own recorder.
 
 | Name | Shows | Events beyond start and segment |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Python simulation with the stock duck and Pollen's velstand walking policy, at 5
 | `jump-and-finish` | On an open deck: a brisk walk, one jump, walks on to the finish | jump, land, finish |
 | `double-jump-splash` | Two jumps; the second landing goes wrong and the duck ends in the water | jump, land, splash |
 | `sprint` | A sprint down an open deck at about 0.5 m/s, finishing in 4.6 s | finish |
+| `idle-timeout` | Recorded by the browser game: the duck stands at the start until time runs out, 41 s | timeout |
 
 Notes:
 
@@ -30,4 +31,4 @@ Notes:
 - Recording is deterministic: running the tool again reproduces every frame.
 
 Not yet recorded: the rollers body and the stilts body, which the Python sim does not load
-yet, and a run that ends in a `timeout`.
+yet.

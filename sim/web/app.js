@@ -4,6 +4,7 @@
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, unpack64, DECK_TOP, CONTROL_HZ } from './ducksim.js'
 import { scoreRun } from './scoring.js'
+import { ReplayRecorder } from './replay.js'
 
 const THREE = window.THREE
 const $ = (id) => document.getElementById(id)
@@ -282,6 +283,8 @@ let courses = [], index = 0, sim = null, phase = 'loading', speed = 1, clock = 0
 // The run in progress: its samples so far and how it ended.
 let run = null
 let runs = [], db = null, downloads = null
+/** The last finished run as a Replay (contracts/replay.schema.json), for the renderer and re-simulation. */
+let lastReplay = null
 const best = () => {
   const map = {}
   for (const r of runs) if (!map[r.run] || r.points > map[r.run].points) map[r.run] = r
@@ -351,8 +354,12 @@ function load(i) {
 
 function start() {
   if (phase !== 'ready' && phase !== 'over') return
-  sim.reset()
+  // A fresh seed per run; it is saved with the run so the servo-lag noise can be reproduced.
+  const seed = Math.floor(Math.random() * 2 ** 32)
+  sim.reset(0, 0, 0, seed)
   newRun()
+  run.seed = seed
+  run.recorder = new ReplayRecorder(sim, { seed })
   phase = 'run'
   carry = 0
   $('intro').hidden = true
@@ -398,6 +405,7 @@ function trackJump(t) {
 function controlStep() {
   if (!run.sealed) drive(command())
   sim.step()
+  run.recorder?.step(run.sealed ? [0, 0, 0] : run.cmd, run.sealed)
   const pose = sim.pose()
   if (run.jump) trackJump(pose.t)
   if (pose.z < -0.03 && !run.wet) {
@@ -438,7 +446,7 @@ function finish() {
     rival_progress: botProgress ?? null, beat_rival: beat,
     input: device, game_speed: speed, sim: 'mujoco-wasm-4.2.0', control_hz: CONTROL_HZ, sample_hz: 10,
     policies: Object.fromEntries(Object.entries(duck.policies).map(([k, p]) => [k, p.source])),
-    jump_count: run.jumps.length, sprinted: run.sprinted,
+    jump_count: run.jumps.length, sprinted: run.sprinted, seed: run.seed ?? null,
     played_at: new Date().toISOString(),
     course: { ...course, kind: undefined, bot: undefined },
     path: run.path, commands: run.commands, skills: run.skills, jumps: run.jumps,
@@ -453,6 +461,11 @@ function finish() {
       ? `${RIVAL} finished this one in ${botTime.toFixed(1)} s.`
       : `${RIVAL} got ${Math.round(botProgress * 100)}% of the way. You got ${Math.round(score.progress * 100)}%.`
   $('result').hidden = false
+  lastReplay = run.recorder?.replay({
+    id: row.run_id, label: 'human', color: 'yellow',
+    build: { body: 'stock', pilot: 'human', skills: row.policies },
+  }, score) ?? null
+  $('replay').hidden = !lastReplay
   if (score.duration_s < 1) { $('recorded').textContent = 'Too short to record.'; return }
   runs.push(row)
   keep(row)
@@ -512,6 +525,20 @@ $('download').onclick = async () => {
   if (!runs.length) return countRuns()
   try {
     await downloads.save({ filename: 'duck-human-runs.json', data: JSON.stringify(runs) })
+  } catch (e) {
+    $('saved').textContent = e?.code === 'declined' ? 'Download cancelled' : 'Download is not available here'
+  }
+}
+$('replay').onclick = async () => {
+  if (!lastReplay) return
+  const filename = `${lastReplay.course.name}-${lastReplay.id}.replay.json`, text = JSON.stringify(lastReplay)
+  try {
+    if (downloads) await downloads.save({ filename, data: text })
+    else {
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: filename })
+      link.click()
+      URL.revokeObjectURL(link.href)
+    }
   } catch (e) {
     $('saved').textContent = e?.code === 'declined' ? 'Download cancelled' : 'Download is not available here'
   }
@@ -624,6 +651,7 @@ $('speed').onclick = () => {
 const game = {
   manual: false, advance, start, load, controlStep,
   get sim() { return sim }, get run() { return run }, get runs() { return runs }, get phase() { return phase },
+  get replay() { return lastReplay },
 }
 window.splashGame = game
 let last = performance.now()
