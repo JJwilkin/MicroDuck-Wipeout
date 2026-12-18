@@ -2,6 +2,8 @@
 
 [Pool Party](concept-pool-party/notes.md) · [Night Stadium](concept-night-stadium/notes.md) · [Citrus Grove](concept-citrus-grove/notes.md)
 
+[Snow Peak · Bluebird Club by day and Lantern Vale by night](snow-peak/combined/README.md)
+
 ![Four robot finishes](duck-materials.png)
 
 Each study uses the same 44 cm lane, 14 cm balls and 27 cm sweeper arms. The chase view uses a recorded walking pose. Keep the robot at its recorded height even when it crouches. The ten obstacles share a plain flat recovery deck.
