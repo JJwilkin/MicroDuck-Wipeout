@@ -1,0 +1,36 @@
+# MicroDuck replay renderer
+
+Run from this folder with Node 22.12+ and pnpm. Chrome and FFmpeg must be on the machine for tests and capture.
+
+```sh
+pnpm install
+pnpm dev
+pnpm build
+pnpm test
+pnpm test --gl
+pnpm render:fixtures --world default --out preview
+pnpm render:turntable --out preview
+```
+
+Use the replay selector to load a recording. Try **hits-but-finishes** from the side for slopes and **steps-trip** for risers. Append `?gl` to force WebGL2. Capture uses the same renderer, sampling recorded time at 30 fps. Pass `--only beam-slip` for one fixture.
+
+```ts
+import {createRenderer} from './renderer'
+import world from '../worlds/default/world.json'
+
+const view = await createRenderer(canvas, {world})
+view.load([replay])
+const unsubscribe = view.on('hit', event => console.log(event))
+view.setCamera('chase')
+view.setSpeed(1)
+view.seek(0)
+view.play()
+// On teardown
+view.pause()
+unsubscribe()
+view.dispose()
+```
+
+The canvas needs a CSS size. Load validated v1 replays of the same course. The first replay supplies moving obstacle poses. Seeking redraws without dispatching events. For live input load the first sample, then append increasing times via `pushFrame({t, ducks, obstacles, skill, events})`. It extends that replay in place. Each duck row and the obstacle row are flat sequences of seven values per body in the recorded order.
+
+Rubble follows the platform's integer-seeded Python random stream in segment, x, y order. A ramp rises over the first third, holds level, then descends. Steps and slopes always return to deck height in CourseSpec v1.
