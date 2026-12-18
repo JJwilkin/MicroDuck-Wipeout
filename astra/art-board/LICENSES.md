@@ -1,0 +1,1 @@
+Robot studies rendered from [Pollen Robotics' Microduck Simulator](https://huggingface.co/spaces/pollen-robotics/microduck-simulator/tree/a0d6bdcb515a73dbcae72ef6b5d281f18cf5da7d), Apache-2.0. Meshes from microduck.glb were placed on recorded bodies with adapted local mounts and the four variants.js palettes. Course artwork is original.
