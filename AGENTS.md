@@ -4,7 +4,7 @@ Two groups of agents work in this repository. Find your group before editing.
 
 | You are working on | Edit only | Read first |
 | --- | --- | --- |
-| Graphics: renderer, worlds, assets, audio, trailers | `render/`, `worlds/`, `media/`, `astra/art-board/` | `astra/AGENTS.md` |
+| Graphics: renderer, worlds, assets, audio, trailers, site UI | `render/`, `worlds/`, `media/`, `astra/art-board/`, `site/`, and the page design of `sim/web/` (see `astra/prompts/UI-site.md`) | `astra/AGENTS.md` |
 | Platform: physics, policies, scoring, server, contracts | everything else | `contracts/README.md` |
 
 Rules for everyone:
