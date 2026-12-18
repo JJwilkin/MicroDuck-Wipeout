@@ -22,7 +22,7 @@ You may edit only the Status and PR columns of this file.
 | TR | Launch trailer from fixture replays | `prompts/TR-trailer.md` | W1, G5 and G6 are `done` | todo | |
 | UI2 | "Train your duck": hero call to action, prompt page, duck leaderboard with sense badges, duck pages | `prompts/UI2-train.md` | Task UI's pull request is merged (`site/preview/` exists on `main`) and `astra/fixtures/site/ducks.json` is on `main` | in review | [#25](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/25) |
 | UI3 | Live tracker: entry counters, runs racing as they land, best so far, feed | `prompts/UI3-tracker.md` | `site/tracker.html` and `contracts/live-feed.md` exist on `main` | todo | |
-| A2 | Snow Peak concepts: three directions, pieces in four surfaces, skates, gondola trip, world map | `prompts/A2-snow-peak-board.md` | Always | todo | |
+| A2 | Snow Peak concepts: three directions, pieces in four surfaces, skates, gondola trip, world map | `prompts/A2-snow-peak-board.md` | Always | in review | [#33](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/33) |
 | W2 | Snow Peak world pack | `prompts/W2-snow-peak.md` | `astra/decisions.md` names an approved Snow Peak concept, and `astra/fixtures/` holds a replay whose course has `"world": "snow-peak"` | todo | |
 | SK | Skates: blade meshes, retracting holder, ice spray, HUD badge | `prompts/SK-skates.md` | `astra/fixtures/` holds a replay whose duck `bodies` include `skate_l` | todo | |
 | MAP | World map and the gondola trip between worlds | `prompts/MAP-worlds.md` | W2 is `in review` or `done` | todo | |
