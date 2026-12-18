@@ -46,7 +46,64 @@ try {
   await page.addStyleTag({ content: 'main{position:fixed!important;inset:0;width:100vw;height:100vh}' })
   await page.waitForFunction(() => window.studio !== undefined)
   const paths = await page.evaluate(() => studio.paths)
-  if (mode === 'test') {
+  if (mode === 'sound') {
+    await mkdir(out, { recursive: true })
+    for (const path of paths) {
+      const name = path.split('/').pop().split('.')[0] + '.mp4'
+      const pcm = await page.evaluate(async (path) => {
+        const audio = await studio.mix(await studio.open(path))
+        const left = audio.getChannelData(0),
+          right = audio.getChannelData(1)
+        const samples = new Int16Array(audio.length * 2)
+        for (let i = 0; i < audio.length; i++) {
+          samples[i * 2] = Math.max(-1, Math.min(1, left[i])) * 32767
+          samples[i * 2 + 1] = Math.max(-1, Math.min(1, right[i])) * 32767
+        }
+        const bytes = new Uint8Array(samples.buffer)
+        let result = ''
+        for (let i = 0; i < bytes.length; i += 32768)
+          result += String.fromCharCode(...bytes.subarray(i, i + 32768))
+        return btoa(result)
+      }, path)
+      const ff = spawn(
+        'ffmpeg',
+        [
+          '-v',
+          'error',
+          '-y',
+          '-i',
+          'preview/effects/' + name,
+          '-f',
+          's16le',
+          '-ar',
+          '24000',
+          '-ac',
+          '2',
+          '-i',
+          '-',
+          '-vf',
+          'tpad=stop_mode=clone:stop_duration=0.8',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'fast',
+          '-crf',
+          '26',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '96k',
+          '-movflags',
+          '+faststart',
+          out + '/' + name,
+        ],
+        { stdio: ['pipe', 'inherit', 'inherit'] },
+      )
+      ff.stdin.end(Buffer.from(pcm, 'base64'))
+      assert.deepEqual(await once(ff, 'close'), [0, null])
+      console.log(name)
+    }
+  } else if (mode === 'test') {
     const mismatches = await page.evaluate(async () => {
       const { app, paths, open } = studio,
         failures = []

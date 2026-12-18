@@ -46,3 +46,5 @@ Choose **auto** for event cuts and half-speed overhead inserts after a fall or s
 For races place the canvas in a positioned container and load several same-course replays, or one multi-duck replay. The top row identifies competitors by number, with diamonds for ghosts. Each bottom lane shows recorded trunk position relative to the finish. Ducks may overlap because the race fixture combines independent runs.
 
 The quality selector benchmarks the first scene and lets you override it with low, medium or high. Use `?quality=high` for a direct link. High adds half-resolution ambient occlusion, warmth and highlight bloom. Medium and low reduce the draw buffer while leaving labels at CSS resolution. Playback adjusts resolution in response to sustained frame times. Photo mode focuses at the orbit target.
+
+Sound starts muted. Use **Sound off** to enable playback and the volume slider to adjust it. Event times and obstacle positions drive the mix. The renderer omits footsteps because v1 has no foot contacts. Run `node capture.mjs sound --world pool-party --out preview/sound` to mix full-length preview/effects videos with the same soundtrack and a short tail.

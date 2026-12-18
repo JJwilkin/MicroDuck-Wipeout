@@ -1,9 +1,11 @@
+import { mix, soundtrack } from './sound'
 import { createRenderer, cameras, type Camera } from './renderer'
 import type { Replay, World } from './types'
 const fixtures = import.meta.glob<Replay>('../astra/fixtures/*.replay.json', { import: 'default' })
 const packs = import.meta.glob<World>('../worlds/*/world.json', { import: 'default' })
 const params = new URLSearchParams(location.search)
 const world = await packs['../worlds/' + (params.get('world') ?? 'pool-party') + '/world.json']()
+const audio = soundtrack(world)
 const canvas = document.querySelector('canvas')!
 const app = await createRenderer(canvas, { world, forceWebGL: params.has('gl') })
 const select = document.querySelector<HTMLSelectElement>('#fixture')!,
@@ -17,6 +19,7 @@ async function open(path: string) {
   const replay = await fixtures[path]()
   select.value = path
   app.load([replay])
+  await audio.load(replay)
   seek.max = String(app.duration)
   return replay
 }
@@ -30,13 +33,16 @@ seek.oninput = () => app.seek(+seek.value)
 document.querySelector<HTMLSelectElement>('#speed')!.onchange = (e) =>
   app.setSpeed(+(e.target as HTMLSelectElement).value)
 function update() {
+  audio.sync(app.time, app.playing, app.playbackRate)
   play.textContent = app.playing ? 'Pause' : app.time >= app.duration ? 'Replay' : 'Play'
   seek.value = String(app.time)
   time.value = (app.reviewing ? 'Replay · ' : '') + app.time.toFixed(2) + ' s'
   requestAnimationFrame(update)
 }
 if (params.has('capture'))
-  Object.assign(window, { studio: { app, open, paths: Object.keys(fixtures), canvas } })
+  Object.assign(window, {
+    studio: { app, open, mix: (r: Replay) => mix(r, world), paths: Object.keys(fixtures), canvas },
+  })
 else {
   const fixture = [...select.options].find((o) => o.text === params.get('fixture'))
   await open(fixture?.value ?? select.value)
@@ -47,6 +53,34 @@ else {
   }
   const t = Number(params.get('t'))
   if (Number.isFinite(t)) app.seek(t)
+  const mute = document.createElement('button')
+  const level = document.createElement('input')
+  level.type = 'range'
+  level.min = '0'
+  level.max = '1'
+  level.step = '.01'
+  level.value = '.6'
+  level.style.flex = '0 0 82px'
+  level.style.width = '82px'
+  level.setAttribute('aria-label', 'Volume')
+  let muted = true
+  mute.textContent = 'Sound off'
+  function sound() {
+    audio.volume(muted ? 0 : +level.value)
+    mute.textContent = muted ? 'Sound off' : 'Sound on'
+    mute.setAttribute('aria-pressed', String(!muted))
+  }
+  mute.onclick = async () => {
+    await audio.enable()
+    muted = !muted
+    sound()
+  }
+  level.oninput = async () => {
+    await audio.enable()
+    muted = false
+    sound()
+  }
+  document.querySelector('header')!.append(mute, level)
   const quality = document.createElement('select')
   quality.setAttribute('aria-label', 'Graphics quality')
   for (const tier of ['auto', 'high', 'medium', 'low']) quality.add(new Option(tier, tier))
