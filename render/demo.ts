@@ -38,6 +38,14 @@ function update() {
 if (params.has('capture'))
   Object.assign(window, { studio: { app, open, paths: Object.keys(fixtures), canvas } })
 else {
-  await open(select.value)
+  const fixture = [...select.options].find((o) => o.text === params.get('fixture'))
+  await open(fixture?.value ?? select.value)
+  const view = cameras.find((c) => c === params.get('camera'))
+  if (view) {
+    camera.value = view
+    app.setCamera(view)
+  }
+  const t = Number(params.get('t'))
+  if (Number.isFinite(t)) app.seek(t)
   update()
 }

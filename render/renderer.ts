@@ -49,6 +49,8 @@ export async function createRenderer(
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL })
   const [makeDuck] = await Promise.all([loadDuck(), renderer.init()])
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+
   const scene = new T.Scene(),
     root = new T.Group(),
     camera = new T.PerspectiveCamera(44, 1, 0.008, 50)
@@ -56,7 +58,8 @@ export async function createRenderer(
   const sun = new T.DirectionalLight(0xfff7ea, world.lighting.sun)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
-  sun.shadow.normalBias = 0.0012
+  sun.shadow.radius = 2.4
+  sun.shadow.normalBias = 0.0007
   sun.shadow.bias = -0.00024
   Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 10 })
   scene.background = new T.Color(world.sky)
