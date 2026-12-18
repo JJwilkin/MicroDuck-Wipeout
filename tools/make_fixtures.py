@@ -13,7 +13,7 @@ from pathlib import Path
 import jsonschema
 from referencing import Registry, Resource
 
-from duck_rl.course import Course, Segment
+from duck_rl.course import Course, Segment, hill_courses
 from duck_rl.pilots import load_pilot
 from duck_rl.replay import merge_replays, record_replay, scripted_pilot
 
@@ -23,7 +23,7 @@ OUT = ROOT / "astra" / "fixtures"
 #: Fixture name -> runs as (course, pilot, seed, colour). Several runs make one multi-duck
 #: replay; ``ghosts`` marks which of them are drawn as ghosts.
 FIXTURES = {
-    "clean-finish": {"runs": [("course-d1-s100", "dodge-v2", 0, "yellow")]},
+    "clean-finish": {"runs": [("course-d1-s130", "dodge-v2", 0, "yellow")]},
     "hits-but-finishes": {"runs": [("course-d2-s101", "dodge-v2", 0, "blue")]},
     "sweeper-knockdown": {"runs": [("drill-sweeper-d1", "centerline-v0", 0, "yellow")]},
     "sweeper-splash": {"runs": [("drill-sweeper-d3", "centerline-v0", 0, "purple")]},
@@ -34,11 +34,11 @@ FIXTURES = {
     "turntable-ride": {"runs": [("drill-turntable-d1", "dodge-v2", 0, "yellow")]},
     "turntable-spinout": {"runs": [("drill-turntable-d3", "dodge-v2", 0, "blue")]},
     "three-duck-race": {
-        "runs": [("course-d1-s103", "dodge-v2", 0, "yellow"),
-                 ("course-d1-s103", "dodge-v1", 0, "blue"),
-                 ("course-d1-s103", "centerline-v0", 0, "purple"),
-                 ("course-d1-s103", "dodge-v2", 1, "gray"),
-                 ("course-d1-s103", "dodge-v2", 2, "gray")],
+        "runs": [("course-d1-s142", "dodge-v2", 0, "yellow"),
+                 ("course-d1-s142", "dodge-v1", 0, "blue"),
+                 ("course-d1-s142", "centerline-v0", 0, "purple"),
+                 ("course-d1-s142", "dodge-v2", 1, "gray"),
+                 ("course-d1-s142", "dodge-v2", 2, "gray")],
         "ghosts": (3, 4),
     },
 }
@@ -52,6 +52,13 @@ SKILL_FIXTURES = {
     "jump-and-finish": (lambda: scripted_pilot(0.35, "trail", jump_at=(2.0,)), "yellow"),
     "double-jump-splash": (lambda: scripted_pilot(0.35, "trail", jump_at=(2.0, 4.5)), "blue"),
     "sprint": (lambda: scripted_pilot(0.8, "trail"), "purple"),
+}
+
+#: Fixture name -> (course, walker, speed, seed, colour) for runs on the hill courses.
+HILL_FIXTURES = {
+    "gap-splash": ("hill-gap", "trail", 0.5, 0, "yellow"),
+    "ice-slide-fall": ("ice-slide", "trail", 0.5, 2, "blue"),
+    "ice-slide-finish": ("ice-slide", "walk", 0.25, 2, "purple"),
 }
 
 
@@ -79,6 +86,8 @@ def main() -> None:
         del FIXTURES[name]
     for name in [n for n in SKILL_FIXTURES if only and n not in only]:
         del SKILL_FIXTURES[name]
+    for name in [n for n in HILL_FIXTURES if only and n not in only]:
+        del HILL_FIXTURES[name]
     for name, fixture in FIXTURES.items():
         replays = []
         for course_name, pilot, seed, color in fixture["runs"]:
@@ -93,6 +102,12 @@ def main() -> None:
         write(name, record_replay(FLAT, pilot(), 0, duck_id="scripted-s0", label="scripted",
                                   pilot_name="scripted", color=color, kind="custom",
                                   skills=SKILLS), validator)
+    hills = {c.name: c for c in hill_courses()}
+    for name, (course_name, walker, speed, seed, color) in HILL_FIXTURES.items():
+        write(name, record_replay(hills[course_name], scripted_pilot(speed, walker), seed,
+                                  duck_id=f"scripted-s{seed}", label="scripted",
+                                  pilot_name="scripted", color=color, kind="custom",
+                                  title=courses[course_name]["title"], skills=SKILLS), validator)
 
 
 if __name__ == "__main__":

@@ -25,9 +25,10 @@ import numpy as np
 import onnxruntime as ort
 
 from duck_rl import sim as duck_sim
-from duck_rl.course import DECK_TOP_M, Course
+from duck_rl.course import Course
 from duck_rl.jump import attach_policy
 from duck_rl.perception import Perception
+from duck_rl.scoring import surface_under
 
 POLICIES = Path(__file__).resolve().parent.parent / "policies"
 #: The stock skills a ``skills`` duck can pick, in the order of its ``skill`` output.
@@ -196,6 +197,7 @@ class Senses:
 
     def __init__(self, duck: Duck, sim: duck_sim.DuckSim, course: Course):
         self.duck, self.sim, self.course = duck, sim, course
+        self.course_dict = course.to_dict()
         self.perception = Perception(course)
         m = sim.model
         trunk = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "trunk_base")
@@ -226,11 +228,12 @@ class Senses:
             rate = next((s.rate for x0, x1, s in self.turntables if x0 <= pose.x + d < x1), 0.0)
             spin.append(rate)
         obs += [pose.x / c.finish_x, max(c.time_limit_s - pose.t, 0.0) / c.time_limit_s,
-                pose.z - DECK_TOP_M] + spin
+                pose.z - surface_under(self.course_dict, pose.x, pose.y)] + spin
         return np.asarray(obs, dtype=np.float32)
 
     def terrain(self) -> np.ndarray:
         pose = self.sim.pose()
+        ground = surface_under(self.course_dict, pose.x, pose.y)
         cy, sy = math.cos(pose.yaw), math.sin(pose.yaw)
         half = (TERRAIN_SIDE - 1) / 2
         heights = np.empty(TERRAIN_SIDE * TERRAIN_SIDE, dtype=np.float32)
@@ -245,7 +248,7 @@ class Senses:
                 y = pose.y + fx * sy + fy * cy
                 dist = mujoco.mj_ray(self.sim.model, self.sim.data, np.array([x, y, 0.5]), down,
                                      self.ray_groups, 1, -1, geom)
-                heights[k] = -0.1 if dist < 0 else max(0.5 - dist - DECK_TOP_M, -0.1)
+                heights[k] = -0.1 if dist < 0 else max(0.5 - dist - ground, -0.1)
                 k += 1
         return np.clip(heights, -0.1, 0.1)
 

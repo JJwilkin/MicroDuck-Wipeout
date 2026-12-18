@@ -18,7 +18,7 @@ from duck_rl.course import (DECK_HALF_WIDTH_M, DECK_TOP_M, FINISH_RUNOUT_M,
                             START_RUNUP_M, Course)
 from duck_rl.jump import attach_policy, hand_over
 from duck_rl.run import PATH_SAMPLE_HZ, Pilot, centerline_pilot, make_sim
-from duck_rl.scoring import FALL_CLEARANCE_M, _deck_half_width, score_run
+from duck_rl.scoring import score_run, verdict
 
 WATER_Z_M = 0.0
 #: Keep recording this long after the run is decided, so the ending is on film.
@@ -219,14 +219,14 @@ def record_replay(
             if step % every == 0:
                 path.append(sample)
             over_deck = abs(pose.y) <= 0.4
-            # Down on the deck is a fall; dropping past its edge is only a splash.
-            on_surface = (abs(pose.y) <= _deck_half_width(spec, starts, pose.x) + 0.03
-                          and pose.z >= DECK_TOP_M)
+            # Down on the deck is a fall; dropping past its edge or into a gap is only a splash.
+            down = verdict(spec, starts, pose.x, pose.y, pose.z)
             if pose.x >= course.finish_x:
                 events.append({"t": t, "type": "finish", "duck": 0, "pos": where})
-            elif pose.z < DECK_TOP_M + FALL_CLEARANCE_M and on_surface:
+            elif down == "fell":
                 events.append({"t": t, "type": "fall", "duck": 0, "pos": where})
-            if pose.x >= course.finish_x or pose.z < DECK_TOP_M + FALL_CLEARANCE_M or not over_deck:
+            if (pose.x >= course.finish_x or not over_deck
+                    or verdict(spec, starts, pose.x, 0.0, pose.z) is not None):
                 path.append(sample)
                 decided_at = pose.t
             elif step + 1 >= limit:

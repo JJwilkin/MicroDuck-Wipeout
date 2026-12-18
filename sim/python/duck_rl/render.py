@@ -29,7 +29,7 @@ SEGMENT_COLOURS = {
     "steps": "#d6604d", "ramp": "#d6604d", "rubble": "#8c8c8c",
     "slick": "#9ecae1", "bouncy": "#f781bf", "beam": "#a6761d",
     "sweeper": "#e41a1c", "swing_ball": "#ff7f00", "turntable": "#4daf4a",
-    "pusher": "#2b5fd9",
+    "pusher": "#2b5fd9", "slope": "#d6604d", "gap": "#2166ac",
 }
 
 

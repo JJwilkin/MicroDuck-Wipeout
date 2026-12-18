@@ -93,7 +93,9 @@
               "sweeper",
               "swing_ball",
               "turntable",
-              "pusher"
+              "pusher",
+              "slope",
+              "gap"
             ]
           },
           "length": {
@@ -114,6 +116,27 @@
           "rate": {
             "type": "number",
             "default": 0
+          },
+          "surface": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "friction"
+            ],
+            "properties": {
+              "friction": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Sliding friction of the segment's walkable surfaces (deck is 1). Below 1 it is slippery."
+              }
+            },
+            "description": "Optional surface of the segment. Omitted means plain deck."
+          },
+          "walls": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "Optional height (m) of low walls along both deck edges, on flat, slope and slick segments."
           }
         }
       }

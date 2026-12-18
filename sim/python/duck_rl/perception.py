@@ -132,7 +132,8 @@ class Perception:
     def ground_ahead(self, x: float) -> list[float]:
         """Deck half-width and obstacle type code at 0.1, 0.25 and 0.4 m ahead."""
         codes = {"flat": 0, "steps": 1, "ramp": 2, "rubble": 3, "slick": 4, "bouncy": 5,
-                 "beam": 6, "sweeper": 7, "swing_ball": 8, "turntable": 9, "pusher": 10}
+                 "beam": 6, "sweeper": 7, "swing_ball": 8, "turntable": 9, "pusher": 10,
+                 "slope": 11, "gap": 12}
         out: list[float] = []
         for d in (0.1, 0.25, 0.4):
             seg = self.segment_at(x + d)

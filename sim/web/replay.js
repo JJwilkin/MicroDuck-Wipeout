@@ -2,10 +2,10 @@
 // every duck body and moving obstacle at the control rate, plus the events a renderer reacts to.
 // A port of duck_rl/replay.py, so browser runs and server runs are the same kind of file.
 import { CONTROL_HZ, DECK_TOP } from './ducksim.js'
-import { layout } from './scoring.js'
+import { layout, verdict } from './scoring.js'
 
 const HALF = 0.22, RUNUP = 0.35, RUNOUT = 0.3, WATER_Z = 0
-const HIT_COOLDOWN_S = 0.4, MIN_JUMP_FLIGHT_S = 0.06, FALL_CLEARANCE = 0.07
+const HIT_COOLDOWN_S = 0.4, MIN_JUMP_FLIGHT_S = 0.06
 const round = (v, digits) => +v.toFixed(digits)
 
 /** The course as a CourseSpec (contracts/course-spec.schema.json). */
@@ -145,13 +145,12 @@ export class ReplayRecorder {
     }
     if (decided || this.decided) return
     const course = sim.course
-    const seg = this.segments.find((s) => pose.x >= s.x0 && pose.x < s.x1)
-    const half = seg?.type === 'beam' ? seg.size : seg?.type === 'turntable' ? seg.length / 2 : HALF
-    // Down on the deck is a fall; dropping past its edge is only a splash.
-    const onSurface = Math.abs(pose.y) <= half + 0.03 && pose.z >= DECK_TOP
+    // Down on the deck is a fall; dropping past its edge or into a gap is only a splash.
+    const down = verdict(course, this.segments, pose.x, pose.y, pose.z)
+    const stillUp = verdict(course, this.segments, pose.x, 0, pose.z) === null
     if (pose.x >= course.finish_x) this.events.push({ t, type: 'finish', duck: 0, pos: where })
-    else if (pose.z < DECK_TOP + FALL_CLEARANCE && onSurface) this.events.push({ t, type: 'fall', duck: 0, pos: where })
-    else if (pose.z >= DECK_TOP + FALL_CLEARANCE && Math.abs(pose.y) <= 0.4 && this.t.length - 1 >= course.time_limit_s * CONTROL_HZ) {
+    else if (down === 'fell') this.events.push({ t, type: 'fall', duck: 0, pos: where })
+    else if (stillUp && Math.abs(pose.y) <= 0.4 && this.t.length - 1 >= course.time_limit_s * CONTROL_HZ) {
       this.events.push({ t, type: 'timeout', duck: 0 })
     } else return
     this.decided = true

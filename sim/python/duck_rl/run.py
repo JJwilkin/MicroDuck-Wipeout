@@ -12,7 +12,7 @@ import numpy as np
 
 from duck_rl import sim as duck_sim
 from duck_rl.course import DECK_TOP_M, Course, MovingObstacles, build_scene_xml
-from duck_rl.scoring import score_run
+from duck_rl.scoring import score_run, segment_starts, verdict
 
 ROBOT_DIR = duck_sim.POLLEN_RL_DIR / "src/mjlab_microduck/robot/microduck"
 #: All collision geoms (head and body too), so sweepers and balls can hit the duck.
@@ -67,6 +67,7 @@ def run_course(
     pilot = pilot or centerline_pilot()
     sim = sim or make_sim(course, seed)
     course_dict = course.to_dict()
+    starts = segment_starts(course_dict)
     path: list[list[float]] = []
     every = duck_sim.CONTROL_HZ // PATH_SAMPLE_HZ
     steps = int(course.time_limit_s * duck_sim.CONTROL_HZ)
@@ -79,7 +80,8 @@ def run_course(
         if i % every == 0:
             path.append([round(pose.t, 2), round(pose.x, 4), round(pose.y, 4),
                          round(pose.z, 4), round(pose.yaw, 3)])
-        if pose.x >= course.finish_x or pose.z < DECK_TOP_M + 0.07 or abs(pose.y) > 0.4:
+        down = verdict(course_dict, starts, pose.x, 0.0, pose.z) is not None
+        if pose.x >= course.finish_x or down or abs(pose.y) > 0.4:
             if recorder is not None:
                 # Keep filming a second so the fall or the splash is in the clip.
                 for _ in range(duck_sim.CONTROL_HZ):
