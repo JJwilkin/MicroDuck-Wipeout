@@ -22,5 +22,6 @@ You may edit only the Status and PR columns of this file.
 | TR | Launch trailer from fixture replays | `prompts/TR-trailer.md` | W1, G5 and G6 are `done` | todo | |
 | UI2 | "Train your duck": hero call to action, prompt page, duck leaderboard with sense badges, duck pages | `prompts/UI2-train.md` | Task UI's pull request is merged (`site/preview/` exists on `main`) and `astra/fixtures/site/ducks.json` is on `main` | in review | [#25](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/25) |
 | UI3 | Live tracker: entry counters, runs racing as they land, best so far, feed | `prompts/UI3-tracker.md` | `site/tracker.html` and `contracts/live-feed.md` exist on `main` | todo | |
+| SC | Social clips for X: teaser, launch cut, skill shorts, montage, world | `prompts/SC-social-clips.md` | Always | todo | |
 
 More worlds are added as rows that use `prompts/world-template.md`.
