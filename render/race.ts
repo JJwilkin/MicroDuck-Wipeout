@@ -70,3 +70,22 @@ export function race(ctx: CanvasRenderingContext2D, camera: T.Camera, runs: Repl
   })
   ctx.restore()
 }
+
+// Keep the recorded sample order and shared obstacle timeline when isolating a lane.
+export function lane(race: Replay, i: number): Replay {
+  const f = race.frames
+  return {
+    ...race,
+    ducks: [race.ducks[i]],
+    results: [race.results![i]],
+    frames: {
+      ...f,
+      ducks: [f.ducks[i]],
+      skill: f.skill && [f.skill[i]],
+      command: f.command && [f.command[i]],
+    },
+    events: race.events
+      .filter((e) => e.duck === undefined || e.duck === i)
+      .map((e) => (e.duck === undefined ? e : { ...e, duck: 0 })),
+  }
+}

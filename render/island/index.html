@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+    <title>Pool Party Island · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./island.css" />
+  </head>
+  <body data-mode="map">
+    <main>
+      <canvas
+        id="ocean"
+        tabindex="0"
+        aria-label="Pool Party Island. Drag to orbit or use arrow keys to select a track."
+      ></canvas>
+      <div id="pins" aria-label="Course locations"></div>
+    </main>
+    <header>
+      <div class="logo">
+        <img src="../design/pilot-0.webp" alt="" />
+        <div>MicroDuck<b>Wipeout</b></div>
+      </div>
+      <button id="back" class="onRun">← Map</button>
+      <div class="island"><small id="world">World 01 · Starting races</small>Pool Party Island</div>
+      <div id="tools">
+        <button id="roam" aria-label="Free camera" title="Free camera (F)">
+          <svg viewBox="0 0 24 24"><path d="M3 5h12v14H3zM15 10l6-4v12l-6-4" /></svg><span>Free camera</span>
+        </button>
+        <button id="scores">
+          <svg viewBox="0 0 24 24">
+            <path d="M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5m-5 1h10" /></svg
+          ><span>Benchmark</span>
+        </button>
+        <button id="sound" title="Sound" aria-label="Sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l6-5v16l-6-5H3Z" />
+            <path id="waves" d="M17 10l5 5m-5 0 5-5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div id="navigation" class="onMap">
+      <button id="plus" aria-label="Zoom in">+</button>
+      <button id="minus" aria-label="Zoom out">−</button>
+      <button id="home" title="Reset view" aria-label="Reset view">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="m16 7-2 7-6 3 2-7Z" />
+        </svg>
+      </button>
+    </div>
+    <div class="onMap" id="guide">Drag to orbit &nbsp; · &nbsp; Pick a track</div>
+    <section id="mission" class="onMap panel" aria-label="Mission">
+      <button id="prev" class="nav" aria-label="Previous course">‹</button>
+      <div id="brief" aria-live="polite">
+        <small id="number"></small>
+        <h1 id="name">Loading island…</h1>
+        <span id="detail"></span>
+      </div>
+      <button id="next" class="nav" aria-label="Next course">›</button>
+      <button id="go" class="gold" disabled>Follow duck <span>▶</span></button>
+    </section>
+    <section id="spectate" class="panel" aria-label="Spectator controls">
+      <button id="previousDuck" aria-label="Previous duck">‹</button>
+      <div><small id="source">Recorded demo</small><strong id="watching"></strong></div>
+      <button id="nextDuck" aria-label="Next duck">›</button>
+      <button class="gold" id="lock">Follow duck</button>
+    </section>
+    <div id="instructions">
+      Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; Q / E height &nbsp; · &nbsp; Shift for speed
+    </div>
+    <div id="flightPad">
+      <div id="stick" aria-label="Move camera"><i></i></div>
+      <button data-lift="KeyE" aria-label="Rise">↑</button>
+      <button data-lift="KeyQ" aria-label="Descend">↓</button>
+    </div>
+    <div id="status" class="onRun"><span id="current"></span><span id="pilot"></span><b id="timer"></b></div>
+    <section id="controls" class="onRun panel">
+      <button id="toggle" aria-label="Pause">Ⅱ</button>
+      <input type="range" min="0" value="0" step=".01" id="seek" aria-label="Recorded time" />
+      <select id="view" aria-label="Camera">
+        <option>Chase</option>
+        <option>Side</option>
+        <option>Aerial</option>
+      </select>
+      <button id="skip" title="Travel to next course" aria-label="Travel to next course">Next →</button>
+    </section>
+    <section id="result" class="panel" hidden>
+      <div>
+        <small id="resultName"></small>
+        <h2 id="verdict"></h2>
+        <span id="stats"></span>
+      </div>
+      <button id="again">Replay</button><button class="gold" id="continue"></button>
+    </section>
+    <dialog id="board">
+      <div class="top">
+        <h2>Island benchmark</h2>
+        <button id="close" aria-label="Close">×</button>
+      </div>
+      <p>
+        Live races are unranked. Choose a recorded pilot below or compare a downloaded run on the same course.
+        Local results are unverified.
+      </p>
+      <input type="file" accept=".json,application/json" id="runFile" hidden />
+      <button id="openRun">Open my run</button>
+      <p role="status" id="fileNotice"></p>
+      <div id="table"></div>
+      <div class="top"><span id="count"></span><button id="tour" class="gold">Tour all eight</button></div>
+    </dialog>
+    <div id="loading" role="status">Setting up the island…</div>
+    <script type="module" src="./island.ts"></script>
+  </body>
+</html>

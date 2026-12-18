@@ -9,7 +9,10 @@ export async function loadDuck() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene } = await loader.loadAsync(import.meta.env.BASE_URL + 'duck/microduck.glb')
   return (duck: Duck) => {
-    const palette = variants[duck.color as keyof typeof variants] ?? variants.yellow
+    const palette =
+      duck.color && Object.hasOwn(variants, duck.color)
+        ? variants[duck.color as keyof typeof variants]
+        : variants.yellow
     const mat = new T.MeshStandardNodeMaterial({
       vertexColors: true,
 
