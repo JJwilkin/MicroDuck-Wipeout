@@ -4,11 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MicroDuck Wipeout · Play</title>
-<meta name="claude:search" content="A three.js obstacle course game where you drive the Microduck robot over water with the keyboard, a gamepad or touch, simulated in MuJoCo in the browser with its walking policy. Sweepers, swinging balls, punch paddles, turntables, slick and bouncy pads try to knock the duck in. Each run is recorded with the duck's path and your commands and compared with the dodge-v2 pilot.">
+<script>
+  // Old Play bookmarks open their course on the island.
+  const query = new URLSearchParams(location.search)
+  query.set('drive', query.get('course') || '')
+  query.delete('course')
+  location.replace('../island/?' + query)
+</script>
 <link rel="stylesheet" href="../pool.css">
 <style>
-body{overflow:hidden;touch-action:none;user-select:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+:host{display:block;touch-action:none;user-select:none;color:var(--ink);font:550 14px/1.4 system-ui}
+:host([hidden]){display:none}
 .mast{position:relative}
 .mast .wrap{min-height:68px}
 .brand img{height:50px}
@@ -16,7 +22,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #course{max-width:min(330px,23vw);font-size:16px}
 .hud,.meter,.runs,.pad,.card{position:fixed}
 .hud,.meter{background:#103654f5;color:white;border-radius:18px;box-shadow:0 3px 12px #06224133;pointer-events:none}
-.hud{top:82px;left:50%;transform:translateX(-50%);width:min(540px,94vw);padding:10px 20px 4px}
+.hud{bottom:18px;left:50%;transform:translateX(-50%);width:min(540px,94vw);padding:10px 20px 4px}
 .clock{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #time{font:27px var(--display);color:var(--sun)}
 #time:after{content:" s";font-size:16px}
@@ -52,36 +58,47 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 #padL{left:10px}
 #padR{right:10px;flex-direction:column}
 .pad button{border-radius:50%;width:56px;height:56px;font-size:24px;background:#fffefaed;box-shadow:0 3px 0 #0b38554d}
-@media(min-width:1120px){
+@media(min-width:961px){
+  .hud{width:min(500px,52vw)}
   #intro{left:3%;transform:translateY(-50%);width:min(385px,32vw)}
-  #result{left:3%;bottom:100px;transform:none;width:min(440px,36vw)}
+  #result{left:3%;bottom:116px;transform:none;width:min(440px,36vw)}
 }
 @media(max-width:960px){
 .mast .wrap{flex-wrap:wrap;justify-content:space-between;padding:6px 0}
 .gamedesk{order:3;width:100%}
 #course{flex:1;min-width:0;max-width:none}
-.hud{top:128px}
-.card{top:56%;padding:15px;max-height:calc(100dvh - 302px)}
+.hud{top:122px;bottom:auto}
+.card{top:auto;bottom:12px;transform:translateX(-50%);padding:14px;max-height:calc(100dvh - 244px)}
+.card h2{font-size:25px}
+.card p{margin:6px 0;font-size:13px}
+#intro .keys,#intro p:last-of-type,.game:has(#intro:not([hidden])) :is(.runs,.meter,.hud){display:none}
+#intro #go{height:44px}
+#intro .eyebrow{font-size:10px;margin-bottom:3px}
+
 .meter{left:10px;bottom:13px;width:110px}
 .runs{right:10px;bottom:13px;max-width:60vw;padding:5px 10px}
 #result{bottom:90px}
 #speed,#next{padding:0 9px}
 }
 @media(pointer:coarse){
-body:has(#intro[hidden]):has(#result[hidden]) .pad{display:flex}
-body:has(#intro[hidden]):has(#result[hidden]) .runs{display:none}
-body:has(#intro[hidden]):has(#result[hidden]) .meter{bottom:100px}
+.game:has(#intro[hidden]):has(#result[hidden]) .pad{display:flex}
+.game:has(#intro[hidden]):has(#result[hidden]) .runs{display:none}
+.game:has(#intro[hidden]):has(#result[hidden]) .meter{bottom:98px}
 }
 @media(max-height:640px){
-.mast{display:none}
-.hud{top:6px;max-width:70vw}
-.card,#result{max-height:calc(100dvh - 90px);top:84px;bottom:auto;transform:translateX(-50%);padding:12px}
+.mast,.mast .wrap,.mast nav{display:contents}
+.mast .brand,.mast .gamedesk,.mast nav a{display:none}
+#map{position:fixed;top:6px;left:6px;padding:0 8px}
+.hud{top:6px;bottom:auto;left:auto;right:6px;transform:none;max-width:calc(100vw - 130px)}
+.card#intro,.card#result{max-height:calc(100dvh - 88px);top:auto;bottom:10px;left:10px;width:min(40vw,360px);transform:none;padding:12px}
+#intro .keys,#intro p:last-of-type{display:none}
+.card h2{font-size:22px}
 .runs,.meter{display:none}
 }
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="Microduck obstacle course"></canvas>
+<div class="game">
 <header class="mast"><div class="wrap">
 <a class="brand" href="../"><img src="../pilot.webp" alt=""><span>MicroDuck<b>Wipeout</b></span></a>
 <div class="gamedesk">
@@ -89,7 +106,7 @@ body:has(#intro[hidden]):has(#result[hidden]) .meter{bottom:100px}
 <button id="next" title="Next course (N)">Next</button>
 <button id="speed" title="Game speed">1x speed</button>
 </div>
-<nav><a href="../">Watch</a><a href="./" aria-current="page">Play</a><a href="../island/" class="live">Live island</a></nav>
+<nav><button id="map">← Island map</button><a href="../?watch">Watch</a></nav>
 </div></header>
 
 <div class="hud">
@@ -111,7 +128,7 @@ body:has(#intro[hidden]):has(#result[hidden]) .meter{bottom:100px}
 <div class="pad" id="padR"><button data-key="Space" aria-label="Jump">&#10514;</button><button data-key="KeyW" aria-label="Forward">&#8593;</button><button data-key="KeyS" aria-label="Back">&#8595;</button></div>
 
 <section class="card" id="intro">
-  <small class="eyebrow">Practice run</small>
+  <small class="eyebrow" id="practice">Practice run</small>
   <h2 id="courseTitle">Get ready</h2>
   <p id="brief">Loading the duck and the pool…</p>
   <div class="keys">
@@ -133,7 +150,6 @@ body:has(#intro[hidden]):has(#result[hidden]) .meter{bottom:100px}
   <div class="row"><button class="gold" id="retry" title="Try again (R)">Try again</button><button id="next2" title="Next course (N)">Next course</button><a class="button" id="watch3d" href="../?mine" hidden>Watch replay</a></div>
 </section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="app.js"></script>
+</div>
 </body>
 </html>
