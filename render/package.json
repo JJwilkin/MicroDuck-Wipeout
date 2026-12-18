@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node capture.mjs test",
+    "test": "node --experimental-strip-types director.test.mjs && node capture.mjs test",
     "render:fixtures": "node capture.mjs fixtures",
     "render:turntable": "node capture.mjs turntable"
   },

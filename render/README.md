@@ -40,3 +40,5 @@ The viewer opens Pool Party by default. Use `?world=default` for the plain deck 
 For short review clips run `pnpm render:fixtures --world pool-party --out ../worlds/pool-party/preview --short`. This captures three seconds around the first major event. Omit `--short` for full runs.
 
 Effects sample replay time directly so pausing and seeking preserve the impact frame. Use `view.setEffects(0)` to disable them or pass a level from zero to one. The optional second argument enables brief impact shake. The default camera stays steady.
+
+Choose **auto** for event cuts and half-speed overhead inserts after a fall or splash. **Photo** pauses playback, gives orbit control and focuses at the orbit target. Use **Save PNG** for a still. Run `node capture.mjs reels --world pool-party --out preview/reels` for one minute per fixture at 15 fps. Short runs repeat the directed sequence to fill the minute.
