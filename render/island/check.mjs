@@ -33,7 +33,11 @@ try {
   ])
   await page.keyboard.press('Escape')
   await page.waitForSelector('body[data-mode=map]')
+  const start = performance.now()
   await page.click('#scores')
+  await page.waitForSelector('#board[open]')
+  const latency = performance.now() - start
+  assert.equal(latency < 1000, true, 'Leaderboard opened in ' + Math.round(latency) + ' ms')
   await page.locator('#table button').first().click()
   assert.deepEqual(await finish(), [
     'Spin Pier · Dodger v2',

@@ -16,7 +16,7 @@ pnpm render:turntable --out preview
 
 For the full site, run `tools/build_site.sh` from the repository root and serve `dist/site`. The home page opens the island. Choose a gate and **Drive yourself** for the eight-course route. Selecting a practice course switches Next to the full 99-course list. Other practice layouts use the final straight while you drive. **Island map** or Escape returns to the map. The site loads Play’s HUD and simulation from `play/` on demand. The renderer reads the current recording for the player and the worker feeds for the surrounding lanes.
 
-For the standalone spectator view, open `/island/` on the dev server. Each track runs a separate unranked time trial on this device. The simulation worker in `sim/web/island-worker.js` streams new poses and events from MuJoCo. Each attempt starts with a fresh seed. Races pause while the tab is hidden. If the worker fails, **Recorded demo** identifies the fallback.
+For the standalone spectator view, open `/island/` on the dev server. Each track runs a separate unranked time trial on this device. The simulation worker in `sim/web/island-worker.js` streams new poses and events from MuJoCo. Each attempt starts with a fresh seed. Races continue in the worker while the tab is hidden or the leaderboard is open. The island skips drawing in both cases. On sustained slow frames it reduces resolution and disables shadows. Software WebGL starts at half resolution with simplified duck meshes, animated water without reflections, and no shadows. If the worker fails, **Recorded demo** identifies the fallback.
 
 Drag to orbit the map. Pick a gate and **Follow duck** to join a run in progress. The arrows switch tracks. Use `/island/?course=8` to select the finale. Reduced motion skips flights.
 
