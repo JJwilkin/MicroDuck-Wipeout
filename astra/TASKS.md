@@ -20,6 +20,6 @@ You may edit only the Status and PR columns of this file.
 | HUD | In-run HUD and results card | `prompts/HUD.md` | G1 is `in review` or `done` | in review | [#14](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/14) |
 | UI | Pool party design for the Watch and Play pages | `prompts/UI-site.md` | `site/index.html` exists on `main` | in review | [#22](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/22) |
 | TR | Launch trailer from fixture replays | `prompts/TR-trailer.md` | W1, G5 and G6 are `done` | todo | |
-| UI2 | "Train your duck": hero call to action, prompt page, duck leaderboard with sense badges, duck pages | `prompts/UI2-train.md` | Task UI's pull request is merged (`site/preview/` exists on `main`) and `astra/fixtures/site/ducks.json` is on `main` | todo | |
+| UI2 | "Train your duck": hero call to action, prompt page, duck leaderboard with sense badges, duck pages | `prompts/UI2-train.md` | Task UI's pull request is merged (`site/preview/` exists on `main`) and `astra/fixtures/site/ducks.json` is on `main` | in progress | |
 
 More worlds are added as rows that use `prompts/world-template.md`.
