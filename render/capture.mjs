@@ -95,81 +95,88 @@ try {
   } else {
     await mkdir(out, { recursive: true })
     const fps = 30
-    for (const path of paths) {
-      const name = path.split('/').pop().split('.')[0]
-      if (only && only !== name) continue
-      const turn = mode === 'turntable'
-      const duration = await page.evaluate(
-        async ([path, turn]) => {
-          const { app, open } = studio
-          await open(path)
-          app.setCamera(turn ? 'orbit' : 'side')
-          if (turn) {
-            const row = app.bodies[0]
-            for (const o of row[0].parent.children) o.visible = row.includes(o)
-            app.seek(0.5)
-            app.orbit.target
-              .copy(app.bodies[0][0].position)
-              .applyQuaternion(app.bodies[0][0].parent.quaternion)
-          }
-          return turn ? 4 : app.duration
-        },
-        [path, turn],
-      )
-      const output = out + '/' + (turn ? 'duck' : name) + '.mp4'
-      const ff = spawn(
-        'ffmpeg',
-        [
-          '-loglevel',
-          'error',
-          '-y',
-          '-f',
-          'image2pipe',
-          '-framerate',
-          String(fps),
-          '-vcodec',
-          'mjpeg',
-          '-i',
-          '-',
-          '-c:v',
-          'libx264',
-          '-pix_fmt',
-          'yuv420p',
-          '-preset',
-          'fast',
-          '-crf',
-          '21',
-          '-movflags',
-          '+faststart',
-          output,
-        ],
-        { stdio: ['pipe', 'inherit', 'inherit'] },
-      )
-      const exit = once(ff, 'close')
-      for (let f = 0; f <= Math.ceil(fps * duration); f++) {
-        const data = await page.evaluate(
-          ([t, turn]) => {
-            const { app, canvas } = studio
+    const turn = mode === 'turntable'
+    for (const variant of turn ? ['yellow', 'blue', 'purple', 'gray'] : [''])
+      for (const path of paths) {
+        const name = path.split('/').pop().split('.')[0]
+        if (only && only !== name) continue
+
+        const duration = await page.evaluate(
+          async ([path, turn, variant]) => {
+            const { app, open } = studio
+            const r = await open(path)
             if (turn) {
-              const a = (Math.PI * t) / 2
-              app.camera.position.copy(app.orbit.target)
-              app.camera.position.x += 0.47 * Math.cos(a)
-              app.camera.position.z += 0.47 * Math.sin(a)
-              app.camera.position.y += 0.135
-              app.orbit.update()
+              const copy = structuredClone(r)
+              copy.ducks[0].color = variant
+              app.load([copy])
             }
-            app.seek(turn ? 0.5 : t)
-            return canvas.toDataURL('image/jpeg', 0.94).split(',')[1]
+            app.setCamera(turn ? 'orbit' : 'side')
+            if (turn) {
+              const row = app.bodies[0]
+              for (const o of row[0].parent.children) o.visible = row.includes(o)
+              app.seek(0.5)
+              app.orbit.target
+                .copy(app.bodies[0][0].position)
+                .applyQuaternion(app.bodies[0][0].parent.quaternion)
+            }
+            return turn ? 4 : app.duration
           },
-          [f / fps, turn],
+          [path, turn, variant],
         )
-        if (!ff.stdin.write(Buffer.from(data, 'base64'))) await once(ff.stdin, 'drain')
+        const output = out + '/' + (turn ? 'duck-' + variant : name) + '.mp4'
+        const ff = spawn(
+          'ffmpeg',
+          [
+            '-loglevel',
+            'error',
+            '-y',
+            '-f',
+            'image2pipe',
+            '-framerate',
+            String(fps),
+            '-vcodec',
+            'mjpeg',
+            '-i',
+            '-',
+            '-c:v',
+            'libx264',
+            '-pix_fmt',
+            'yuv420p',
+            '-preset',
+            'fast',
+            '-crf',
+            '21',
+            '-movflags',
+            '+faststart',
+            output,
+          ],
+          { stdio: ['pipe', 'inherit', 'inherit'] },
+        )
+        const exit = once(ff, 'close')
+        for (let f = 0; f <= Math.ceil(fps * duration); f++) {
+          const data = await page.evaluate(
+            ([t, turn]) => {
+              const { app, canvas } = studio
+              if (turn) {
+                const a = (Math.PI * t) / 2
+                app.camera.position.copy(app.orbit.target)
+                app.camera.position.x += 0.47 * Math.cos(a)
+                app.camera.position.z += 0.47 * Math.sin(a)
+                app.camera.position.y += 0.135
+                app.orbit.update()
+              }
+              app.seek(turn ? 0.5 : t)
+              return canvas.toDataURL('image/jpeg', 0.94).split(',')[1]
+            },
+            [f / fps, turn],
+          )
+          if (!ff.stdin.write(Buffer.from(data, 'base64'))) await once(ff.stdin, 'drain')
+        }
+        ff.stdin.end()
+        assert.deepEqual(await exit, [0, null])
+        console.log(output)
+        if (turn) break
       }
-      ff.stdin.end()
-      assert.deepEqual(await exit, [0, null])
-      console.log(output)
-      if (turn) break
-    }
   }
   assert.deepEqual(errors, [])
 } finally {
