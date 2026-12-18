@@ -1,4 +1,5 @@
-import prompt from '../starter/PROMPT.md?raw'
+import { $, copy } from './shared'
+import { standings } from './season'
 import gold from '../render/design/pilot-0.webp'
 import silver from '../render/design/pilot-1.webp'
 import bronze from '../render/design/pilot-2.webp'
@@ -34,23 +35,8 @@ type HumanBest = {
   at: string
 }
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const training = $<HTMLDialogElement>('training')
-$('prompt').textContent = prompt
-$('train').onclick = () => training.showModal()
-if (location.hash === '#train') training.showModal()
+if (location.hash === '#train') location.replace('train.html')
 $('upload').onclick = () => $<HTMLInputElement>('file').click()
-async function copy(button: HTMLElement, value: string) {
-  const label = button.textContent
-  try {
-    await navigator.clipboard.writeText(value)
-    button.textContent = 'Copied'
-  } catch {
-    window.prompt('Copy this text', value)
-  }
-  setTimeout(() => (button.textContent = label), 1700)
-}
-$('copyPrompt').onclick = () => copy($('copyPrompt'), prompt)
 function drive(course: string) {
   return 'play/?course=' + encodeURIComponent(course)
 }
@@ -174,7 +160,7 @@ function renderBoard() {
   info.className = 'note'
   info.textContent = board.cup.courses.length + ' courses · Ranked by average points'
   root.append(heading, info)
-  $('leader').textContent = board.builds[0]?.name ?? 'the leader'
+  void standings(board.builds[0])
   const list = document.createElement('div')
   list.className = 'breakdown'
   const buttons = board.builds.map((build, i) => {
@@ -342,7 +328,6 @@ seek.oninput = () => {
 }
 document.onkeydown = (e) => {
   if (
-    training.open ||
     e.metaKey ||
     e.altKey ||
     e.ctrlKey ||
@@ -404,6 +389,10 @@ function tick() {
 }
 
 renderBoard()
+if (location.hash === '#ducks') {
+  document.querySelector<HTMLButtonElement>('[data-tab=ducks]')!.click()
+  $('tab-ducks').closest('aside')!.scrollIntoView({ block: 'nearest' })
+}
 renderReel()
 app.benchmark().then((tier) => app.setQuality(tier))
 const run = params.get('run')

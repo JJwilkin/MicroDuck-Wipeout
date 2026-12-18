@@ -29,7 +29,8 @@ try {
     await page.evaluate(() => navigator.clipboard.readText()),
     await readFile('starter/PROMPT.md', 'utf8'),
   )
-  await page.keyboard.press('Escape')
+  await page.goBack()
+  await page.waitForFunction(() => window.wipeout?.app.duration > 0)
   await page.click('#events .hit')
   await page.keyboard.press('2')
   assert.deepEqual(
@@ -48,8 +49,27 @@ try {
       width: 390,
     },
   )
+  await page.click('[data-tab=ducks]')
+  await page.selectOption('#sense', 'no-course')
+  assert.deepEqual(
+    await page
+      .locator('#entries a')
+      .evaluateAll((rows) => rows.map((a) => new URL(a.href).searchParams.get('id'))),
+    [
+      'someone/microduck-zoomer',
+      'another/terrain-trotter',
+      'house/straight-line',
+      'oops/broken-duck',
+      'fresh/just-published',
+    ],
+  )
   await page.click('#try')
+
   await page.waitForSelector('#go:enabled')
+  assert.equal(
+    await page.locator('body').evaluate((body) => getComputedStyle(body).getPropertyValue('--ink').trim()),
+    '#103654',
+  )
   assert.deepEqual(
     await page.evaluate(() => [
       window.splashGame.sim.course.name,

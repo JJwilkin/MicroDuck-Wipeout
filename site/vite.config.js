@@ -7,11 +7,16 @@ export default {
   worker: { format: 'es' },
   plugins: [
     {
-      name: 'island',
+      name: 'site-pages',
       transformIndexHtml: {
         order: 'pre',
         handler(html, ctx) {
-          if (!ctx.filename.endsWith('/island/index.html')) return html
+          if (!ctx.filename.endsWith('/island/index.html')) {
+            let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
+            if (ctx.filename.endsWith('/index.html'))
+              mast = mast.replace('href="./">Watch', 'href="./" aria-current="page">Watch')
+            return html.replace('<!-- mast -->', mast)
+          }
           return readFileSync(new URL('../render/island/index.html', import.meta.url), 'utf8')
             .replaceAll('"./island.', '"../../render/island/island.')
             .replace('"../design/', '"../../render/design/')
@@ -29,10 +34,11 @@ export default {
     emptyOutDir: true,
     target: 'es2022',
     rollupOptions: {
-      input: { watch: 'index.html', island: 'island/index.html' },
+      input: { watch: 'index.html', train: 'train.html', duck: 'duck.html', island: 'island/index.html' },
       output: {
+        // Play is copied without Vite and links the shared stylesheet and logo directly.
         assetFileNames: (asset) =>
-          asset.names[0] === 'watch.css'
+          asset.names[0] === 'season.css'
             ? 'pool.css'
             : asset.names[0] === 'pilot-0.webp'
               ? 'pilot.webp'
