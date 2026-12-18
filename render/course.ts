@@ -1,3 +1,4 @@
+import { pool } from './pool'
 import * as T from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -52,7 +53,14 @@ export function course(root: T.Group, c: Course, world: World) {
   const deck = (x: number, l: number, width = w, color = s.flat) => {
     const height = z - c.water_z + 0.02
     box(x, 0, z - height / 2, l, 2 * width, height, color, root, 0.002)
-    for (const sign of [-1, 1]) box(x, sign * (width - 0.009), z + 0.0001, l, 0.009, 0.0002, s.deck)
+    for (const d of [-1, 1]) {
+      box(x, d * (width - 0.01), z + 0.0001, l, 0.015, 0.0002, world.pool ? s.start : s.deck)
+      if (world.pool) {
+        for (let j = Math.ceil((x - l / 2) * 10); j < (x + l / 2) * 10; j++)
+          box(j / 10, d * (width - 0.01), z + 0.00035, 0.008, 0.012, 0.0002, white)
+        box(x, d * (width + 0.004), c.water_z + 0.0006, l, 0.009, 0.001, world.pool.foam)
+      }
+    }
   }
   const water = part(new T.PlaneGeometry(c.finish_x + 30, 30), world.water, c.finish_x / 2, 0, c.water_z)
   water.castShadow = false
@@ -61,6 +69,7 @@ export function course(root: T.Group, c: Course, world: World) {
   for (const x of [0, c.finish_x]) {
     const color = x ? s.finish : s.start
     box(x, 0, z + 0.0003, 0.016, 2 * w, 0.0004, color)
+    if (world.pool) continue
     const y = w + 0.075
     box(x, y, z + 0.18, 0.036, 0.038, 0.46, s.deck, root, 0.006)
     box(x, y, z + 0.35, 0.044, 0.046, 0.11, color, root, 0.008)
@@ -198,5 +207,30 @@ export function course(root: T.Group, c: Course, world: World) {
     }
     start += l
   })
-  return { bodies, supports }
+  const overlay = new T.Group()
+  if (world.pool) {
+    const lines = new T.LineBasicMaterial({
+      color: 0x152038,
+      depthTest: false,
+      transparent: true,
+      opacity: 0.55,
+    })
+    root.traverse((o) => {
+      if (!(o instanceof T.Mesh) || o === water || o.geometry.type === 'TorusGeometry') return
+      const edges = new T.LineSegments(new T.EdgesGeometry(o.geometry, 12), lines)
+      edges.renderOrder = 10
+      overlay.add(edges)
+      supports.push(() => {
+        if (overlay.visible) {
+          o.updateWorldMatrix(true, false)
+          edges.matrixAutoUpdate = false
+          edges.matrix.copy(root.matrixWorld).invert().multiply(o.matrixWorld)
+          edges.matrixWorldNeedsUpdate = true
+        }
+      })
+    })
+    overlay.visible = false
+    root.add(overlay)
+  }
+  return { bodies, supports, overlay, animate: pool(root, c, world, water, bodies) }
 }

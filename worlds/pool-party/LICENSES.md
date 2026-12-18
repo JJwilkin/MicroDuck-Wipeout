@@ -1,0 +1,1 @@
+Original geometry, shader, lettering and synthesized sound. All set pieces are generated at runtime. The comparison uses the approved Pool Party study from astra/art-board. Robot credit and license are in render/LICENSES.md.

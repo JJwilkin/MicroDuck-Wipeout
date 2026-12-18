@@ -31,10 +31,26 @@ function pose(objects: T.Object3D[], samples: number[][], { lo, hi, u }: ReturnT
       .slerp(rot.set(b[k + 4], b[k + 5], b[k + 6], b[k + 3]).normalize(), u)
   })
 }
+// A centered camera rail is deterministic when seeking or changing speed.
+// Only the camera samples a wider window. Body poses always use the current frame.
+function trackingPoint(run: Replay, t: number) {
+  const { frames, course } = run
+  const k = 7 * Math.max(0, run.ducks[0].bodies.indexOf('trunk_base'))
+  let x = 0,
+    y = 0
+  for (let j = -10; j <= 10; j++) {
+    const { lo, hi, u } = bracket(frames.t, t + j * 0.04)
+    const a = frames.ducks[0][lo],
+      b = frames.ducks[0][hi]
+    x += T.MathUtils.lerp(a[k], b[k], u)
+    y += T.MathUtils.lerp(a[k + 1], b[k + 1], u)
+  }
+  return new T.Vector3(x / 21, course.deck.top_z + 0.12, -y / 21)
+}
 function clear(root: T.Group) {
   const materials = new Set<T.Material>()
   root.traverse((o) => {
-    if (o instanceof T.Mesh) {
+    if (o instanceof T.Mesh || o instanceof T.LineSegments) {
       o.geometry.dispose()
       materials.add(o.material)
     }
@@ -72,6 +88,7 @@ export async function createRenderer(
     if (orbit.enabled) renderer.render(scene, camera)
   })
   const listeners = new Map<string, Set<(event: Event) => void>>()
+  let built: ReturnType<typeof course>
   let runs: Replay[] = [],
     ducks: T.Mesh[][] = [],
     obstacles: T.Group[] = [],
@@ -92,20 +109,20 @@ export async function createRenderer(
       if (!i) pose(obstacles, f.obstacles, at)
     }
     supports.forEach((fn) => fn())
-    const focus = ducks[0].find((o) => o.name === 'trunk_base') ?? ducks[0][0]
-    const { x, y, z } = focus.position
-    const target = new T.Vector3(x, Math.max(z, 0.1), -y)
+    const target = trackingPoint(runs[0], time)
+    const { x, z } = target
+    built.animate?.(time, x, mode)
     sun.target.position.copy(target)
     sun.position.set(x - 1.5, 3, 2)
     if (mode !== 'orbit') {
       camera.up.set(0, 1, 0)
       if (mode === 'chase') {
-        camera.position.set(x - 0.59, target.y + 0.295, 0.31 - y)
+        camera.position.set(x - 0.59, target.y + 0.295, 0.31 + z)
         target.x += 0.122
       }
-      if (mode === 'side') camera.position.set(x - 0.08, target.y + 0.37, 0.8 - y)
+      if (mode === 'side') camera.position.set(x - 0.08, target.y + 0.37, 0.8 + z)
       if (mode === 'overhead') {
-        camera.position.set(x, 1.18, -y)
+        camera.position.set(x, 1.18, z)
         camera.up.set(1, 0, 0)
       }
       camera.lookAt(target)
@@ -169,7 +186,7 @@ export async function createRenderer(
     clear(root)
     runs = replays
     duration = Math.max(...runs.map((r) => r.frames.t.at(-1)!))
-    const built = course(root, first.course, world)
+    built = course(root, first.course, world)
     obstacles = first.obstacles.map((name) => {
       const o = built.bodies.get(name)
       if (!o) throw Error('Unknown obstacle ' + name)
@@ -225,6 +242,10 @@ export async function createRenderer(
     seek(t: number) {
       draw(t)
       last = performance.now()
+    },
+    showEdges(visible: boolean) {
+      built.overlay.visible = visible
+      draw(time)
     },
     setSpeed(x: number) {
       if (!Number.isFinite(x) || x <= 0) throw Error('Expected positive speed')

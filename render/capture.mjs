@@ -6,12 +6,13 @@ import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import assert from 'node:assert/strict'
 const {
-  values: { world, out, gl, only },
+  values: { world, out, gl, only, short },
   positionals: [mode],
 } = parseArgs({
   options: {
     world: { type: 'string', default: 'default' },
     out: { type: 'string', default: 'preview' },
+    short: { type: 'boolean' },
     gl: { type: 'boolean' },
     only: { type: 'string' },
   },
@@ -101,8 +102,8 @@ try {
         const name = path.split('/').pop().split('.')[0]
         if (only && only !== name) continue
 
-        const duration = await page.evaluate(
-          async ([path, turn, variant]) => {
+        const [duration, start] = await page.evaluate(
+          async ([path, turn, variant, short]) => {
             const { app, open } = studio
             const r = await open(path)
             if (turn) {
@@ -119,9 +120,14 @@ try {
                 .copy(app.bodies[0][0].position)
                 .applyQuaternion(app.bodies[0][0].parent.quaternion)
             }
-            return turn ? 4 : app.duration
+            if (!short || turn) return [turn ? 4 : app.duration, 0]
+            const action = r.events.find((e) =>
+              ['hit', 'jump', 'finish', 'fall', 'splash', 'timeout'].includes(e.type),
+            )
+            const start = Math.max(0, Math.min(app.duration - 3, (action?.t ?? 2) - 1.5))
+            return [Math.min(3, app.duration), start]
           },
-          [path, turn, variant],
+          [path, turn, variant, short],
         )
         const output = out + '/' + (turn ? 'duck-' + variant : name) + '.mp4'
         const ff = spawn(
@@ -145,7 +151,7 @@ try {
             '-preset',
             'fast',
             '-crf',
-            '21',
+            short ? '26' : '21',
             '-movflags',
             '+faststart',
             output,
@@ -168,7 +174,7 @@ try {
               app.seek(turn ? 0.5 : t)
               return canvas.toDataURL('image/jpeg', 0.94).split(',')[1]
             },
-            [f / fps, turn],
+            [start + f / fps, turn],
           )
           if (!ff.stdin.write(Buffer.from(data, 'base64'))) await once(ff.stdin, 'drain')
         }
