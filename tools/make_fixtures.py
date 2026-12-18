@@ -13,7 +13,7 @@ from pathlib import Path
 import jsonschema
 from referencing import Registry, Resource
 
-from duck_rl.course import Course, Segment
+from duck_rl.course import Course, Segment, hill_courses
 from duck_rl.pilots import load_pilot
 from duck_rl.replay import merge_replays, record_replay, scripted_pilot
 
@@ -54,6 +54,13 @@ SKILL_FIXTURES = {
     "sprint": (lambda: scripted_pilot(0.8, "trail"), "purple"),
 }
 
+#: Fixture name -> (course, walker, speed, seed, colour) for runs on the hill courses.
+HILL_FIXTURES = {
+    "gap-splash": ("hill-gap", "trail", 0.5, 0, "yellow"),
+    "ice-slide-fall": ("ice-slide", "trail", 0.5, 2, "blue"),
+    "ice-slide-finish": ("ice-slide", "walk", 0.25, 2, "purple"),
+}
+
 
 def write(name: str, replay: dict, validator) -> None:
     replay["id"] = name
@@ -79,6 +86,8 @@ def main() -> None:
         del FIXTURES[name]
     for name in [n for n in SKILL_FIXTURES if only and n not in only]:
         del SKILL_FIXTURES[name]
+    for name in [n for n in HILL_FIXTURES if only and n not in only]:
+        del HILL_FIXTURES[name]
     for name, fixture in FIXTURES.items():
         replays = []
         for course_name, pilot, seed, color in fixture["runs"]:
@@ -93,6 +102,12 @@ def main() -> None:
         write(name, record_replay(FLAT, pilot(), 0, duck_id="scripted-s0", label="scripted",
                                   pilot_name="scripted", color=color, kind="custom",
                                   skills=SKILLS), validator)
+    hills = {c.name: c for c in hill_courses()}
+    for name, (course_name, walker, speed, seed, color) in HILL_FIXTURES.items():
+        write(name, record_replay(hills[course_name], scripted_pilot(speed, walker), seed,
+                                  duck_id=f"scripted-s{seed}", label="scripted",
+                                  pilot_name="scripted", color=color, kind="custom",
+                                  title=courses[course_name]["title"], skills=SKILLS), validator)
 
 
 if __name__ == "__main__":

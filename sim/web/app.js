@@ -2,8 +2,8 @@
 // Physics is MuJoCo (WebAssembly) with Pollen's walking policy, in ducksim.js.
 // This file is the island's driving controls, HUD and run recording.
 import loadMujoco from './mujoco.js'
-import { DuckSim, installRobot, DECK_TOP, CONTROL_HZ } from './ducksim.js'
-import { scoreRun } from './scoring.js'
+import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
+import { layout, scoreRun, verdict } from './scoring.js'
 import { ReplayRecorder } from './replay.js'
 
 const panel = document.getElementById('driver')
@@ -13,12 +13,12 @@ const SAMPLE_EVERY = 5, STEP = 1 / CONTROL_HZ
 const TRACK_COLORS = {
   flat: '#f7c531', steps: '#e2553f', ramp: '#e2553f', rubble: '#8c8377', slick: '#bfeaff',
   bouncy: '#ff6fb1', beam: '#b9824a', sweeper: '#e8402a', swing_ball: '#b3261a',
-  turntable: '#3fbf6a', pusher: '#2a62e8',
+  turntable: '#3fbf6a', pusher: '#2a62e8', slope: '#e2553f', gap: '#1b8fd8',
 }
 const NAMES = {
   steps: 'steps', ramp: 'ramp', rubble: 'rubble', slick: 'slick pad', bouncy: 'bouncy pads',
   beam: 'beam', sweeper: 'sweeper', swing_ball: 'swinging balls', turntable: 'turntable',
-  pusher: 'punch paddles',
+  pusher: 'punch paddles', slope: 'hill', gap: 'gap',
 }
 // The island reads the same poses and events that Watch will receive on finish.
 let preview, frame, route = []
@@ -200,7 +200,8 @@ function controlStep() {
     if ((run.linger -= STEP) <= 0) finish()
     return
   }
-  const over = pose.x >= sim.course.finish_x || pose.z < DECK_TOP + 0.07 || Math.abs(pose.y) > 0.4
+  const down = verdict(sim.course, layout(sim.course), pose.x, 0, pose.z) !== null
+  const over = pose.x >= sim.course.finish_x || down || Math.abs(pose.y) > 0.4
   if (run.steps % SAMPLE_EVERY === 0 || over) sample(pose)
   run.steps++
   if (over || run.steps >= sim.course.time_limit_s * CONTROL_HZ) {

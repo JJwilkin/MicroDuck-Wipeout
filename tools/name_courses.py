@@ -25,12 +25,14 @@ HAND = {
     "course-d1-s109": "Slip 'n' Spin",
     "course-d2-s113": "Funhouse",
     "course-d2-s107": "Last Lap Lagoon",
+    "hill-gap": "Hilltop Leap",
+    "ice-slide": "Glacier Slide",
 }
 
 OBSTACLE = {
     "steps": "Steps", "ramp": "Ramp", "rubble": "Rubble", "slick": "Slick", "bouncy": "Bounce Pad",
     "beam": "Beam", "sweeper": "Sweeper", "swing_ball": "Swing Ball", "turntable": "Turntable",
-    "pusher": "Paddles",
+    "pusher": "Paddles", "slope": "Slope", "gap": "Gap",
 }
 #: Words for generated titles, by obstacle type: (adjectives, places).
 WORDS = {
@@ -44,6 +46,8 @@ WORDS = {
     "swing_ball": (["Swinging", "Wrecking", "Pendulum"], ["Ball", "Swing", "Knock"]),
     "turntable": (["Spinning", "Dizzy", "Twirling"], ["Spin", "Whirl", "Carousel"]),
     "pusher": (["Punchy", "Shoving", "Paddle"], ["Push", "Shove", "Paddles"]),
+    "slope": (["Hilltop", "Uphill", "Downhill"], ["Hill", "Slope", "Slide"]),
+    "gap": (["Cliffside", "Leaping", "Gappy"], ["Gap", "Leap", "Chasm"]),
 }
 
 

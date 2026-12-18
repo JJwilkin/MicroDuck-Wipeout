@@ -5,6 +5,11 @@ obstacles (steps, ramp, rubble, slick and bouncy pads, a narrow beam) and
 moving ones (sweeper arms, swinging balls, turntables). Anything off the deck
 is water: a duck whose trunk drops below deck level has splashed.
 
+Segments can climb: a ``slope`` raises (or lowers) the deck for every segment
+after it, and a ``gap`` is open water between two deck ends, possibly at
+different heights. Any segment can carry a ``surface`` (its friction) and
+``walls`` (low side walls).
+
 A course is plain data (``Course.to_dict()``) so it can live in a Judgment
 dataset row or test case input. ``build_scene_xml`` turns it into a MuJoCo
 scene with Pollen's robot included, and ``MovingObstacles`` animates the moving
@@ -27,9 +32,11 @@ from typing import Literal
 import mujoco
 import numpy as np
 
+from duck_rl.scoring import segment_bases
+
 SegmentType = Literal[
     "flat", "steps", "ramp", "rubble", "slick", "bouncy", "beam",
-    "sweeper", "swing_ball", "turntable", "pusher",
+    "sweeper", "swing_ball", "turntable", "pusher", "slope", "gap",
 ]
 STATIC_TYPES = ("steps", "ramp", "rubble", "slick", "bouncy", "beam")
 MOVING_TYPES = ("sweeper", "swing_ball", "turntable", "pusher")
@@ -38,6 +45,8 @@ DECK_TOP_M = 0.03
 DECK_HALF_WIDTH_M = 0.22
 START_RUNUP_M = 0.35
 FINISH_RUNOUT_M = 0.3
+#: Sideways grade of slick pads from level 2.
+SLICK_BANK = 0.08
 DECK_RGBA = "0.95 0.8 0.25 1"
 WATER_RGBA = "0.15 0.45 0.85 1"
 
@@ -47,12 +56,18 @@ class Segment:
     type: SegmentType
     length: float
     #: Step rise, ramp rise/run, rubble height, friction, softness, beam
-    #: half-width, sweeper/turntable rad/s, or swing amplitude in metres.
+    #: half-width, sweeper/turntable rad/s, swing amplitude in metres, slope
+    #: signed grade (rise/run), or gap landing height change in metres.
     size: float = 0.0
     #: Steps: steps up (then down). Swing ball: balls. Bouncy: pads.
     count: int = 0
-    #: Swing ball: cycles per second. Others: phase offset in radians.
+    #: Swing ball: cycles per second. Slick: sideways grade (the left edge is higher).
+    #: Others: phase offset in radians.
     rate: float = 0.0
+    #: Optional surface of the segment's walkable geoms, e.g. ``{"friction": 0.05}``.
+    surface: dict | None = None
+    #: Height in metres of low walls along both deck edges; 0 means none.
+    walls: float = 0.0
 
 
 @dataclass
@@ -79,7 +94,14 @@ class Course:
         return starts
 
     def to_dict(self) -> dict:
-        return asdict(self) | {"finish_x": round(self.finish_x, 4)}
+        data = asdict(self) | {"finish_x": round(self.finish_x, 4)}
+        for seg in data["segments"]:
+            # Optional fields stay out of the data unless a segment uses them.
+            if seg["surface"] is None:
+                del seg["surface"]
+            if not seg["walls"]:
+                del seg["walls"]
+        return data
 
     @staticmethod
     def from_dict(data: dict) -> "Course":
@@ -107,7 +129,11 @@ def _segment(kind: str, d: int, rng: random.Random) -> Segment:
     if kind == "rubble":
         return Segment("rubble", 0.5, size=round(0.004 + 0.004 * d, 3))
     if kind == "slick":
-        return Segment("slick", 0.5, size=round(max(0.5 - 0.12 * d, 0.08), 3))
+        # From level 2 the ice is banked 8% to one side: standing still, the duck creeps
+        # downhill and off the edge (in 3 to 9 s at friction 0.25); walking gets across.
+        # Level 1 stays flat so the gentle courses stay finishable.
+        return Segment("slick", 0.5, size=round(0.4 - 0.05 * d, 3),
+                       rate=SLICK_BANK if d >= 2 else 0.0)
     if kind == "bouncy":
         return Segment("bouncy", 0.6, size=round(0.01 + 0.015 * d, 3), count=3)
     if kind == "beam":
@@ -157,6 +183,27 @@ def gauntlet_course(difficulty: int, seed: int) -> Course:
     return course
 
 
+def hill_courses() -> list[Course]:
+    """Hand-built courses that climb a hill: leap a gap at the top, or slide down ice.
+
+    The 14 cm gap is past a walking stride: the trail walker never stepped across it in
+    18 tries, where it crossed 10 cm about one time in four.
+    """
+    up, down = Segment("slope", 0.48, size=0.21), Segment("slope", 0.48, size=-0.21)
+    courses = [
+        Course("hill-gap", 2, 0, [
+            Segment("flat", 0.2), up, Segment("flat", 0.36), Segment("gap", 0.14),
+            Segment("flat", 0.36), down, Segment("flat", 0.3)]),
+        Course("ice-slide", 2, 0, [
+            Segment("flat", 0.2), Segment("slope", 1.0, size=0.12), Segment("flat", 0.2),
+            Segment("slope", 0.8, size=-0.15, surface={"friction": 0.08}, walls=0.03),
+            Segment("flat", 0.4)]),
+    ]
+    for course in courses:
+        course.time_limit_s = _time_limit(course)
+    return courses
+
+
 def drill_courses(levels: tuple[int, ...] = (1, 2, 3)) -> list[Course]:
     """One single-obstacle course per obstacle type and level."""
     drills = []
@@ -173,6 +220,17 @@ def drill_courses(levels: tuple[int, ...] = (1, 2, 3)) -> list[Course]:
 
 
 _COLLIDES = 'contype="1" conaffinity="1" condim="3" '
+WALL_RGBA = "1 1 1 1"
+WALL_HALF_THICKNESS_M = 0.006
+
+
+def _friction(mu: float) -> str:
+    """Attributes for a surface of friction ``mu``.
+
+    MuJoCo takes the larger friction of the two geoms in contact unless one has a higher
+    priority. The duck's feet are 1.0, so a slippery surface needs priority to count.
+    """
+    return f'priority="1" friction="{mu} 0.005 0.0001" '
 
 
 def _box(name: str, pos, size, rgba: str = DECK_RGBA, extra: str = "") -> str:
@@ -184,9 +242,26 @@ def _box(name: str, pos, size, rgba: str = DECK_RGBA, extra: str = "") -> str:
 
 
 def _deck(name: str, x0: float, length: float, half_width: float = DECK_HALF_WIDTH_M,
-          extra: str = "", rgba: str = DECK_RGBA) -> str:
-    return _box(name, (x0 + length / 2, 0, DECK_TOP_M / 2),
-                (length / 2, half_width, DECK_TOP_M / 2), rgba, extra)
+          extra: str = "", rgba: str = DECK_RGBA, base: float = 0.0) -> str:
+    """Deck from the water up to ``base`` above the usual deck top."""
+    top = DECK_TOP_M + base
+    return _box(name, (x0 + length / 2, 0, top / 2),
+                (length / 2, half_width, top / 2), rgba, extra)
+
+
+def _slab(name: str, x0: float, length: float, z0: float, z1: float, rgba: str,
+          extra: str = "", half_width: float = DECK_HALF_WIDTH_M, y: float = 0.0,
+          thickness: float = 0.01, lift: float = 0.0) -> str:
+    """A box whose top face runs from height ``z0`` at ``x0`` to ``z1`` at ``x0 + length``.
+
+    ``lift`` raises the box along the slab's normal, for walls standing on the slab.
+    """
+    angle = math.atan2(z1 - z0, length)
+    nx, nz = -math.sin(angle), math.cos(angle)
+    offset = lift - thickness / 2
+    return _box(name, (x0 + length / 2 + nx * offset, y, (z0 + z1) / 2 + nz * offset),
+                (math.hypot(length, z1 - z0) / 2, half_width, thickness / 2), rgba,
+                f'{extra}euler="0 {-angle:.5f} 0"')
 
 
 def course_xml(course: Course) -> tuple[list[str], list[str]]:
@@ -194,35 +269,67 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
     geoms: list[str] = [_deck("deck_start", -0.2, START_RUNUP_M + 0.2)]
     bodies: list[str] = []
     rng = random.Random(course.seed)
-    for i, (seg, x) in enumerate(zip(course.segments, course.segment_starts())):
+    bases, finish_base = segment_bases(course.to_dict())
+    for i, (seg, x, e) in enumerate(zip(course.segments, course.segment_starts(), bases)):
         p = f"s{i}"
-        if seg.type not in ("beam", "turntable"):
-            extra = ""
+        top = DECK_TOP_M + e
+        surface = _friction(seg.surface["friction"]) if seg.surface else ""
+        if seg.type == "slope":
+            rise = seg.size * seg.length
+            geoms.append(_deck(f"{p}_deck", x, seg.length, base=e + min(rise, 0.0)))
+            geoms.append(_slab(f"{p}_slope", x, seg.length, top, top + rise,
+                               "0.85 0.35 0.3 1" if not seg.surface else "0.75 0.93 1 1",
+                               surface))
+        elif seg.type not in ("beam", "turntable", "gap"):
+            extra = surface
             rgba = DECK_RGBA
             if seg.type == "slick":
-                extra = f'friction="{seg.size} 0.005 0.0001"'
+                extra = _friction(seg.size)
                 rgba = "0.6 0.9 1 1"
-            geoms.append(_deck(f"{p}_deck", x, seg.length, extra=extra, rgba=rgba))
+            if seg.type == "slick" and seg.rate:
+                # A banked ice sheet, level with the deck on the centre line and rising at
+                # grade ``rate`` towards the left (+y), so a duck standing on it slides off.
+                drop = seg.rate * DECK_HALF_WIDTH_M
+                bank = math.atan(seg.rate)
+                slab = 0.01
+                if top - abs(drop) - slab > 0.002:
+                    geoms.append(_deck(f"{p}_deck", x, seg.length, base=e - abs(drop) - slab))
+                geoms.append(_box(
+                    f"{p}_ice", (x + seg.length / 2, 0, top - slab / (2 * math.cos(bank))),
+                    (seg.length / 2, DECK_HALF_WIDTH_M / math.cos(bank), slab / 2), rgba,
+                    f'{extra}euler="{bank:.5f} 0 0"'))
+            else:
+                geoms.append(_deck(f"{p}_deck", x, seg.length, extra=extra, rgba=rgba, base=e))
+        if seg.walls and seg.type in ("flat", "slope", "slick"):
+            rise = seg.size * seg.length if seg.type == "slope" else 0.0
+            for side in (-1, 1):
+                geoms.append(_slab(
+                    f"{p}_wall{'l' if side > 0 else 'r'}", x, seg.length, top, top + rise,
+                    WALL_RGBA, surface, half_width=WALL_HALF_THICKNESS_M,
+                    y=side * (DECK_HALF_WIDTH_M - WALL_HALF_THICKNESS_M),
+                    thickness=seg.walls, lift=seg.walls))
         if seg.type == "steps":
             depth = seg.length / (2 * seg.count + 1)
             for k in range(seg.count):
                 h = seg.size * (k + 1)
                 half_len = seg.length / 2 - depth * (k + 0.5)
-                geoms.append(_box(f"{p}_step{k}", (x + seg.length / 2, 0, DECK_TOP_M + h / 2),
-                                  (half_len, DECK_HALF_WIDTH_M, h / 2), "0.85 0.35 0.3 1"))
+                geoms.append(_box(f"{p}_step{k}", (x + seg.length / 2, 0, top + h / 2),
+                                  (half_len, DECK_HALF_WIDTH_M, h / 2), "0.85 0.35 0.3 1",
+                                  surface))
         elif seg.type == "ramp":
             run = seg.length / 3
             angle = math.atan(seg.size)
-            top = run * seg.size
+            rise = run * seg.size
             slab = 0.01
             half = run / (2 * math.cos(angle))
             for side, cx, sign in (("up", x + run / 2, -1), ("down", x + 2.5 * run, 1)):
                 geoms.append(_box(
-                    f"{p}_{side}", (cx, 0, DECK_TOP_M + top / 2 - slab / 2),
+                    f"{p}_{side}", (cx, 0, top + rise / 2 - slab / 2),
                     (half, DECK_HALF_WIDTH_M, slab / 2), "0.85 0.35 0.3 1",
-                    f'euler="0 {sign * angle:.5f} 0"'))
-            geoms.append(_box(f"{p}_top", (x + 1.5 * run, 0, DECK_TOP_M + top / 2),
-                              (run / 2, DECK_HALF_WIDTH_M, top / 2), "0.85 0.35 0.3 1"))
+                    f'{surface}euler="0 {sign * angle:.5f} 0"'))
+            geoms.append(_box(f"{p}_top", (x + 1.5 * run, 0, top + rise / 2),
+                              (run / 2, DECK_HALF_WIDTH_M, rise / 2), "0.85 0.35 0.3 1",
+                              surface))
         elif seg.type == "rubble":
             cell = 0.05
             for a in range(int(seg.length / cell)):
@@ -231,35 +338,37 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
                     geoms.append(_box(
                         f"{p}_r{a}_{b}",
                         (x + cell * (a + 0.5), -DECK_HALF_WIDTH_M + cell * (b + 0.5),
-                         DECK_TOP_M + h / 2),
-                        (cell / 2, cell / 2, h / 2), "0.55 0.5 0.45 1"))
+                         top + h / 2),
+                        (cell / 2, cell / 2, h / 2), "0.55 0.5 0.45 1", surface))
         elif seg.type == "bouncy":
             pad = seg.length / seg.count
             for k in range(seg.count):
                 geoms.append(_box(
-                    f"{p}_pad{k}", (x + pad * (k + 0.5), 0, DECK_TOP_M + 0.006),
+                    f"{p}_pad{k}", (x + pad * (k + 0.5), 0, top + 0.006),
                     (pad / 2 - 0.01, DECK_HALF_WIDTH_M, 0.006), "1 0.4 0.7 1",
-                    f'solref="{seg.size:.3f} 0.15" solimp="0.5 0.9 0.02"'))
+                    f'{surface}solref="{seg.size:.3f} 0.15" solimp="0.5 0.9 0.02"'))
         elif seg.type == "beam":
             geoms.append(_deck(f"{p}_beam", x, seg.length, half_width=seg.size,
-                               rgba="0.75 0.55 0.35 1"))
+                               rgba="0.75 0.55 0.35 1", extra=surface, base=e))
         elif seg.type == "turntable":
             r = seg.length / 2
+            grip = surface or 'friction="1.2 0.005 0.0001" '
             geoms.append(_deck(f"{p}_rim", x, seg.length, half_width=DECK_HALF_WIDTH_M,
-                               rgba=DECK_RGBA, extra='contype="0" conaffinity="0" group="3"'))
+                               rgba=DECK_RGBA, extra='contype="0" conaffinity="0" group="3"',
+                               base=e))
             bodies.append(
                 # A real spinning body, not a mocap one: mocap bodies have no velocity, so
                 # friction would not carry the duck round. MovingObstacles drives the hinge.
-                f'<body name="{p}_turntable" pos="{x + r:.4f} 0 {DECK_TOP_M / 2:.4f}">'
+                f'<body name="{p}_turntable" pos="{x + r:.4f} 0 {e + DECK_TOP_M / 2:.4f}">'
                 f'<joint name="{p}_turntable_spin" type="hinge" axis="0 0 1" armature="100"/>'
                 f'<geom type="cylinder" size="{r:.4f} {DECK_TOP_M / 2:.4f}" rgba="0.3 0.8 0.4 1" '
-                f'friction="1.2 0.005 0.0001" contype="1" conaffinity="1"/>'
+                f'{grip}contype="1" conaffinity="1"/>'
                 f'<geom type="box" pos="{r * 0.6:.4f} 0 {DECK_TOP_M / 2 + 0.001:.4f}" '
                 f'size="0.03 0.01 0.001" rgba="1 1 1 1" contype="0" conaffinity="0"/></body>')
         elif seg.type == "sweeper":
             arm = sweeper_arm_length()
             bodies.append(
-                f'<body name="{p}_sweeper" mocap="true" pos="{x + seg.length / 2:.4f} 0 0">'
+                f'<body name="{p}_sweeper" mocap="true" pos="{x + seg.length / 2:.4f} 0 {e:.4f}">'
                 f'<geom type="cylinder" fromto="0 0 0 0 0 {DECK_TOP_M + 0.2:.3f}" size="0.015" '
                 f'rgba="0.3 0.3 0.3 1" contype="0" conaffinity="0"/>'
                 f'<geom type="capsule" fromto="0 0 {DECK_TOP_M + 0.17:.3f} {arm:.3f} 0 {DECK_TOP_M + 0.17:.3f}" '
@@ -270,10 +379,10 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
             for k in range(seg.count):
                 bx = x + seg.length * (k + 1) / (seg.count + 1)
                 bodies.append(
-                    f'<body name="{p}_ball{k}" mocap="true" pos="{bx:.4f} 0 {DECK_TOP_M + 0.13:.4f}">'
+                    f'<body name="{p}_ball{k}" mocap="true" pos="{bx:.4f} 0 {top + 0.13:.4f}">'
                     f'<geom type="sphere" size="0.07" rgba="0.9 0.15 0.15 1" contype="1" conaffinity="1"/>'
                     f'</body>')
-    for i, (seg, x) in enumerate(zip(course.segments, course.segment_starts())):
+    for i, (seg, x, e) in enumerate(zip(course.segments, course.segment_starts(), bases)):
         if seg.type != "pusher":
             continue
         for k in range(seg.count):
@@ -281,11 +390,11 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
             px = x + seg.length * (k + 1) / (seg.count + 1)
             bodies.append(
                 f'<body name="s{i}_paddle{k}" mocap="true" '
-                f'pos="{px:.4f} {side * (DECK_HALF_WIDTH_M + 0.03):.4f} {DECK_TOP_M + 0.07:.4f}">'
+                f'pos="{px:.4f} {side * (DECK_HALF_WIDTH_M + 0.03):.4f} {DECK_TOP_M + e + 0.07:.4f}">'
                 f'<geom type="box" size="0.05 0.02 0.07" rgba="0.15 0.35 0.95 1" '
                 f'contype="1" conaffinity="1"/></body>')
-    geoms.append(_deck("deck_finish", course.finish_x, FINISH_RUNOUT_M))
-    geoms.append(_box("finish_line", (course.finish_x, 0, DECK_TOP_M + 0.0005),
+    geoms.append(_deck("deck_finish", course.finish_x, FINISH_RUNOUT_M, base=finish_base))
+    geoms.append(_box("finish_line", (course.finish_x, 0, DECK_TOP_M + finish_base + 0.0005),
                       (0.008, DECK_HALF_WIDTH_M, 0.0005), "1 1 1 1",
                       'contype="0" conaffinity="0"'))
     return geoms, bodies

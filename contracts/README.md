@@ -23,7 +23,7 @@ A course is a straight deck over water: a run-up, then segments in order, then a
 
 - `deck`: `top_z` 0.03 (walking surface), `half_width` 0.22, `runup` 0.35 (flat deck before
   the first segment, starting at x = -0.2), `runout` 0.3 (flat deck after the finish line).
-- `water_z`: 0. A duck whose trunk drops below `deck.top_z` has splashed.
+- `water_z`: 0. A duck whose trunk drops below `deck.top_z` has splashed (see Height for gaps).
 - Segment `i` starts at `x0 = runup + sum(length of segments before it)` and ends at
   `x0 + length`. `finish_x` is the end of the last segment.
 
@@ -35,20 +35,46 @@ Each segment has `type`, `length`, and three numbers whose meaning depends on th
 | `steps` | A stepped pyramid across the full width, up then down | rise per step (m) | steps up | unused |
 | `ramp` | Up-slope, flat top, down-slope, each a third of the length | slope (rise over run) | unused | unused |
 | `rubble` | A grid of 5 cm blocks of random height, seeded by the course `seed` | max block height (m) | unused | unused |
-| `slick` | Deck with low friction | friction coefficient | unused | unused |
+| `slick` | An ice sheet with low friction, banked: level with the deck on the centre line, rising towards the left edge (+y) | friction coefficient | unused | sideways grade (0 is flat) |
 | `bouncy` | `count` soft pads, 12 mm thick, along the segment | softness (higher is bouncier) | pads | unused |
 | `beam` | The deck narrows; water on both sides | beam half-width (m) | unused | unused |
 | `sweeper` | A post at the segment centre with a high arm and a low arm that spin | spin (rad/s) | unused | start angle (rad) |
 | `swing_ball` | `count` balls of radius 0.07 swinging across the deck | swing amplitude (m) | balls | cycles per second |
 | `turntable` | A spinning disc replaces the deck; radius is half the length | spin (rad/s) | unused | start angle (rad) |
 | `pusher` | `count` paddles on alternating sides punch across the deck | reach (m) | paddles | cycles per second |
+| `slope` | The deck climbs (or drops) at a steady grade; later segments start at the new height | signed grade (rise over run) | unused | unused |
+| `gap` | Open water across the full width: no deck at all | signed landing height change (m) | unused | unused |
+
+### Height
+
+A course can climb. Each segment starts at a base height above `deck.top_z`: 0 for the
+first, then each `slope` adds `size * length` and each `gap` adds `size`. A segment's deck
+is solid from the water up to `top_z + base`, and every shape above is placed relative to
+that surface (a sweeper's arm heights, a ball's centre, a step's rise). The run-out sits at
+the height the last segment ends at. A `slope` is a 1 cm slab over a deck at its lower
+end's height; a `gap` has nothing under it, so a duck that drops in lands in the water.
+
+### Optional segment fields
+
+- `surface`: `{"friction": f}` sets the sliding friction of the segment's walkable surfaces
+  (plain deck is 1). Ice is about 0.03 to 0.1. Like `slick`, it uses contact priority, so the
+  surface's own friction is what the duck's feet get (MuJoCo would otherwise use the larger
+  of the two).
+- `walls`: height (m) of low walls, 12 mm thick, standing on the deck surface along both
+  edges (inner face 0.208 m from the centre line), on `flat`, `slope` and `slick` segments.
+  They follow a slope's grade.
+
+A duck is down (`fell`) when its trunk is less than 0.07 m above the surface under it, and
+in the water (`splashed`) when it is off the deck edge, below `top_z`, or over a gap and
+below the gap's lower lip.
 
 Moving obstacles are named bodies, and a `Replay` carries their poses, so the renderer never
 computes motion. Body names: `s<i>_sweeper`, `s<i>_turntable`, `s<i>_ball<k>`,
 `s<i>_paddle<k>`, where `i` is the segment index and `k` counts from 0.
 
 Reference dimensions for skins (these are the collision shapes; a skin should enclose them
-closely, because a viewer must see what the duck actually hits):
+closely, because a viewer must see what the duck actually hits). On a raised segment, add
+its base height to every z below:
 
 - Sweeper: high arm is a capsule of radius 0.018 at z = top_z + 0.17, reaching 0.27 m along
   the body's +x; low arm radius 0.012 at z = top_z + 0.04, reaching 0.27 m along -x. The post
