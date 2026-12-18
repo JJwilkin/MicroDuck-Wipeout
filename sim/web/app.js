@@ -291,6 +291,7 @@ const best = () => {
   return map
 }
 const label = (c) => {
+  if (c.title) return c.title
   const what = c.segments.filter((s) => s.type !== 'flat').map((s) => NAMES[s.type])
   if (c.kind === 'drill') return `${what[0]}, level ${c.difficulty}`
   return `${c.kind === 'gauntlet' ? 'Gauntlet' : 'Course'} ${c.seed}, level ${c.difficulty}`
@@ -467,7 +468,7 @@ function finish() {
   }, score) ?? null
   $('replay').hidden = !lastReplay
   if (score.duration_s < 1) { $('recorded').textContent = 'Too short to record.'; return }
-  keepForWatchPage(course.name, score, lastReplay)
+  keepForWatchPage(course, score, lastReplay)
   runs.push(row)
   keep(row)
   fillPicker()
@@ -475,13 +476,14 @@ function finish() {
 
 // ---------- Watch page hand-off ----------
 /** Keeps the last replay and the best run per course in this browser, for the Watch page ("Your runs"). */
-function keepForWatchPage(courseName, score, replay) {
+function keepForWatchPage(course, score, replay) {
+  const courseName = course.name
   try {
     const bests = JSON.parse(localStorage.getItem('wipeout-human-bests') ?? '{}')
     const old = bests[courseName]
     if (!old || score.points > old.points) {
       bests[courseName] = {
-        course: courseName, outcome: score.outcome, points: score.points,
+        course: courseName, title: course.title, outcome: score.outcome, points: score.points,
         time_s: score.finish_time_s ?? score.duration_s, at: new Date().toISOString(),
       }
       localStorage.setItem('wipeout-human-bests', JSON.stringify(bests))

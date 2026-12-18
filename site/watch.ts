@@ -5,7 +5,7 @@ import { soundtrack } from '../render/sound'
 import type { Replay, World } from '../render/types'
 import world from '../worlds/pool-party/world.json'
 
-type Run = { course: string; outcome: string; points: number; time_s: number; replay: string }
+type Run = { course: string; title?: string; outcome: string; points: number; time_s: number; replay: string }
 type Build = {
   id: string
   name: string
@@ -21,7 +21,7 @@ type Board = {
   builds: Build[]
   highlights: { title: string; replay: string }[]
 }
-type HumanBest = { course: string; outcome: string; points: number; time_s: number; at: string }
+type HumanBest = { course: string; title?: string; outcome: string; points: number; time_s: number; at: string }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const canvas = document.querySelector('canvas')!
@@ -46,7 +46,7 @@ function describe(replay: Replay, title?: string) {
   const who = duck?.build?.pilot === 'human' ? 'A human driver' : (duck?.label ?? 'A duck')
   $('now').innerHTML = ''
   const line = document.createElement('div')
-  line.textContent = title ?? `${who} on ${replay.course.name}`
+  line.textContent = title ?? `${who} on ${(replay.course as { title?: string }).title ?? replay.course.name}`
   const sub = document.createElement('small')
   sub.textContent = [
     replay.course.segments.map((s) => s.type).filter((t) => t !== 'flat').join(' · '),
@@ -113,7 +113,7 @@ function renderBoard() {
       r.hidden = i !== 0
       r.dataset.replay = run.replay
       const a = document.createElement('td')
-      a.textContent = '▶ ' + run.course
+      a.textContent = '▶ ' + (run.title ?? run.course)
       a.colSpan = 2
       const pts = document.createElement('td')
       pts.className = 'num'
@@ -124,7 +124,7 @@ function renderBoard() {
       r.append(a, pts, out)
       r.onclick = () => {
         reelIndex = null
-        open(run.replay, `${b.name} on ${run.course}`)
+        open(run.replay, `${b.name} on ${run.title ?? run.course}`)
       }
       return r
     })
@@ -188,7 +188,7 @@ function renderYou() {
     for (const r of rows) {
       const tr = document.createElement('tr')
       for (const [t, c] of [
-        [r.course, ''],
+        [r.title ?? r.course, ''],
         [r.points.toFixed(0), 'num'],
         [r.outcome === 'finished' ? r.time_s.toFixed(1) + ' s' : r.outcome, 'num outcome-' + r.outcome],
       ]) {

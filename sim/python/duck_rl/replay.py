@@ -43,7 +43,7 @@ class Flight:
         self.landed_t = -1.0
 
 
-def course_spec(course: Course, kind: Optional[str] = None) -> dict:
+def course_spec(course: Course, kind: Optional[str] = None, title: Optional[str] = None) -> dict:
     """The course as a CourseSpec (``contracts/course-spec.schema.json``)."""
     data = course.to_dict()
     spec = {
@@ -60,6 +60,8 @@ def course_spec(course: Course, kind: Optional[str] = None) -> dict:
     }
     if kind:
         spec["kind"] = kind
+    if title:
+        spec["title"] = title
     return spec
 
 
@@ -128,6 +130,7 @@ def record_replay(
     pilot_name: str = "centerline-v0",
     color: str = "yellow",
     kind: Optional[str] = None,
+    title: Optional[str] = None,
     skills: Optional[dict[str, Path]] = None,
 ) -> dict:
     """Run ``pilot`` through ``course`` and return the run as a Replay dict.
@@ -158,7 +161,7 @@ def record_replay(
     skill_frames = ["walk"]
     command_frames = [[0.0, 0.0, 0.0]]
     starts = course.segment_starts()
-    spec = course_spec(course, kind)
+    spec = course_spec(course, kind, title)
 
     times = [0.0]
     duck_frames = [_poses(data, duck_bodies)]

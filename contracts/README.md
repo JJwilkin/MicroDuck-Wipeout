@@ -17,6 +17,10 @@ copying a quaternion into three.js use `quaternion.set(x, y, z, w)`.
 
 A course is a straight deck over water: a run-up, then segments in order, then a run-out.
 
+- `name` is the course id (`course-d1-s100`); runs, scores and replays key on it.
+  `title` (optional) is a display name for people ("Bounce House"). Show `name` when it is
+  missing. Adding an optional field like this keeps `version` 1: every v1 reader still works.
+
 - `deck`: `top_z` 0.03 (walking surface), `half_width` 0.22, `runup` 0.35 (flat deck before
   the first segment, starting at x = -0.2), `runout` 0.3 (flat deck after the finish line).
 - `water_z`: 0. A duck whose trunk drops below `deck.top_z` has splashed.

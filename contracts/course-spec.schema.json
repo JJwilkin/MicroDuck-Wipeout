@@ -21,6 +21,11 @@
     "name": {
       "type": "string"
     },
+    "title": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Optional display name for people, e.g. \"Spin Cycle\". Runs, scores and replays key on `name`; show `name` when `title` is missing."
+    },
     "kind": {
       "enum": [
         "drill",

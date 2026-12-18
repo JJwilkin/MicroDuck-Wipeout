@@ -26,6 +26,7 @@ CUP = {
     "name": "Pool Party Cup",
     "about": "Twelve courses over the pool, from a gentle warm-up to sweepers, swing balls and "
              "turntables. Each autopilot gets one try per course.",
+    #: Course names; their titles come from sim/web/courses.json (tools/name_courses.py).
     "courses": [
         "course-d1-s100", "course-d1-s103", "course-d1-s124", "course-d1-s106",
         "course-d1-s118", "course-d1-s115", "course-d1-s121", "course-d2-s101",
@@ -69,7 +70,8 @@ def record(job: tuple[str, str]) -> dict:
     name, pilot, _, color = BUILDS[build]
     replay = record_replay(
         Course.from_dict(courses[course_name]), load_pilot(pilot), 0, duck_id=f"{build}-s0",
-        label=name, pilot_name=pilot, color=color, kind=courses[course_name]["kind"])
+        label=name, pilot_name=pilot, color=color, kind=courses[course_name]["kind"],
+        title=courses[course_name].get("title"))
     replay["id"] = f"{build}-{course_name}"
     rel = f"replays/cup/{build}/{course_name}.replay.json"
     path = OUT / rel
@@ -78,7 +80,8 @@ def record(job: tuple[str, str]) -> dict:
     result = replay["results"][0]
     print(f"{build} {course_name}: {result['outcome']} {result['points']:.0f}", flush=True)
     return {
-        "build": build, "course": course_name, "outcome": result["outcome"],
+        "build": build, "course": course_name,
+        "title": courses[course_name].get("title", course_name), "outcome": result["outcome"],
         "points": round(result["points"], 1),
         "time_s": round(result.get("finish_time_s") or result["duration_s"], 2), "replay": rel,
     }
