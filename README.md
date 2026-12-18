@@ -12,8 +12,9 @@ server on hidden courses, so the leaderboard is a benchmark.
 | Path | What it holds | Owner |
 | --- | --- | --- |
 | `contracts/` | `CourseSpec` and `Replay`: the two file formats everything shares | Platform |
-| `sim/` | Browser and Python simulation: MuJoCo, servo model, policies, pilots | Platform |
-| `scoring/` | The scorer shared by the game, the judge and the leaderboard | Platform |
+| `sim/python/` | Python simulation: courses, pilots, scoring, the replay recorder | Platform |
+| `sim/web/` | Browser simulation and the current game: MuJoCo WASM, servo model, policies | Platform |
+| `tools/` | Scripts, such as the one that records the fixture replays | Platform |
 | `server/` | Evaluation worker, submissions, leaderboard API | Platform |
 | `render/` | The renderer: draws a `CourseSpec` and one or more `Replay`s. No physics | Graphics (Astra) |
 | `worlds/` | Theme packs, one folder per world | Graphics (Astra) |
@@ -25,5 +26,8 @@ hears, and nothing that changes a score. See `AGENTS.md`.
 
 ## Status
 
-Milestone 0 (contracts, fixtures, Astra context kit) is in progress. `sim/`, `scoring/`,
-`server/` and `render/` are empty until the existing game and course code are moved in.
+Milestone 0 is in progress. Done: the contracts, the Astra context kit and task queue, the
+existing simulation and game moved in, and ten fixture replays recorded from the Python sim.
+Not yet done: the browser sim does not write `Replay` files or seed its servo-lag noise, and
+`server/` and `render/` are empty. The scorer lives in `sim/python/duck_rl/scoring.py` with a
+JavaScript port in `sim/web/scoring.js`.

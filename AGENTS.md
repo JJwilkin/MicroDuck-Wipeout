@@ -10,7 +10,7 @@ Two groups of agents work in this repository. Find your group before editing.
 Rules for everyone:
 
 - `contracts/` is the boundary. The renderer consumes `CourseSpec` and `Replay` files and never
-  imports from `sim/`, `scoring/` or `server/`. A contract change is a platform pull request
+  imports from `sim/` or `server/`. A contract change is a platform pull request
   that bumps the schema `version`.
 - Physics shapes come only from the `CourseSpec`. A world pack changes how a segment looks,
   never its size, position or motion.

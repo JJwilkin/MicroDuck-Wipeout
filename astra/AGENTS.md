@@ -23,7 +23,7 @@ effects, cameras, audio and trailers. You build nothing that can change a score.
 | `astra/TASKS.md` | Status and PR columns only |
 | `media/` | Trailers and reels |
 
-Never edit `sim/`, `scoring/`, `server/`, `contracts/` or `astra/context/`. If a contract or
+Never edit `sim/`, `server/`, `tools/`, `contracts/`, `astra/context/` or `astra/fixtures/`. If a contract or
 context file is wrong or missing something you need, say so in the pull request instead of
 working around it.
 
