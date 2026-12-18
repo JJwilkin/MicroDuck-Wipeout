@@ -155,6 +155,7 @@ def record_replay(
     flight = sim.flight = Flight()
     skill = "walk"
     skill_frames = ["walk"]
+    command_frames = [[0.0, 0.0, 0.0]]
     starts = course.segment_starts()
     spec = course_spec(course, kind)
 
@@ -173,10 +174,10 @@ def record_replay(
         if decided_at is None:
             command = pilot(sim, course)
             skill = command[3] if len(command) > 3 else "walk"
-            sim.set_command(*command[:3])
         else:
-            skill = "walk"
-            sim.set_command(0.0, 0.0, 0.0)
+            skill, command = "walk", (0.0, 0.0, 0.0)
+        sim.set_command(*command[:3])
+        command_frames.append([round(float(v), 3) for v in command[:3]])
         hand_over(sim, policies[skill])
         sim.step()
         pose = sim.pose()
@@ -246,7 +247,7 @@ def record_replay(
         }],
         "obstacles": [model.body(b).name for b in obstacles],
         "frames": {"t": times, "ducks": [duck_frames], "obstacles": obstacle_frames,
-                   "skill": [skill_frames]},
+                   "skill": [skill_frames], "command": [command_frames]},
         "events": events,
         "results": [score_run(course.to_dict(), path)],
     }
@@ -264,7 +265,7 @@ def merge_replays(replays: list[dict], ghosts: tuple[int, ...] = ()) -> dict:
     merged = {k: longest[k] for k in ("version", "sim", "seed", "verified", "hz", "course", "obstacles")}
     merged["ducks"], merged["results"], merged["events"] = [], [], []
     frames = {"t": longest["frames"]["t"], "ducks": [], "obstacles": longest["frames"]["obstacles"],
-              "skill": []}
+              "skill": [], "command": []}
     for index, replay in enumerate(replays):
         if replay["course"] != longest["course"]:
             raise ValueError("merge_replays needs runs of the same course")
@@ -272,9 +273,11 @@ def merge_replays(replays: list[dict], ghosts: tuple[int, ...] = ()) -> dict:
         merged["ducks"].append(duck)
         merged["results"].append(replay["results"][0])
         poses, skill = replay["frames"]["ducks"][0], replay["frames"]["skill"][0]
+        command = replay["frames"]["command"][0]
         pad = count - len(poses)
         frames["ducks"].append(poses + [poses[-1]] * pad)
         frames["skill"].append(skill + [skill[-1]] * pad)
+        frames["command"].append(command + [[0.0, 0.0, 0.0]] * pad)
         merged["events"].extend(dict(e, duck=index) for e in replay["events"])
     merged["frames"] = frames
     merged["events"].sort(key=lambda e: e["t"])

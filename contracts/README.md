@@ -68,6 +68,12 @@ robot's control rate). The same structure is streamed frame by frame during live
   `bodies` order: `x, y, z, qw, qx, qy, qz`, world frame.
 - `frames.obstacles[f]`: the same layout for `obstacles`.
 - `frames.skill[d][f]` (optional): name of the skill driving the duck, for the HUD.
+- `frames.command[d][f]` (optional): the pilot's command for the step that produced the
+  frame: forward m/s, lateral m/s, yaw rate rad/s. With `seed` it is what a server needs to
+  run a human's run again.
+- `seed`: seed of the run's servo-lag noise. The same seed and commands reproduce a run
+  exactly on the same simulator build; the browser and Python simulators use different
+  generators, so a seed does not carry across them.
 - `events[]`: `t`, `type`, `duck` (index), and where relevant `pos`, `speed`, `body`,
   `segment`.
 - `results[]`: per duck, the scorer's output (`outcome`, `finish_time_s`, `progress`,

@@ -142,6 +142,21 @@
               "type": "string"
             }
           }
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "description": "[duck][frame] -> the pilot's command for the step that produced the frame: forward m/s, lateral m/s, yaw rate rad/s."
         }
       }
     },

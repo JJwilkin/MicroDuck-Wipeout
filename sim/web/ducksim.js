@@ -138,8 +138,9 @@ export class DuckSim {
     this.obstacles = new MovingObstacles(mujoco, model, course)
     this.target = new Float64Array(this.servos.length)
     this.command = new Float32Array(13)
+    this.seed = 0
     /** Returns the command delay, in physics steps, for the next physics step. */
-    this.drawLag = () => bam.delay[0] + Math.floor(Math.random() * (bam.delay[1] - bam.delay[0] + 1))
+    this.drawLag = () => bam.delay[0] + Math.floor(this.random() * (bam.delay[1] - bam.delay[0] + 1))
     this.reset()
   }
 
@@ -174,8 +175,21 @@ export class DuckSim {
     return touching
   }
 
-  reset(x = 0, y = 0, yaw = 0) {
+  /**
+   * Puts the duck back at the start. The servo-lag noise restarts from `seed`, so the same seed
+   * and the same commands give the same run on the same machine and build.
+   */
+  reset(x = 0, y = 0, yaw = 0, seed = this.seed) {
     const { mujoco, model, data } = this
+    this.seed = seed >>> 0
+    // mulberry32: small, fast and well distributed, which is all a lag draw needs.
+    let state = this.seed
+    this.random = () => {
+      state = (state + 0x6d2b79f5) | 0
+      let r = Math.imul(state ^ (state >>> 15), 1 | state)
+      r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296
+    }
     mujoco.mj_resetData(model, data)
     this.obstacles.update(data, 0)
     const qpos = data.qpos

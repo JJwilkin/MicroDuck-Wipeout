@@ -10,6 +10,7 @@ velstand walking policy and the BAM servo model, as `duck_rl/sim.py` does.
 | `index.html`, `app.js` | Page, three.js view, input, HUD and run recording |
 | `ducksim.js` | Port of `duck_rl/sim.py`, Pollen's `infer_policy.py` and the BAM controller |
 | `scoring.js` | Port of `duck_rl/scoring.py` |
+| `replay.js` | Port of `duck_rl/replay.py`: records a run as a `Replay` (see `contracts/`) |
 | `mujoco.js`, `mujoco.wasm` | `@mujoco/mujoco` 4.2.0, single-threaded build |
 | `duck.json` | Robot MJCF with BAM edits baked in, collision hulls, BAM parameters, policy weights |
 | `duckmesh.json` | The duck's visual meshes, decimated, one per body |
@@ -24,8 +25,10 @@ velstand walking policy and the BAM servo model, as `duck_rl/sim.py` does.
 - With the same command-delay draws, the JavaScript sim agrees with Python to
   about 1e-6 for the first 0.2 s. After that the two drift apart the way any two
   runs of this contact-rich sim do (two Python runs differ by millimetres after 1 s).
-- In the game the command delay is drawn with `Math.random`, so runs are not
-  reproducible from a seed.
+- The command delay is drawn from a seeded generator (`DuckSim.reset(x, y, yaw, seed)`).
+  The game picks a new seed for each run and saves it, so the same seed and commands replay
+  a run exactly in the same build. Python draws its delays from a different generator, so a
+  seed does not carry between the two.
 
 ## Runs
 
@@ -56,3 +59,10 @@ Each run is one row: the `collect.py` columns plus `course`, `path`
   From standing still 4 of 10 fall, with either walker. Jumping while reversing falls 9 of 10.
 - Random 0.8 s command switches for 20 s tip the duck in 8 to 11 of 20 runs with every policy mix tried,
   so abrupt reversals are a walker limit, not a handoff problem.
+
+## Replays (2026-12-18)
+
+Each run is also recorded as a `Replay` (`contracts/replay.schema.json`) by `replay.js`: every
+body pose at 50 Hz, obstacle poses, events, the skill and the command per frame, and the seed.
+"Download last replay" saves it; `window.splashGame.replay` holds it. Replays are not kept in
+the browser or the page's database, because one is about 20 KB per second of run.
