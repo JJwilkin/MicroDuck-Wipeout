@@ -92,7 +92,7 @@ export function pool(root: T.Group, c: Course, world: World, water: T.Mesh, bodi
   flush(root)
   const gates = [-0.165, c.finish_x].map((x) => {
     const gate = new T.Group()
-    gate.position.x = 0
+    gate.name = x > 0 ? 'finish' : 'start'
     root.add(gate)
     const finish = x > 0
     for (const d of [-1, 1]) {

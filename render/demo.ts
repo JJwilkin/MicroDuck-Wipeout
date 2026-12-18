@@ -47,6 +47,17 @@ else {
   }
   const t = Number(params.get('t'))
   if (Number.isFinite(t)) app.seek(t)
+  const fx = document.createElement('select')
+  fx.setAttribute('aria-label', 'Effects')
+  for (const [label, level] of [
+    ['Effects', '1'],
+    ['Subtle', '0.45'],
+    ['Off', '0'],
+    ['Effects + shake', 'shake'],
+  ])
+    fx.add(new Option(label, level))
+  fx.onchange = () => app.setEffects(fx.value === 'shake' ? 1 : +fx.value, fx.value === 'shake')
+  document.querySelector('header')!.append(fx)
   if (world.pool) {
     const button = document.createElement('button')
     button.textContent = 'Edges'

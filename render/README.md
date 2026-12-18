@@ -38,3 +38,5 @@ Rubble follows the platform's integer-seeded Python random stream in segment, x,
 The viewer opens Pool Party by default. Use `?world=default` for the plain deck or `?fixture=hits-but-finishes&camera=side&t=3.5` for the ramp. **Edges** overlays the generated geometry in Pool Party. The follow cameras use a fixed viewing height and a centered 0.8 s window of recorded horizontal positions. Robot and obstacle poses still use only the adjacent frames.
 
 For short review clips run `pnpm render:fixtures --world pool-party --out ../worlds/pool-party/preview --short`. This captures three seconds around the first major event. Omit `--short` for full runs.
+
+Effects sample replay time directly so pausing and seeking preserve the impact frame. Use `view.setEffects(0)` to disable them or pass a level from zero to one. The optional second argument enables brief impact shake. The default camera stays steady.
