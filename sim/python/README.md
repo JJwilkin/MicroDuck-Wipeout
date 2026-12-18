@@ -8,7 +8,7 @@ recorder. Moved here from the project's earlier `duck-rl` workspace.
 | `duck_rl/sim.py` | Headless duck with BAM actuators, backlash and a walking policy |
 | `duck_rl/course.py` | Course data, generators, MuJoCo scene builder, moving obstacles |
 | `duck_rl/run.py` | Runs a pilot through a course |
-| `duck_rl/replay.py` | Records a run as a `Replay`; merges runs into a multi-duck replay |
+| `duck_rl/replay.py` | Records a run as a `Replay`, switching skills when the pilot asks; merges runs into a multi-duck replay |
 | `duck_rl/scoring.py` | Outcome and points from a run's path |
 | `duck_rl/perception.py`, `dodge.py`, `pilots.py` | What a pilot can see, the dodging pilot, named pilots |
 | `duck_rl/jump.py`, `render.py` | Jump skill hand-off and measurement; chase-camera clips |

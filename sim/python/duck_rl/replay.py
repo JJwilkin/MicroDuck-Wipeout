@@ -7,6 +7,7 @@ the spectate page and the leaderboard all read.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional
 
 import mujoco
@@ -15,6 +16,7 @@ import numpy as np
 from duck_rl import sim as duck_sim
 from duck_rl.course import (DECK_HALF_WIDTH_M, DECK_TOP_M, FINISH_RUNOUT_M,
                             START_RUNUP_M, Course)
+from duck_rl.jump import attach_policy, hand_over
 from duck_rl.run import PATH_SAMPLE_HZ, Pilot, centerline_pilot, make_sim
 from duck_rl.scoring import FALL_CLEARANCE_M, _deck_half_width, score_run
 
@@ -26,6 +28,19 @@ TAIL_S = 2.0
 SUNK_Z_M = -0.12
 #: A new hit by the same obstacle is not reported sooner than this.
 HIT_COOLDOWN_S = 0.4
+#: Shorter flights are a running gait's normal float, not a jump.
+MIN_JUMP_FLIGHT_S = 0.06
+
+
+class Flight:
+    """Whether the duck is off the ground, for pilots that hand a jump back on landing."""
+
+    def __init__(self) -> None:
+        self.airborne = False
+        self.takeoff_t = 0.0
+        self.takeoff_pos: list[float] = []
+        #: Time of the last landing that ended a real jump.
+        self.landed_t = -1.0
 
 
 def course_spec(course: Course, kind: Optional[str] = None) -> dict:
@@ -113,11 +128,16 @@ def record_replay(
     pilot_name: str = "centerline-v0",
     color: str = "yellow",
     kind: Optional[str] = None,
+    skills: Optional[dict[str, Path]] = None,
 ) -> dict:
     """Run ``pilot`` through ``course`` and return the run as a Replay dict.
 
     The run is decided exactly as ``run_course`` decides it; recording then
     continues for up to ``TAIL_S`` so a fall or a splash is captured.
+
+    ``skills`` maps extra skill names to ONNX policies. A pilot picks one by
+    returning ``(vx, vy, wz, skill)``; ``"walk"`` is the sim's own walker. The
+    pilot can read ``sim.flight`` (a ``Flight``) to know when a jump has landed.
     """
     pilot = pilot or centerline_pilot()
     sim = make_sim(course, seed)
@@ -128,6 +148,13 @@ def record_replay(
     obstacles = [b for b in range(1, model.nbody) if model.body_mocapid[b] >= 0]
     velocity_adr = int(model.jnt_dofadr[model.body_jntadr[trunk]])
     hits = _HitDetector(sim, root, obstacles)
+    policies = {"walk": sim.policy}
+    for skill_name, onnx in (skills or {}).items():
+        policies[skill_name] = attach_policy(sim, onnx)
+    is_duck = model.body_rootid == root
+    flight = sim.flight = Flight()
+    skill = "walk"
+    skill_frames = ["walk"]
     starts = course.segment_starts()
     spec = course_spec(course, kind)
 
@@ -144,17 +171,35 @@ def record_replay(
     step = 0
     while True:
         if decided_at is None:
-            sim.set_command(*pilot(sim, course))
+            command = pilot(sim, course)
+            skill = command[3] if len(command) > 3 else "walk"
+            sim.set_command(*command[:3])
         else:
+            skill = "walk"
             sim.set_command(0.0, 0.0, 0.0)
+        hand_over(sim, policies[skill])
         sim.step()
         pose = sim.pose()
         t = round(pose.t, 3)
         times.append(t)
+        skill_frames.append(skill)
         duck_frames.append(_poses(data, duck_bodies))
         obstacle_frames.append(_poses(data, obstacles))
         where = [round(pose.x, 4), round(pose.y, 4), round(pose.z, 4)]
         events.extend(hits.step(pose.t, data.qvel[velocity_adr:velocity_adr + 3].copy()))
+        grounded = any(
+            is_duck[model.geom_bodyid[c.geom1]] != is_duck[model.geom_bodyid[c.geom2]]
+            for c in data.contact[: data.ncon])
+        if not grounded and not flight.airborne:
+            flight.airborne, flight.takeoff_t, flight.takeoff_pos = True, t, where
+        elif grounded and flight.airborne:
+            flight.airborne = False
+            if t - flight.takeoff_t >= MIN_JUMP_FLIGHT_S and pose.z >= DECK_TOP_M:
+                flight.landed_t = t
+                events.append({"t": flight.takeoff_t, "type": "jump", "duck": 0,
+                               "pos": flight.takeoff_pos})
+                events.append({"t": t, "type": "land", "duck": 0, "pos": where,
+                               "speed": round(abs(float(data.qvel[velocity_adr + 2])), 3)})
         while entered < len(starts) and pose.x >= starts[entered]:
             events.append({"t": t, "type": "segment", "duck": 0, "segment": entered})
             entered += 1
@@ -195,12 +240,13 @@ def record_replay(
         "course": spec,
         "ducks": [{
             "id": duck_id, "label": label or duck_id, "color": color, "ghost": False,
-            "build": {"body": "stock", "skills": {"walk": "velstand"}, "pilot": pilot_name},
+            "build": {"body": "stock", "pilot": pilot_name,
+                      "skills": {"walk": "velstand"} | {k: Path(v).stem for k, v in (skills or {}).items()}},
             "bodies": [model.body(b).name for b in duck_bodies],
         }],
         "obstacles": [model.body(b).name for b in obstacles],
         "frames": {"t": times, "ducks": [duck_frames], "obstacles": obstacle_frames,
-                   "skill": [["walk"] * len(times)]},
+                   "skill": [skill_frames]},
         "events": events,
         "results": [score_run(course.to_dict(), path)],
     }
@@ -233,3 +279,30 @@ def merge_replays(replays: list[dict], ghosts: tuple[int, ...] = ()) -> dict:
     merged["frames"] = frames
     merged["events"].sort(key=lambda e: e["t"])
     return merged
+
+
+def scripted_pilot(speed: float, walker: str = "walk", jump_at: tuple[float, ...] = (),
+                   jump_skill: str = "jump", max_jump_s: float = 2.0) -> Pilot:
+    """Hold the centre line at ``speed`` with ``walker`` and jump at the given times.
+
+    The jump skill only holds the duck for one jump, so the walker takes over
+    again as soon as the jump has landed, or after ``max_jump_s``.
+    """
+    pending = sorted(jump_at)
+    jump_started: list[float] = []
+
+    def pilot(sim: duck_sim.DuckSim, course: Course):
+        pose = sim.pose()
+        if jump_started:
+            if sim.flight.landed_t > jump_started[0] or pose.t - jump_started[0] >= max_jump_s:
+                jump_started.clear()
+            else:
+                return 0.0, 0.0, 0.0, jump_skill
+        if pending and pose.t >= pending[0]:
+            pending.pop(0)
+            jump_started.append(pose.t)
+            return 0.0, 0.0, 0.0, jump_skill
+        turn = float(np.clip(-3.0 * pose.y - 1.5 * pose.yaw, -1.0, 1.0))
+        return speed, 0.0, turn, walker
+
+    return pilot
