@@ -43,15 +43,9 @@ https://claude.ai/artifact/EdPLr9AGQruoGrq4BoFG3L.
    copyable model-card badge (Markdown image + link; draw the badge as an SVG in `site/`).
 5. Empty and loading states for every part, and a page for an unknown id.
 
-The race server is live. A plain working version is already in `site/ducks.ts` (Ducks tab, the
-"Race it" form in the training dialog, a duck's progress and runs): redesign it, keep what it
-does. Data comes from the server's API, in the shape of `contracts/ducks-board.md`:
-`GET {arena}/api/board`, `GET {arena}/api/duck/<owner>/<name>` (adds `queue_position` and
-`runs`, each with a `replay` path relative to the server), `POST {arena}/api/enter {"repo": "<link or id>"}`
-(400 with `detail` when the repo is not a valid duck). The page takes `?arena=<url>` to point at
-another server and `?duck=<owner>/<name>&n=<run>` to open a duck. The free server sleeps when idle,
-so a first request can fail or return a waiting page: show a friendly retry. For offline design
-work, `astra/fixtures/site/ducks.json` has a duck in every status.
+Read everything from `data/ducks.json` (shape in `contracts/ducks-board.md`). Until the server
+exists, the build copies `astra/fixtures/site/ducks.json` there; its replay paths resolve once
+`tools/build_site.sh` has run, and on the live Space.
 
 ## Done when
 Screenshots at 1440 x 900 and 390 x 844 in `site/preview/` of: the hero, the Train page with

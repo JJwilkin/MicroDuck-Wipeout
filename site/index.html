@@ -8,30 +8,20 @@
     <link rel="stylesheet" href="./pool.css" />
   </head>
   <body class="watch">
-    <header class="mast">
-      <div class="wrap">
-        <a class="brand" href="./"
-          ><img src="../render/design/pilot-0.webp" alt="" /><span>MicroDuck<b>Wipeout</b></span></a
-        >
-        <nav>
-          <a href="./" aria-current="page">Watch</a><a href="play/">Play</a
-          ><a href="island/" class="live">Live island</a>
-        </nav>
-
-        <input id="file" type="file" accept=".json,application/json" hidden />
-      </div>
-    </header>
+    <!-- mast -->
+    <input id="file" type="file" accept=".json,application/json" hidden />
     <main class="wrap">
       <section class="invite">
         <div>
-          <small class="eyebrow">Robot obstacle challenge</small>
-          <h1>Can your duck beat <em id="leader">the leader</em>?</h1>
+          <small class="eyebrow" id="challenge">Robot obstacle challenge</small>
+          <h1>Can your duck <em>beat the pool?</em></h1>
           <p>Train a robot duck and publish your model on Hugging Face to compete.</p>
+          <div class="actions">
+            <a href="train.html" id="train" class="button gold">Train your duck →</a>
+            <a class="drive" href="play/">Drive one yourself</a>
+          </div>
         </div>
-        <div class="actions">
-          <button id="train" class="gold">Train your duck <span>→</span></button
-          ><a class="drive" href="play/">Drive one yourself</a>
-        </div>
+        <div id="targets" class="targets" aria-live="polite">Loading scores…</div>
         <img class="heroDuck" src="../render/design/pilot-0.webp" alt="" />
       </section>
       <div id="layout">
@@ -70,14 +60,30 @@
         </section>
         <aside class="card">
           <div class="tabs" role="tablist">
-            <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button
-            ><button role="tab" data-tab="reel" aria-selected="false">Highlights</button
+            <button role="tab" data-tab="board" aria-selected="true">Cup</button
             ><button role="tab" data-tab="ducks" aria-selected="false">Ducks</button
+            ><button role="tab" data-tab="reel" aria-selected="false">Highlights</button
             ><button role="tab" data-tab="you" aria-selected="false">Your runs</button>
           </div>
           <div id="tab-board"></div>
+          <div id="tab-ducks" hidden>
+            <div class="line">
+              <h2 id="seasonTitle">Duck standings</h2>
+              <select id="sense" aria-label="Filter by senses">
+                <option value="">All senses</option>
+                <option value="camera">Camera</option>
+                <option value="body">Body</option>
+                <option value="terrain">Terrain</option>
+                <option value="course">Course</option>
+                <option value="camera-only">Camera only</option>
+                <option value="no-course">No course</option>
+              </select>
+            </div>
+            <p class="note" id="seasonNote" role="status">Loading ducks…</p>
+            <div id="entries"></div>
+            <a class="button gold" href="train.html">Enter your duck →</a>
+          </div>
           <div id="tab-reel" hidden></div>
-          <div id="tab-ducks" hidden></div>
           <div id="tab-you" hidden></div>
         </aside>
       </div>
@@ -90,45 +96,6 @@
         <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</span
       ><a href="https://github.com/JJwilkin/MicroDuck-Wipeout">Source code ↗</a>
     </footer>
-    <dialog id="training" aria-labelledby="trainTitle">
-      <form method="dialog"><button aria-label="Close">×</button></form>
-      <small class="eyebrow">Competition preview</small>
-      <h2 id="trainTitle">Train your duck</h2>
-      <p>
-        Build a pilot for Pollen’s Microduck. Train with any method, then publish your model on Hugging Face
-        with the tag <code>microduck-wipeout</code>.
-      </p>
-      <h3>Race your duck</h3>
-      <form id="enter">
-        <label for="duckRepo">Paste the link to your duck on Hugging Face</label>
-        <div class="actions">
-          <input id="duckRepo" name="repo" required placeholder="https://huggingface.co/you/your-duck" /><button
-            class="gold"
-          >
-            Race it
-          </button>
-        </div>
-        <output role="status"></output>
-      </form>
-      <p class="note">
-        It races the season's hidden courses on our server and you watch every run as it lands. Tagged
-        ducks are also picked up on their own every few minutes.
-      </p>
-      <h3>Starter prompt</h3>
-      <pre id="prompt"></pre>
-      <div class="actions">
-        <button id="copyPrompt" class="gold">Copy prompt</button
-        ><a
-          class="button"
-          href="https://github.com/JJwilkin/MicroDuck-Wipeout/tree/main/starter"
-          target="_blank"
-          rel="noopener"
-          >Starter kit ↗</a
-        ><a href="https://huggingface.co/models?other=microduck-wipeout" target="_blank" rel="noopener"
-          >Hugging Face ↗</a
-        >
-      </div>
-    </dialog>
     <script type="module" src="./watch.ts"></script>
   </body>
 </html>

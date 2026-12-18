@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Train your duck · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./pool.css" />
+  </head>
+  <body class="watch">
+    <!-- mast -->
+    <main class="wrap competition">
+      <section class="invite">
+        <div>
+          <small class="eyebrow">Pool Party · Enter the competition</small>
+          <h1>Train your duck. <em>Beat the pool.</em></h1>
+          <p>
+            Build a pilot for
+            <a href="https://github.com/pollen-robotics/microduck_rl">Pollen Robotics’ Microduck</a> and
+            publish it on Hugging Face.
+          </p>
+        </div>
+        <img class="heroDuck" src="../render/design/pilot-1.webp" alt="" />
+      </section>
+      <div class="lanes">
+        <section class="card pad">
+          <small class="eyebrow">Start with a coding agent</small>
+          <h2>Give your agent this prompt</h2>
+          <p>Paste it into Codex, Claude Code or another coding agent.</p>
+          <pre id="prompt">Loading prompt…</pre>
+          <div class="actions">
+            <button id="copyPrompt" class="gold" aria-live="polite" disabled>Copy prompt</button>
+            <a class="button" href="https://github.com/JJwilkin/MicroDuck-Wipeout/tree/main/starter"
+              >Starter kit ↗</a
+            >
+          </div>
+          <p>
+            Training by hand? Follow
+            <a href="https://github.com/JJwilkin/MicroDuck-Wipeout/blob/main/starter/README.md"
+              >starter/README.md</a
+            >
+            without an agent.
+          </p>
+        </section>
+        <section class="card pad">
+          <small class="eyebrow">How to compete</small>
+          <ol class="steps">
+            <li>
+              <h3>Train a pilot</h3>
+              <p>Use any method and mix of senses. Try to beat Dodger v2 on the practice courses.</p>
+            </li>
+            <li>
+              <h3>Publish on Hugging Face</h3>
+              <p>
+                Publish <code>duck.onnx</code> and <code>manifest.json</code> in a public model repo tagged
+                <a href="https://huggingface.co/models?other=microduck-wipeout"
+                  ><code>microduck-wipeout</code></a
+                >.
+              </p>
+            </li>
+            <li>
+              <h3>Follow your duck</h3>
+              <p id="timing">Checking season status…</p>
+              <form id="enter" class="actions">
+                <input
+                  id="duckRepo"
+                  name="repo"
+                  required
+                  aria-label="Your duck on Hugging Face"
+                  placeholder="https://huggingface.co/you/your-duck"
+                /><button class="gold">Race it</button>
+              </form>
+              <p id="enterStatus" role="status"></p>
+            </li>
+          </ol>
+          <a class="button" href="./#ducks">See duck standings →</a>
+        </section>
+      </div>
+      <div class="glossary">
+        <p>
+          <strong>Senses</strong> tell your duck what’s happening via its body, camera, terrain map or course
+          data.
+        </p>
+        <p><strong>Drives</strong> tell it how to move. Choose built-in skills or control all 14 joints.</p>
+      </div>
+    </main>
+    <script type="module" src="./train.ts"></script>
+  </body>
+</html>

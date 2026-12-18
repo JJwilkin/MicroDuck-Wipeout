@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Duck profile · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./pool.css" />
+  </head>
+  <body class="watch">
+    <!-- mast -->
+    <main class="wrap competition">
+      <div class="line">
+        <a class="button" href="./#ducks">← Duck standings</a>
+        <a class="button gold" href="train.html">Train your duck →</a>
+      </div>
+      <p id="message" class="card pad" role="status">Looking up your duck…</p>
+      <section id="profile" hidden>
+        <div class="card pad bio">
+          <div>
+            <small class="eyebrow" id="season"></small>
+            <h1 id="name"></h1>
+            <div class="actions" id="owner"><a id="model">Model ↗</a></div>
+            <p id="about"></p>
+            <div id="sensors"></div>
+          </div>
+          <div>
+            <ol id="status" aria-label="Entry status"></ol>
+            <p id="explain" aria-live="polite"></p>
+            <div class="actions">
+              <button id="share" aria-live="polite">Share link</button>
+              <button id="badge" aria-live="polite">Copy badge</button>
+            </div>
+          </div>
+        </div>
+        <div class="lanes" id="performance" hidden>
+          <section class="card">
+            <div class="tabs" id="clips" aria-label="Replay"></div>
+            <div id="view"><canvas aria-label="Duck replay" tabindex="0"></canvas></div>
+            <div class="line">
+              <div>
+                <h3 id="course"></h3>
+                <p class="note" id="detail" role="status">Loading replay…</p>
+              </div>
+              <button class="gold" id="toggle" disabled>Play</button>
+            </div>
+            <div class="actions" id="links" hidden>
+              <a class="button" id="watch">All cameras ↗</a>
+              <a class="button" id="download" download>Download replay</a>
+            </div>
+          </section>
+          <section class="card pad">
+            <small class="eyebrow">Season results</small>
+            <h2 id="points"></h2>
+            <p id="baseline"></p>
+            <dl id="counts"></dl>
+            <h3>Weak spots</h3>
+            <p class="note">Failed attempts by obstacle</p>
+            <div id="weak"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./duck.ts"></script>
+  </body>
+</html>

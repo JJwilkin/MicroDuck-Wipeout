@@ -1,4 +1,6 @@
-import prompt from '../starter/PROMPT.md?raw'
+import { $, copy } from './shared'
+import { standings } from './season'
+import { isReplay } from './arena'
 import gold from '../render/design/pilot-0.webp'
 import silver from '../render/design/pilot-1.webp'
 import bronze from '../render/design/pilot-2.webp'
@@ -8,7 +10,6 @@ import { createRenderer, cameras, type Camera } from '../render/renderer'
 import { soundtrack } from '../render/sound'
 import type { Replay, World } from '../render/types'
 import world from '../worlds/pool-party/world.json'
-import { ARENA, ducksTab } from './ducks'
 
 type Run = { course: string; title?: string; outcome: string; points: number; time_s: number; replay: string }
 type Build = {
@@ -35,23 +36,8 @@ type HumanBest = {
   at: string
 }
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const training = $<HTMLDialogElement>('training')
-$('prompt').textContent = prompt
-$('train').onclick = () => training.showModal()
-if (location.hash === '#train') training.showModal()
+if (location.hash === '#train') location.replace('train.html')
 $('upload').onclick = () => $<HTMLInputElement>('file').click()
-async function copy(button: HTMLElement, value: string) {
-  const label = button.textContent
-  try {
-    await navigator.clipboard.writeText(value)
-    button.textContent = 'Copied'
-  } catch {
-    window.prompt('Copy this text', value)
-  }
-  setTimeout(() => (button.textContent = label), 1700)
-}
-$('copyPrompt').onclick = () => copy($('copyPrompt'), prompt)
 function drive(course: string) {
   return 'play/?course=' + encodeURIComponent(course)
 }
@@ -175,7 +161,7 @@ function renderBoard() {
   info.className = 'note'
   info.textContent = board.cup.courses.length + ' courses · Ranked by average points'
   root.append(heading, info)
-  $('leader').textContent = board.builds[0]?.name ?? 'the leader'
+  void standings(board.builds[0])
   const list = document.createElement('div')
   list.className = 'breakdown'
   const buttons = board.builds.map((build, i) => {
@@ -325,24 +311,7 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]'))
       $('tab-' + t.dataset.tab).hidden = t !== tab
     }
     if (tab.dataset.tab === 'you') renderYou()
-    if (tab.dataset.tab === 'ducks' && !ducksOpened) ducks.refresh()
-    ducksOpened = tab.dataset.tab === 'ducks'
   }
-const ducksTabButton = document.querySelector<HTMLButtonElement>('[data-tab=ducks]')!
-let ducksOpened = false
-const ducks = ducksTab(
-  $('tab-ducks'),
-  (url, title) => {
-    reelIndex = null
-    open(url, title)
-  },
-  () => {
-    ducksOpened = true
-    if (ducksTabButton.getAttribute('aria-selected') !== 'true') {
-      ducksTabButton.click()
-    }
-  },
-)
 
 const play = $<HTMLButtonElement>('play'),
   seek = $<HTMLInputElement>('seek')
@@ -360,7 +329,6 @@ seek.oninput = () => {
 }
 document.onkeydown = (e) => {
   if (
-    training.open ||
     e.metaKey ||
     e.altKey ||
     e.ctrlKey ||
@@ -391,8 +359,7 @@ $('sound').onclick = async () => {
 $('share').onclick = async () => {
   const url = new URL(location.href)
   url.hash = ''
-  const arena = current.startsWith(ARENA.href) && current.slice(ARENA.href.length).match(/^api\/replay\/([\w.-]+\/[\w.-]+)\/(\d+)$/)
-  url.search = arena ? '?duck=' + arena[1] + '&n=' + arena[2] : '?run=' + encodeURIComponent(current)
+  url.search = '?run=' + encodeURIComponent(current)
   await copy($('share'), url.toString())
 }
 $<HTMLInputElement>('file').onchange = async (e) => {
@@ -423,6 +390,10 @@ function tick() {
 }
 
 renderBoard()
+if (location.hash === '#ducks') {
+  document.querySelector<HTMLButtonElement>('[data-tab=ducks]')!.click()
+  $('tab-ducks').closest('aside')!.scrollIntoView({ block: 'nearest' })
+}
 renderReel()
 app.benchmark().then((tier) => app.setQuality(tier))
 const run = params.get('run')
@@ -430,10 +401,7 @@ const mine = params.has('mine') && localStorage.getItem('wipeout-last-replay')
 if (mine) {
   document.querySelector<HTMLButtonElement>('[data-tab=you]')!.click()
   await show(JSON.parse(mine), { title: 'Your last run' })
-} else if (params.get('duck')) {
-  if (board.highlights.length) playReel(0)
-  ducks.open(params.get('duck')!, params.has('n') ? Number(params.get('n')) : undefined)
-} else if (run && /^replays\/[\w./-]+\.replay\.json$/.test(run) && !run.includes('..')) {
+} else if (run && isReplay(run)) {
   await open(run)
 } else if (board.highlights.length) playReel(0)
 tick()
