@@ -32,7 +32,7 @@ document.querySelector<HTMLSelectElement>('#speed')!.onchange = (e) =>
 function update() {
   play.textContent = app.playing ? 'Pause' : app.time >= app.duration ? 'Replay' : 'Play'
   seek.value = String(app.time)
-  time.value = app.time.toFixed(2) + ' s'
+  time.value = (app.reviewing ? 'Replay · ' : '') + app.time.toFixed(2) + ' s'
   requestAnimationFrame(update)
 }
 if (params.has('capture'))
@@ -47,6 +47,16 @@ else {
   }
   const t = Number(params.get('t'))
   if (Number.isFinite(t)) app.seek(t)
+  const save = document.createElement('button')
+  save.textContent = 'Save PNG'
+  save.onclick = () => {
+    if (camera.value !== 'photo') {
+      camera.value = 'photo'
+      app.setCamera('photo')
+    }
+    app.savePhoto()
+  }
+  document.querySelector('header')!.append(save)
   const fx = document.createElement('select')
   fx.setAttribute('aria-label', 'Effects')
   for (const [label, level] of [

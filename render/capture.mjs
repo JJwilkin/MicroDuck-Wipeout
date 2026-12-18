@@ -2,7 +2,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, unlink } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import assert from 'node:assert/strict'
 const {
@@ -18,13 +18,19 @@ const {
   },
   allowPositionals: true,
 })
+const reel = mode === 'reels'
 const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome' })
 const errors = []
 try {
   const page = await browser.newPage({
-    viewport: mode === 'test' ? { width: 1440, height: 900 } : { width: 768, height: 432 },
+    viewport:
+      mode === 'test'
+        ? { width: 1440, height: 900 }
+        : reel
+          ? { width: 480, height: 270 }
+          : { width: 768, height: 432 },
   })
   page.on('pageerror', (e) => {
     errors.push(e.message)
@@ -95,7 +101,7 @@ try {
     )
   } else {
     await mkdir(out, { recursive: true })
-    const fps = 30
+    const fps = reel ? 15 : 30
     const turn = mode === 'turntable'
     for (const variant of turn ? ['yellow', 'blue', 'purple', 'gray'] : [''])
       for (const path of paths) {
@@ -103,7 +109,7 @@ try {
         if (only && only !== name) continue
 
         const [duration, start] = await page.evaluate(
-          async ([path, turn, variant, short]) => {
+          async ([path, turn, variant, short, reel]) => {
             const { app, open } = studio
             const r = await open(path)
             if (turn) {
@@ -120,6 +126,10 @@ try {
                 .copy(app.bodies[0][0].position)
                 .applyQuaternion(app.bodies[0][0].parent.quaternion)
             }
+            if (reel) {
+              app.setCamera('auto')
+              return [app.directedDuration, 0]
+            }
             if (!short || turn) return [turn ? 4 : app.duration, 0]
             const action = r.events.find((e) =>
               ['hit', 'jump', 'finish', 'fall', 'splash', 'timeout'].includes(e.type),
@@ -127,7 +137,7 @@ try {
             const start = Math.max(0, Math.min(app.duration - 3, (action?.t ?? 2) - 1.5))
             return [Math.min(3, app.duration), start]
           },
-          [path, turn, variant, short],
+          [path, turn, variant, short, reel],
         )
         const output = out + '/' + (turn ? 'duck-' + variant : name) + '.mp4'
         const ff = spawn(
@@ -151,17 +161,17 @@ try {
             '-preset',
             'fast',
             '-crf',
-            short ? '26' : '21',
+            reel ? '29' : short ? '26' : '21',
             '-movflags',
             '+faststart',
-            output,
+            reel ? output + '.part.mp4' : output,
           ],
           { stdio: ['pipe', 'inherit', 'inherit'] },
         )
         const exit = once(ff, 'close')
         for (let f = 0; f <= Math.ceil(fps * duration); f++) {
           const data = await page.evaluate(
-            ([t, turn]) => {
+            ([t, turn, reel]) => {
               const { app, canvas } = studio
               if (turn) {
                 const a = (Math.PI * t) / 2
@@ -171,15 +181,44 @@ try {
                 app.camera.position.y += 0.135
                 app.orbit.update()
               }
-              app.seek(turn ? 0.5 : t)
+              if (reel) app.seekDirected(t)
+              else app.seek(turn ? 0.5 : t)
               return canvas.toDataURL('image/jpeg', 0.94).split(',')[1]
             },
-            [start + f / fps, turn],
+            [start + f / fps, turn, reel],
           )
           if (!ff.stdin.write(Buffer.from(data, 'base64'))) await once(ff.stdin, 'drain')
         }
         ff.stdin.end()
         assert.deepEqual(await exit, [0, null])
+        if (reel) {
+          const loop = spawn(
+            'ffmpeg',
+            [
+              '-v',
+              'error',
+              '-y',
+              '-stream_loop',
+              '-1',
+              '-i',
+              output + '.part.mp4',
+              '-t',
+              '60',
+              '-c',
+              'libx264',
+              '-preset',
+              'fast',
+              '-crf',
+              '28',
+              '-movflags',
+              '+faststart',
+              output,
+            ],
+            { stdio: 'inherit' },
+          )
+          assert.deepEqual(await once(loop, 'close'), [0, null])
+          await unlink(output + '.part.mp4')
+        }
         console.log(output)
         if (turn) break
       }
