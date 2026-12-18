@@ -30,13 +30,21 @@ const config = [
 ] as const
 const paths = import.meta.glob<Replay>('../../astra/fixtures/*.replay.json', { import: 'default' })
 const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: location.search.includes('gl') })
-const [makeDuck, runs] = await Promise.all([
-  loadDuck(),
+const [runs] = await Promise.all([
   Promise.all(config.map(([file]) => paths['../../astra/fixtures/' + file + '.replay.json']())),
   renderer.init(),
 ])
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
-renderer.shadowMap.enabled = true
+// On software WebGL a queue of just a few frames can block input for seconds.
+const context = renderer.getContext()
+const gl = context instanceof WebGL2RenderingContext ? context : null
+const info = gl?.getExtension('WEBGL_debug_renderer_info')
+const software =
+  gl &&
+  info &&
+  /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+const makeDuck = await loadDuck(!!software)
+renderer.setPixelRatio(software ? 0.5 : Math.min(devicePixelRatio, 1.5))
+renderer.shadowMap.enabled = !software
 renderer.shadowMap.type = T.PCFShadowMap
 renderer.toneMapping = T.NeutralToneMapping
 renderer.toneMappingExposure = 1.08
@@ -210,9 +218,6 @@ function localRaces() {
     }
   }
   worker.postMessage(runs.map((run) => run.course.name))
-  document.addEventListener('visibilitychange', () =>
-    worker.postMessage(document.hidden ? 'pause' : 'resume'),
-  )
 }
 const route = tracks.slice(1).map((next, i) => {
   const a = tracks[i].point(tracks[i].run.course.finish_x + 0.39),
@@ -231,7 +236,7 @@ const route = tracks.slice(1).map((next, i) => {
   ][i]
   return [a, ...via.map(([x, y]) => new T.Vector3(x, y, 0)), b]
 })
-const water = resort(root, route)
+const water = resort(root, route, !software)
 let index = 0,
   active = tracks[0],
   elapsed = 0,
@@ -713,11 +718,21 @@ canvas.addEventListener('pointerup', (e) => {
 })
 choose(tracks[Number(params.get('course')) - 1] ? Number(params.get('course')) - 1 : 0)
 audio.load(active.run)
+let fence: WebGLSync | null = null
 let last = performance.now(),
-  clock = 0
+  clock = 0,
+  submitted = 0,
+  nextDraw = 0,
+  slowFrames = 0
 function tick(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000)
+  requestAnimationFrame(tick)
+  const interval = now - last
   last = now
+  if (board.open || document.hidden) {
+    submitted = nextDraw = slowFrames = 0
+    return
+  }
+  const dt = Math.min(0.1, interval / 1000)
   if (!reduced.matches || mode !== 'map') clock += dt
   water.value = clock
   for (const [i, t] of tracks.entries()) {
@@ -781,6 +796,29 @@ function tick(now: number) {
     seek.value = String(elapsed)
     $('timer').textContent = elapsed.toFixed(2) + ' s'
   }
+  audio.sync(elapsed, playing, 1)
+  // Keep input, the driver and camera clocks running even when the GPU falls behind.
+  if (now < nextDraw) return
+  if (gl && fence) {
+    if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return
+    gl.deleteSync(fence)
+    fence = null
+  }
+  // Measure until the next available frame, including time spent waiting on WebGL.
+  if (submitted) {
+    const cost = now - submitted
+    if (cost > 34) {
+      if (++slowFrames === 3 && renderer.shadowMap.enabled) {
+        renderer.shadowMap.enabled = false
+        renderer.setPixelRatio(0.7)
+      }
+      submitted = 0
+      nextDraw = now + Math.min(cost, 250)
+      return
+    }
+    slowFrames = 0
+  }
+  submitted = now
   const replay = mode === 'run' || mode === 'result' || flight?.to === 'run'
   for (const t of tracks) {
     const selected = t === active
@@ -799,9 +837,8 @@ function tick(now: number) {
     const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y, 1.35, 2.1))
     drawLane(t, shown, time, opacity)
   }
-  audio.sync(elapsed, playing, 1)
   renderer.render(scene, camera)
-  requestAnimationFrame(tick)
+  if (gl) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
 }
 tick(last)
 localRaces()

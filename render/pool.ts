@@ -19,7 +19,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Course, World } from './types'
 
-export function poolWater(water: T.Mesh, world: World) {
+export function poolWater(water: T.Mesh, world: World, reflections = true) {
   const theme = world.pool!
   const time = uniform(0)
   const p = positionWorld.xz
@@ -27,9 +27,6 @@ export function poolWater(water: T.Mesh, world: World) {
     sin(p.x.mul(37).add(time).add(p.y.mul(25))),
     cos(p.y.mul(51).sub(time.mul(1.2)).add(p.x.mul(23))),
   )
-  const mirror = reflector({ resolutionScale: 0.35, bounces: false })
-  water.add(mirror.target)
-  mirror.uvNode = screenUV.flipX().add(wave.mul(0.007))
   const normal = vec3(wave.x.mul(0.055), 1, wave.y.mul(0.055)).normalize()
   const ray = refract(positionWorld.sub(cameraPosition).normalize(), normal, 0.75)
   const floor = p.sub(ray.xz.mul(0.24).div(ray.y))
@@ -44,9 +41,14 @@ export function poolWater(water: T.Mesh, world: World) {
     caustic.mul(0.18).add(grout.mul(0.1)).mul(detail.mul(0.8).add(0.2)).add(0.045),
   )
   const material = new T.MeshStandardNodeMaterial({ roughness: 0.36 })
-  material.colorNode = mix(base, mirror.rgb, 0.22)
+  if (reflections) {
+    const mirror = reflector({ resolutionScale: 0.35, bounces: false })
+    water.add(mirror.target)
+    mirror.uvNode = screenUV.flipX().add(wave.mul(0.007))
+    material.colorNode = mix(base, mirror.rgb, 0.22)
+    material.addEventListener('dispose', () => mirror.dispose())
+  } else material.colorNode = base
   water.material = material
-  material.addEventListener('dispose', () => mirror.dispose())
   return time
 }
 

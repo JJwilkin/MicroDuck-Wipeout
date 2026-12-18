@@ -5,9 +5,28 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import variants from './palette.json'
 import type { Duck } from './types'
 
-export async function loadDuck() {
+export async function loadDuck(lowDetail = false) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene } = await loader.loadAsync(import.meta.env.BASE_URL + 'duck/microduck.glb')
+  if (lowDetail) {
+    // Reduce the shared stock mesh once, before cloning it for the eight lanes.
+    // @ts-expect-error Three ships the simplifier without types.
+    const { MeshoptSimplifier } = await import('three/addons/libs/meshopt_simplifier.module.js')
+    await MeshoptSimplifier.ready
+    scene.traverse((part) => {
+      if (!(part instanceof T.Mesh)) return
+      const g = part.geometry
+      const [indices] = MeshoptSimplifier.simplify(
+        g.index.array,
+        g.attributes.position.array,
+        3,
+        3 * Math.floor(g.index.count / 36),
+        0.015,
+        ['Permissive'],
+      )
+      g.setIndex(new T.BufferAttribute(indices, 1))
+    })
+  }
   return (duck: Duck) => {
     const palette =
       duck.color && Object.hasOwn(variants, duck.color)
