@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "model_api": 1,
+  "obs_len": 61,
+  "action_len": 14,
+  "robot": {
+    "model": "microduck",
+    "hw_rev": 1,
+    "servos": "xl330",
+    "control_hz": 50
+  },
+  "name": "Camera Template",
+  "description": "Wiring example for the camera sense and memory. Walks blind; train your own network.",
+  "policies": [
+    {
+      "file": "duck.onnx",
+      "kind": "perpetual",
+      "slot": "wipeout"
+    }
+  ],
+  "wipeout": {
+    "version": 1,
+    "senses": [
+      "body",
+      "camera"
+    ],
+    "drives": "joints",
+    "camera": "rgb",
+    "memory": 16
+  }
+}

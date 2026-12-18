@@ -138,7 +138,8 @@ def record_replay(
     The run is decided exactly as ``run_course`` decides it; recording then
     continues for up to ``TAIL_S`` so a fall or a splash is captured.
 
-    ``skills`` maps extra skill names to ONNX policies. A pilot picks one by
+    ``skills`` maps extra skill names to ONNX policies, or to a function that makes a
+    policy for the sim (``duck_rl.entry`` uses one for ducks that drive their own joints). A pilot picks one by
     returning ``(vx, vy, wz, skill)``; ``"walk"`` is the sim's own walker. The
     pilot can read ``sim.flight`` (a ``Flight``) to know when a jump has landed.
     """
@@ -154,7 +155,7 @@ def record_replay(
     hits = _HitDetector(sim, root, obstacles)
     policies = {"walk": sim.policy}
     for skill_name, onnx in (skills or {}).items():
-        policies[skill_name] = attach_policy(sim, onnx)
+        policies[skill_name] = onnx(sim) if callable(onnx) else attach_policy(sim, onnx)
     is_duck = model.body_rootid == root
     flight = sim.flight = Flight()
     skill = "walk"
@@ -246,7 +247,7 @@ def record_replay(
         "ducks": [{
             "id": duck_id, "label": label or duck_id, "color": color, "ghost": False,
             "build": {"body": "stock", "pilot": pilot_name,
-                      "skills": {"walk": "velstand"} | {k: Path(v).stem for k, v in (skills or {}).items()}},
+                      "skills": {"walk": "velstand"} | {k: (k if callable(v) else Path(v).stem) for k, v in (skills or {}).items()}},
             "bodies": [model.body(b).name for b in duck_bodies],
         }],
         "obstacles": [model.body(b).name for b in obstacles],

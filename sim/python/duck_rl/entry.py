@@ -1,0 +1,364 @@
+"""Run a submitted duck: a folder (or Hugging Face repo) with ``manifest.json`` and an ONNX file.
+
+The duck file format is in ``contracts/duck-file.md``. In short, the manifest's ``wipeout``
+block names the senses the duck reads and what it drives:
+
+- ``drives: "joints"``: the network outputs 14 joint actions every 20 ms, in the same
+  convention as Pollen's walking policies (target = default pose + action).
+- ``drives: "skills"``: the network outputs a body velocity command and picks one of the
+  stock skills (``walk``, ``trail``, ``jump``); our policies move the joints.
+
+``check_duck`` validates a duck and ``race`` runs it through a course and returns a Replay.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Optional
+
+import mujoco
+import numpy as np
+import onnxruntime as ort
+
+from duck_rl import sim as duck_sim
+from duck_rl.course import DECK_TOP_M, Course
+from duck_rl.jump import attach_policy
+from duck_rl.perception import Perception
+
+POLICIES = Path(__file__).resolve().parent.parent / "policies"
+#: The stock skills a ``skills`` duck can pick, in the order of its ``skill`` output.
+SKILLS = ("walk", "trail", "jump")
+SKILL_FILES = {"trail": POLICIES / "trail-run1-r250.onnx", "jump": POLICIES / "jump-run1-r250.onnx"}
+#: A jump hands back to the walker once it lands, or after this long.
+MAX_JUMP_S = 2.0
+
+BODY_LEN = 61
+COURSE_LEN = 34
+TERRAIN_SIDE = 9
+TERRAIN_STEP_M = 0.04
+TERRAIN_AHEAD_M = 0.08
+CAMERA_PX = 64
+CAMERA_EVERY = 2  # control steps between camera frames (25 Hz)
+DEPTH_MAX_M = 2.0
+MAX_FILE_MB = 25
+MAX_MEMORY = 1024
+SENSE_SHAPES = {
+    "body": (BODY_LEN,),
+    "course": (COURSE_LEN,),
+    "terrain": (TERRAIN_SIDE * TERRAIN_SIDE,),
+}
+
+
+class DuckError(ValueError):
+    """The duck cannot race. The message says what to fix."""
+
+
+@dataclass
+class Duck:
+    folder: Path
+    name: str
+    about: str
+    senses: list[str]
+    drives: str
+    camera: Optional[str]
+    memory: int
+    session: ort.InferenceSession = field(repr=False)
+
+    @property
+    def outputs(self) -> dict[str, tuple[int, ...]]:
+        out = {"joints": (14,)} if self.drives == "joints" else {"command": (3,), "skill": (len(SKILLS),)}
+        if self.memory:
+            out["memory_next"] = (self.memory,)
+        return out
+
+    def input_shapes(self) -> dict[str, tuple[int, ...]]:
+        shapes = {s: SENSE_SHAPES[s] for s in self.senses if s != "camera"}
+        if "camera" in self.senses:
+            shapes["camera"] = (3 if self.camera == "rgb" else 1, CAMERA_PX, CAMERA_PX)
+        if self.memory:
+            shapes["memory"] = (self.memory,)
+        return shapes
+
+    def run(self, inputs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        feed = {k: v[None].astype(np.float32) for k, v in inputs.items()}
+        names = list(self.outputs)
+        return {n: o[0] for n, o in zip(names, self.session.run(names, feed))}
+
+
+def _shape_ok(declared, want: tuple[int, ...]) -> bool:
+    if len(declared) != len(want) + 1:
+        return False
+    if isinstance(declared[0], int) and declared[0] != 1:
+        return False
+    return all(d == w for d, w in zip(declared[1:], want))
+
+
+def load_duck(folder: Path | str) -> Duck:
+    """Read and validate a duck folder. Raises ``DuckError`` with a fix-it message."""
+    folder = Path(folder)
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.exists():
+        raise DuckError("No manifest.json at the top of the repo.")
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except json.JSONDecodeError as e:
+        raise DuckError(f"manifest.json is not valid JSON: {e}") from e
+    block = manifest.get("wipeout")
+    if not isinstance(block, dict):
+        raise DuckError('manifest.json has no "wipeout" block (see contracts/duck-file.md).')
+    if block.get("version") != 1:
+        raise DuckError('"wipeout.version" must be 1.')
+    senses = block.get("senses")
+    if not isinstance(senses, list) or not senses or not set(senses) <= {"body", "camera", "terrain", "course"}:
+        raise DuckError('"wipeout.senses" must list one or more of body, camera, terrain, course.')
+    if len(set(senses)) != len(senses):
+        raise DuckError('"wipeout.senses" lists a sense twice.')
+    drives = block.get("drives")
+    if drives not in ("joints", "skills"):
+        raise DuckError('"wipeout.drives" must be "joints" or "skills".')
+    camera = block.get("camera", "rgb") if "camera" in senses else None
+    if camera not in (None, "rgb", "depth"):
+        raise DuckError('"wipeout.camera" must be "rgb" or "depth".')
+    memory = block.get("memory", 0)
+    if not isinstance(memory, int) or not 0 <= memory <= MAX_MEMORY:
+        raise DuckError(f'"wipeout.memory" must be a whole number from 0 to {MAX_MEMORY}.')
+    onnx_path = folder / block.get("file", "duck.onnx")
+    if not onnx_path.exists():
+        raise DuckError(f"{onnx_path.name} is missing.")
+    if onnx_path.stat().st_size > MAX_FILE_MB * 1e6:
+        raise DuckError(f"{onnx_path.name} is over {MAX_FILE_MB} MB.")
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    try:
+        session = ort.InferenceSession(str(onnx_path), options, providers=["CPUExecutionProvider"])
+    except Exception as e:  # onnxruntime raises several types
+        raise DuckError(f"onnxruntime cannot load {onnx_path.name}: {e}") from e
+    duck = Duck(folder, manifest.get("name") or block.get("name") or folder.name,
+                manifest.get("description", ""), senses, drives, camera, memory, session)
+
+    got_in = {i.name: i.shape for i in session.get_inputs()}
+    want_in = duck.input_shapes()
+    if set(got_in) != set(want_in):
+        raise DuckError(f"{onnx_path.name} inputs are {sorted(got_in)}; the manifest's senses "
+                        f"need exactly {sorted(want_in)}.")
+    for name, want in want_in.items():
+        if not _shape_ok(got_in[name], want):
+            raise DuckError(f"Input {name!r} has shape {got_in[name]}; it must be [1, {', '.join(map(str, want))}].")
+    got_out = {o.name: o.shape for o in session.get_outputs()}
+    for name, want in duck.outputs.items():
+        if name not in got_out:
+            raise DuckError(f"{onnx_path.name} has no output {name!r} (drives={drives}).")
+        if not _shape_ok(got_out[name], want):
+            raise DuckError(f"Output {name!r} has shape {got_out[name]}; it must be [1, {', '.join(map(str, want))}].")
+    return duck
+
+
+def smoke_test(duck: Duck, steps: int = 50) -> float:
+    """Feed zeros and noise; outputs must be finite and change. Returns mean ms per call."""
+    import time
+
+    rng = np.random.default_rng(0)
+    shapes = duck.input_shapes()
+    outs = []
+    start = time.perf_counter()
+    for i in range(steps):
+        inputs = {k: (np.zeros(s) if i == 0 else rng.normal(size=s)).astype(np.float32)
+                  for k, s in shapes.items()}
+        try:
+            result = duck.run(inputs)
+        except Exception as e:  # onnxruntime raises several types
+            raise DuckError(f"duck.onnx fails when run: {e}") from e
+        for name, value in result.items():
+            if not np.all(np.isfinite(value)):
+                raise DuckError(f"Output {name!r} is not finite (NaN or inf) for some inputs.")
+        outs.append(np.concatenate([v.ravel() for k, v in result.items() if k != "memory_next"]))
+    ms = (time.perf_counter() - start) * 1000 / steps
+    if np.allclose(np.std(outs, axis=0), 0):
+        raise DuckError("The duck's outputs never change with its inputs.")
+    return ms
+
+
+def check_duck(folder: Path | str) -> tuple[Duck, float]:
+    duck = load_duck(folder)
+    ms = smoke_test(duck)
+    if ms > 10:
+        raise DuckError(f"One call takes {ms:.1f} ms on one CPU thread; the limit is 10 ms.")
+    return duck, ms
+
+
+class Senses:
+    """Builds the inputs a duck asked for, from the simulator, each control step."""
+
+    def __init__(self, duck: Duck, sim: duck_sim.DuckSim, course: Course):
+        self.duck, self.sim, self.course = duck, sim, course
+        self.perception = Perception(course)
+        m = sim.model
+        trunk = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "trunk_base")
+        self.root = int(m.body_rootid[trunk])
+        self.vel_adr = int(m.jnt_dofadr[m.body_jntadr[trunk]])
+        # Robot geoms are in groups 2 and 3, the course in group 0: rays see only the course.
+        self.ray_groups = np.array([1, 1, 0, 0, 1, 1], dtype=np.uint8)
+        self.turntables = [(x0, x0 + s.length, s) for (x0, _, s) in self.perception.spans if s.type == "turntable"]
+        self.renderer = None
+        self.frame: Optional[np.ndarray] = None
+        self.step = 0
+        if "camera" in duck.senses:
+            os.environ.setdefault("MUJOCO_GL", "egl")
+            self.renderer = mujoco.Renderer(m, CAMERA_PX, CAMERA_PX)
+            if duck.camera == "depth":
+                self.renderer.enable_depth_rendering()
+        self.memory = np.zeros(duck.memory, dtype=np.float32)
+
+    def body(self, policy) -> np.ndarray:
+        return policy.get_observations()[:BODY_LEN]
+
+    def course_vector(self) -> np.ndarray:
+        pose = self.sim.pose()
+        c = self.course
+        obs = self.perception.vector(pose.x, pose.y, pose.yaw, pose.t)
+        spin = []
+        for d in (0.1, 0.25, 0.4):
+            rate = next((s.rate for x0, x1, s in self.turntables if x0 <= pose.x + d < x1), 0.0)
+            spin.append(rate)
+        obs += [pose.x / c.finish_x, max(c.time_limit_s - pose.t, 0.0) / c.time_limit_s,
+                pose.z - DECK_TOP_M] + spin
+        return np.asarray(obs, dtype=np.float32)
+
+    def terrain(self) -> np.ndarray:
+        pose = self.sim.pose()
+        cy, sy = math.cos(pose.yaw), math.sin(pose.yaw)
+        half = (TERRAIN_SIDE - 1) / 2
+        heights = np.empty(TERRAIN_SIDE * TERRAIN_SIDE, dtype=np.float32)
+        down = np.array([0.0, 0.0, -1.0])
+        geom = np.zeros(1, dtype=np.int32)
+        k = 0
+        for i in range(TERRAIN_SIDE):
+            for j in range(TERRAIN_SIDE):
+                fx = TERRAIN_AHEAD_M + (i - half) * TERRAIN_STEP_M
+                fy = (j - half) * TERRAIN_STEP_M
+                x = pose.x + fx * cy - fy * sy
+                y = pose.y + fx * sy + fy * cy
+                dist = mujoco.mj_ray(self.sim.model, self.sim.data, np.array([x, y, 0.5]), down,
+                                     self.ray_groups, 1, -1, geom)
+                heights[k] = -0.1 if dist < 0 else max(0.5 - dist - DECK_TOP_M, -0.1)
+                k += 1
+        return np.clip(heights, -0.1, 0.1)
+
+    def camera(self) -> np.ndarray:
+        if self.frame is None or self.step % CAMERA_EVERY == 0:
+            self.renderer.update_scene(self.sim.data, "head_camera")
+            img = self.renderer.render()
+            if self.duck.camera == "depth":
+                self.frame = np.clip(img, 0, DEPTH_MAX_M)[None].astype(np.float32)
+            else:
+                self.frame = (img.transpose(2, 0, 1) / 255.0).astype(np.float32)
+        return self.frame
+
+    def read(self, policy) -> dict[str, np.ndarray]:
+        inputs: dict[str, np.ndarray] = {}
+        for sense in self.duck.senses:
+            if sense == "body":
+                inputs["body"] = self.body(policy)
+            elif sense == "course":
+                inputs["course"] = self.course_vector()
+            elif sense == "terrain":
+                inputs["terrain"] = self.terrain()
+            else:
+                inputs["camera"] = self.camera()
+        if self.duck.memory:
+            inputs["memory"] = self.memory
+        self.step += 1
+        return inputs
+
+    def think(self, policy) -> dict[str, np.ndarray]:
+        out = self.duck.run(self.read(policy))
+        if self.duck.memory:
+            self.memory = np.nan_to_num(out["memory_next"].astype(np.float32))
+        return out
+
+    def close(self) -> None:
+        if self.renderer is not None:
+            self.renderer.close()
+
+
+def joints_skill(duck: Duck, course: Course, senses_out: list) -> Callable[[duck_sim.DuckSim], object]:
+    """A skill factory for ``record_replay``: the duck itself drives the 14 joints.
+
+    It reuses Pollen's runtime for observations, servo model and command delay, with the
+    walking command in the body observation held at zero, and replaces the network.
+    """
+
+    def make(sim: duck_sim.DuckSim):
+        policy = attach_policy(sim, POLICIES / "velstand.onnx")
+        senses = Senses(duck, sim, course)
+        senses_out.append(senses)
+        policy.set_vel_cmd(0.0, 0.0, 0.0)
+
+        def infer():
+            policy.command[:] = 0.0
+            action = np.nan_to_num(senses.think(policy)["joints"].astype(np.float32))
+            action = np.clip(action, -10.0, 10.0)
+            policy.last_action = action.copy()
+            return action
+
+        policy.infer = infer
+        policy.skill_name = "duck"
+        return policy
+
+    return make
+
+
+def skills_pilot(duck: Duck, course: Course, senses_out: list):
+    """A pilot for ``record_replay``: the duck picks a command and a stock skill each step."""
+    state: dict = {"senses": None, "jump_from": None}
+
+    def pilot(sim: duck_sim.DuckSim, _course: Course):
+        if state["senses"] is None:
+            state["senses"] = Senses(duck, sim, course)
+            senses_out.append(state["senses"])
+        senses = state["senses"]
+        out = senses.think(sim.policy)
+        t = sim.pose().t
+        if state["jump_from"] is not None:
+            if sim.flight.landed_t > state["jump_from"] or t - state["jump_from"] >= MAX_JUMP_S:
+                state["jump_from"] = None
+            else:
+                return 0.0, 0.0, 0.0, "jump"
+        vx, vy, wz = np.clip(np.nan_to_num(out["command"]), [-0.5, -0.3, -1.5], [0.8, 0.3, 1.5])
+        skill = SKILLS[int(np.argmax(np.nan_to_num(out["skill"])))]
+        if skill == "jump":
+            state["jump_from"] = t
+            return 0.0, 0.0, 0.0, "jump"
+        return float(vx), float(vy), float(wz), skill
+
+    return pilot
+
+
+def race(duck: Duck, course: Course, seed: int = 0, duck_id: Optional[str] = None,
+         kind: Optional[str] = None, title: Optional[str] = None, color: str = "yellow") -> dict:
+    """Run ``duck`` through ``course`` and return the Replay."""
+    from duck_rl.replay import record_replay
+
+    senses: list[Senses] = []
+    if duck.drives == "joints":
+        skills = {"duck": joints_skill(duck, course, senses)}
+
+        def pilot(sim, _course):
+            return 0.0, 0.0, 0.0, "duck"
+    else:
+        skills = dict(SKILL_FILES)
+        pilot = skills_pilot(duck, course, senses)
+    try:
+        replay = record_replay(course, pilot, seed, duck_id=duck_id or duck.name, label=duck.name,
+                               pilot_name=f"entry:{duck.drives}", color=color, kind=kind,
+                               title=title, skills=skills)
+    finally:
+        for s in senses:
+            s.close()
+    replay["ducks"][0]["build"]["senses"] = duck.senses
+    return replay

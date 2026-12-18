@@ -77,6 +77,18 @@
               },
               "pilot": {
                 "type": "string"
+              },
+              "senses": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "body",
+                    "camera",
+                    "terrain",
+                    "course"
+                  ]
+                },
+                "description": "For submitted ducks: the senses its manifest declared."
               }
             }
           },
