@@ -404,6 +404,9 @@ export async function createRenderer(
     get duration() {
       return duration
     },
+    get playbackRate() {
+      return speed * (review ? 0.5 : 1)
+    },
     get playing() {
       return !!frame
     },
