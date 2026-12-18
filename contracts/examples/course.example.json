@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "name": "course-d2-s101",
+  "kind": "random",
+  "difficulty": 2,
+  "seed": 101,
+  "deck": {
+    "top_z": 0.03,
+    "half_width": 0.22,
+    "runup": 0.35,
+    "runout": 0.3
+  },
+  "water_z": 0.0,
+  "segments": [
+    {
+      "type": "ramp",
+      "length": 0.9,
+      "size": 0.11,
+      "count": 0,
+      "rate": 0.0
+    },
+    {
+      "type": "flat",
+      "length": 0.3,
+      "size": 0.0,
+      "count": 0,
+      "rate": 0.0
+    },
+    {
+      "type": "rubble",
+      "length": 0.5,
+      "size": 0.012,
+      "count": 0,
+      "rate": 0.0
+    },
+    {
+      "type": "flat",
+      "length": 0.3,
+      "size": 0.0,
+      "count": 0,
+      "rate": 0.0
+    },
+    {
+      "type": "sweeper",
+      "length": 0.6,
+      "size": 1.0,
+      "count": 0,
+      "rate": 3.694
+    },
+    {
+      "type": "flat",
+      "length": 0.3,
+      "size": 0.0,
+      "count": 0,
+      "rate": 0.0
+    },
+    {
+      "type": "swing_ball",
+      "length": 0.6,
+      "size": 0.2,
+      "count": 2,
+      "rate": 0.31
+    },
+    {
+      "type": "flat",
+      "length": 0.3,
+      "size": 0.0,
+      "count": 0,
+      "rate": 0.0
+    }
+  ],
+  "finish_x": 4.15,
+  "time_limit_s": 89.2
+}

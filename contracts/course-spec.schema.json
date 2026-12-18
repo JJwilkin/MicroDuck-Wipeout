@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "course-spec.schema.json",
+  "title": "CourseSpec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "name",
+    "seed",
+    "deck",
+    "water_z",
+    "segments",
+    "finish_x",
+    "time_limit_s"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "drill",
+        "random",
+        "gauntlet",
+        "season",
+        "custom"
+      ]
+    },
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "seed": {
+      "type": "integer",
+      "description": "Seeds rubble block heights."
+    },
+    "deck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "top_z",
+        "half_width",
+        "runup",
+        "runout"
+      ],
+      "properties": {
+        "top_z": {
+          "type": "number"
+        },
+        "half_width": {
+          "type": "number"
+        },
+        "runup": {
+          "type": "number"
+        },
+        "runout": {
+          "type": "number"
+        }
+      }
+    },
+    "water_z": {
+      "type": "number"
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "length"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "flat",
+              "steps",
+              "ramp",
+              "rubble",
+              "slick",
+              "bouncy",
+              "beam",
+              "sweeper",
+              "swing_ball",
+              "turntable",
+              "pusher"
+            ]
+          },
+          "length": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Length along x, metres."
+          },
+          "size": {
+            "type": "number",
+            "default": 0,
+            "description": "Meaning depends on type; see README."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "rate": {
+            "type": "number",
+            "default": 0
+          }
+        }
+      }
+    },
+    "finish_x": {
+      "type": "number"
+    },
+    "time_limit_s": {
+      "type": "number"
+    }
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "replay.schema.json",
+  "title": "Replay",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "hz",
+    "course",
+    "ducks",
+    "obstacles",
+    "frames",
+    "events"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string"
+    },
+    "sim": {
+      "type": "string",
+      "description": "Simulator that produced the run, e.g. mujoco-wasm-4.2.0 or mujoco-py-3.x."
+    },
+    "seed": {
+      "type": "integer",
+      "description": "Seed of the run's servo-lag noise."
+    },
+    "verified": {
+      "type": "boolean",
+      "description": "True when the run was produced by the evaluation worker."
+    },
+    "hz": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "course": {
+      "$ref": "course-spec.schema.json"
+    },
+    "ducks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "bodies"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "ghost": {
+            "type": "boolean",
+            "description": "Draw translucent."
+          },
+          "build": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "skills": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "pilot": {
+                "type": "string"
+              }
+            }
+          },
+          "bodies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "obstacles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "frames": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t",
+        "ducks",
+        "obstacles"
+      ],
+      "properties": {
+        "t": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "ducks": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "description": "[duck][frame] -> 7 numbers per body: x,y,z,qw,qx,qy,qz."
+        },
+        "obstacles": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "[frame] -> 7 numbers per obstacle body."
+        },
+        "skill": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "t",
+          "type"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "type": {
+            "enum": [
+              "start",
+              "segment",
+              "jump",
+              "land",
+              "hit",
+              "fall",
+              "splash",
+              "finish",
+              "timeout"
+            ]
+          },
+          "duck": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pos": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "speed": {
+            "type": "number"
+          },
+          "body": {
+            "type": "string"
+          },
+          "segment": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

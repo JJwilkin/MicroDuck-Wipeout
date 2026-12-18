@@ -1,0 +1,96 @@
+# Contracts
+
+Two JSON formats. `course-spec.schema.json` and `replay.schema.json` are the authority;
+this page explains them. Both carry `"version": 1`.
+
+## Units and axes
+
+Metres, seconds, radians. Right-handed, **z up**: `x` runs down the course from start to
+finish, `y` is to the duck's left, `z` is up. Quaternions are `[w, x, y, z]` (MuJoCo order).
+The duck is small: the deck is 0.44 m wide and the duck stands about 0.2 m tall.
+
+A three.js scene is y-up. Put the whole course under one group rotated -90 degrees about X
+(`group.rotation.x = -Math.PI / 2`) and use contract coordinates unchanged inside it. When
+copying a quaternion into three.js use `quaternion.set(x, y, z, w)`.
+
+## CourseSpec
+
+A course is a straight deck over water: a run-up, then segments in order, then a run-out.
+
+- `deck`: `top_z` 0.03 (walking surface), `half_width` 0.22, `runup` 0.35 (flat deck before
+  the first segment, starting at x = -0.2), `runout` 0.3 (flat deck after the finish line).
+- `water_z`: 0. A duck whose trunk drops below `deck.top_z` has splashed.
+- Segment `i` starts at `x0 = runup + sum(length of segments before it)` and ends at
+  `x0 + length`. `finish_x` is the end of the last segment.
+
+Each segment has `type`, `length`, and three numbers whose meaning depends on the type:
+
+| Type | Shape | `size` | `count` | `rate` |
+| --- | --- | --- | --- | --- |
+| `flat` | Plain deck | unused | unused | unused |
+| `steps` | A stepped pyramid across the full width, up then down | rise per step (m) | steps up | unused |
+| `ramp` | Up-slope, flat top, down-slope, each a third of the length | slope (rise over run) | unused | unused |
+| `rubble` | A grid of 5 cm blocks of random height, seeded by the course `seed` | max block height (m) | unused | unused |
+| `slick` | Deck with low friction | friction coefficient | unused | unused |
+| `bouncy` | `count` soft pads, 12 mm thick, along the segment | softness (higher is bouncier) | pads | unused |
+| `beam` | The deck narrows; water on both sides | beam half-width (m) | unused | unused |
+| `sweeper` | A post at the segment centre with a high arm and a low arm that spin | spin (rad/s) | unused | start angle (rad) |
+| `swing_ball` | `count` balls of radius 0.07 swinging across the deck | swing amplitude (m) | balls | cycles per second |
+| `turntable` | A spinning disc replaces the deck; radius is half the length | spin (rad/s) | unused | start angle (rad) |
+| `pusher` | `count` paddles on alternating sides punch across the deck | reach (m) | paddles | cycles per second |
+
+Moving obstacles are named bodies, and a `Replay` carries their poses, so the renderer never
+computes motion. Body names: `s<i>_sweeper`, `s<i>_turntable`, `s<i>_ball<k>`,
+`s<i>_paddle<k>`, where `i` is the segment index and `k` counts from 0.
+
+Reference dimensions for skins (these are the collision shapes; a skin should enclose them
+closely, because a viewer must see what the duck actually hits):
+
+- Sweeper: high arm is a capsule of radius 0.018 at z = top_z + 0.17, reaching 0.27 m along
+  the body's +x; low arm radius 0.012 at z = top_z + 0.04, reaching 0.27 m along -x. The post
+  is visual only.
+- Swing ball: sphere of radius 0.07, centre at z = top_z + 0.13. It moves along y only.
+- Pusher paddle: box 0.10 x 0.04 x 0.14 (x, y, z), centre at z = top_z + 0.07, resting just
+  outside the deck edge.
+- Turntable: cylinder of radius `length / 2`, top flush with the deck.
+
+## Replay
+
+One run of one or more ducks on one course, sampled at a fixed rate (`hz`, 60 for recorded
+runs). The same structure is streamed frame by frame during live play.
+
+- `course`: the full `CourseSpec`, embedded, so a replay is self-contained.
+- `ducks[]`: `id`, `label`, `build` (`body`, `skills`, `pilot`), `color` (a variant name),
+  and `bodies`: the ordered list of rigid body names that `frames.ducks` poses refer to.
+- `obstacles`: ordered list of moving obstacle body names.
+- `frames.t`: time of each frame.
+- `frames.ducks[d][f]`: for duck `d`, frame `f`, a flat array of 7 numbers per body in
+  `bodies` order: `x, y, z, qw, qx, qy, qz`, world frame.
+- `frames.obstacles[f]`: the same layout for `obstacles`.
+- `frames.skill[d][f]` (optional): name of the skill driving the duck, for the HUD.
+- `events[]`: `t`, `type`, `duck` (index), and where relevant `pos`, `speed`, `body`,
+  `segment`.
+- `results[]`: per duck, the scorer's output (`outcome`, `finish_time_s`, `progress`,
+  `points`, ...). Display only; never recompute a score in the renderer.
+
+Event types:
+
+| Type | Meaning | Extra fields |
+| --- | --- | --- |
+| `start` | The run begins | |
+| `segment` | The duck's trunk enters a segment | `segment` |
+| `jump` | Both feet leave the deck | `pos` |
+| `land` | A foot touches down after a jump | `pos`, `speed` |
+| `hit` | An obstacle strikes the duck | `body`, `pos`, `speed` |
+| `fall` | The trunk drops to within 7 cm of the deck: the duck is down | `pos` |
+| `splash` | The duck enters the water | `pos`, `speed` |
+| `finish` | The trunk crosses `finish_x` | `pos` |
+| `timeout` | The time limit ran out | |
+
+Bodies are rigid. The renderer places each mesh at its recorded pose and interpolates between
+frames (lerp position, slerp rotation) when the display rate differs from `hz`.
+
+The stock duck's bodies, in order: `trunk_base`, `yaw2roll`, `hip_l`, `upper_leg_left`,
+`leg_left`, `ankle_left`, `cable_guide`, `neck_pitch`, `yaw_bearing_surface`,
+`bottom_head_shell`, `jaw`, `yaw2roll_2`, `hip_l_2`, `upper_leg_right`, `leg_right`,
+`ankle_right`. Gear variants add bodies; always read the list from the replay.
