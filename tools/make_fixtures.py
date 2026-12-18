@@ -2,17 +2,20 @@
 
 Usage, from the repository root, with MICRODUCK_RL_DIR set (see sim/python/README.md):
 
-    PYTHONPATH=sim/python python tools/make_fixtures.py
+    PYTHONPATH=sim/python python tools/make_fixtures.py [fixture-name ...]
+
+With no names it records every fixture.
 """
 import json
+import sys
 from pathlib import Path
 
 import jsonschema
 from referencing import Registry, Resource
 
-from duck_rl.course import Course
+from duck_rl.course import Course, Segment
 from duck_rl.pilots import load_pilot
-from duck_rl.replay import merge_replays, record_replay
+from duck_rl.replay import merge_replays, record_replay, scripted_pilot
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "astra" / "fixtures"
@@ -39,6 +42,28 @@ FIXTURES = {
     },
 }
 
+POLICIES = ROOT / "sim" / "python" / "policies"
+SKILLS = {"trail": POLICIES / "trail-run1-r250.onnx", "jump": POLICIES / "jump-run1-r250.onnx"}
+#: An open deck for showing skills: 1.8 m of flat segments.
+FLAT = Course("flat-run", 1, 0, [Segment("flat", 0.9), Segment("flat", 0.9)], time_limit_s=30.0)
+#: Fixture name -> (pilot, colour) for runs on FLAT that switch between skills.
+SKILL_FIXTURES = {
+    "jump-and-finish": (lambda: scripted_pilot(0.35, "trail", jump_at=(2.0,)), "yellow"),
+    "double-jump-splash": (lambda: scripted_pilot(0.35, "trail", jump_at=(2.0, 4.5)), "blue"),
+    "sprint": (lambda: scripted_pilot(0.8, "trail"), "purple"),
+}
+
+
+def write(name: str, replay: dict, validator) -> None:
+    replay["id"] = name
+    validator.validate(replay)
+    path = OUT / f"{name}.replay.json"
+    path.write_text(json.dumps(replay, separators=(",", ":")))
+    seen = [e["type"] for e in replay["events"] if e["type"] not in ("start", "segment")]
+    outcomes = [r["outcome"] for r in replay["results"]]
+    print(f"{name}: {len(replay['frames']['t'])} frames, {path.stat().st_size // 1024} KB, "
+          f"{outcomes}, events {sorted(set(seen))}", flush=True)
+
 
 def main() -> None:
     courses = {c["name"]: c for c in json.loads((ROOT / "sim/web/courses.json").read_text())}
@@ -48,6 +73,11 @@ def main() -> None:
     registry = Registry().with_resource("course-spec.schema.json", Resource.from_contents(course_schema))
     validator = jsonschema.Draft202012Validator(replay_schema, registry=registry)
     OUT.mkdir(parents=True, exist_ok=True)
+    only = set(sys.argv[1:])
+    for name in [n for n in FIXTURES if only and n not in only]:
+        del FIXTURES[name]
+    for name in [n for n in SKILL_FIXTURES if only and n not in only]:
+        del SKILL_FIXTURES[name]
     for name, fixture in FIXTURES.items():
         replays = []
         for course_name, pilot, seed, color in fixture["runs"]:
@@ -56,14 +86,11 @@ def main() -> None:
                 course, load_pilot(pilot), seed, duck_id=f"{pilot}-s{seed}", label=pilot,
                 pilot_name=pilot, color=color, kind=courses[course_name]["kind"]))
         replay = replays[0] if len(replays) == 1 else merge_replays(replays, fixture.get("ghosts", ()))
-        replay["id"] = name
-        validator.validate(replay)
-        path = OUT / f"{name}.replay.json"
-        path.write_text(json.dumps(replay, separators=(",", ":")))
-        seen = [e["type"] for e in replay["events"] if e["type"] not in ("start", "segment")]
-        outcomes = [r["outcome"] for r in replay["results"]]
-        print(f"{name}: {len(replay['frames']['t'])} frames, {path.stat().st_size // 1024} KB, "
-              f"{outcomes}, events {sorted(set(seen))}", flush=True)
+        write(name, replay, validator)
+    for name, (pilot, color) in SKILL_FIXTURES.items():
+        write(name, record_replay(FLAT, pilot(), 0, duck_id="scripted-s0", label="scripted",
+                                  pilot_name="scripted", color=color, kind="custom",
+                                  skills=SKILLS), validator)
 
 
 if __name__ == "__main__":

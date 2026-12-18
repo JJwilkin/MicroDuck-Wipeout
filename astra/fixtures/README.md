@@ -17,13 +17,17 @@ Python simulation with the stock duck and Pollen's velstand walking policy, at 5
 | `steps-trip` | The duck trips on steps and falls on the deck | fall |
 | `turntable-ride` | The duck crosses a fast turntable and finishes | finish |
 | `three-duck-race` | Three ducks plus two ghosts on one course, 32 s | finish |
+| `jump-and-finish` | On an open deck: a brisk walk, one jump, walks on to the finish | jump, land, finish |
+| `double-jump-splash` | Two jumps; the second landing goes wrong and the duck ends in the water | jump, land, splash |
+| `sprint` | A sprint down an open deck at about 0.5 m/s, finishing in 4.6 s | finish |
 
 Notes:
 
 - In `three-duck-race` the ducks ran in separate simulations and pass through each other.
 - Ducks carry a `color` of `yellow`, `blue`, `purple` or `gray`.
-- `frames.skill` is `walk` throughout; skill changes arrive with the fixtures below.
+- The last three fixtures switch skills: `frames.skill` moves between `walk` (standing),
+  `trail` (walking and sprinting) and `jump`. In the others it is `walk` throughout.
+- Recording is deterministic: running the tool again reproduces every frame.
 
-Not yet recorded, because they need skills or bodies the Python recorder does not drive yet:
-a jump, a sprint, the rollers body and the stilts body. No fixture has a `jump`, `land` or
-`timeout` event yet.
+Not yet recorded: the rollers body and the stilts body, which the Python sim does not load
+yet, and a run that ends in a `timeout`.
