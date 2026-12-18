@@ -35,7 +35,7 @@ export default {
     emptyOutDir: true,
     target: 'es2022',
     rollupOptions: {
-      input: { watch: 'index.html', train: 'train.html', duck: 'duck.html', island: 'island/index.html' },
+      input: { watch: 'index.html', train: 'train.html', duck: 'duck.html', tracker: 'tracker.html', island: 'island/index.html' },
       output: {
         // Play is copied without Vite and links the shared stylesheet and logo directly.
         assetFileNames: (asset) =>

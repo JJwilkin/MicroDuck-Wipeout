@@ -1,0 +1,391 @@
+{
+ "version": 1,
+ "updated": "2026-12-18T17:48:01Z",
+ "counts": {
+  "ducks": 1,
+  "builders": 1,
+  "entered_today": 1,
+  "races": 12,
+  "queued": 0
+ },
+ "now_racing": null,
+ "top": [
+  {
+   "id": "house/dodger-v2",
+   "house": true,
+   "author": "jjwilkin",
+   "name": "Dodger v2",
+   "about": "Our reference duck: a scripted pilot on the stock skills that times moving obstacles; tuned by CMA-ES.",
+   "commit": "-",
+   "senses": [
+    "body",
+    "course"
+   ],
+   "drives": "skills",
+   "status": "scored",
+   "progress": {
+    "done": 4,
+    "total": 4
+   },
+   "rejected_reason": null,
+   "rank": 1,
+   "points": 119.0,
+   "finished": 2,
+   "fell": 0,
+   "splashed": 2,
+   "timed_out": 0,
+   "weak_spots": [
+    {
+     "obstacle": "steps",
+     "runs": 1,
+     "failed": 1
+    },
+    {
+     "obstacle": "beam",
+     "runs": 1,
+     "failed": 1
+    }
+   ],
+   "best_run": {
+    "course": "season-04",
+    "title": "Season course 4",
+    "outcome": "finished",
+    "points": 169.5,
+    "replay": "api/replay/house/dodger-v2/3"
+   },
+   "worst_run": {
+    "course": "season-01",
+    "title": "Season course 1",
+    "outcome": "splashed",
+    "points": 60.1,
+    "replay": "api/replay/house/dodger-v2/0"
+   },
+   "raced_at": "2026-12-18T17:47:29Z"
+  },
+  {
+   "id": "jjwilkin/microduck-test-course-pilot",
+   "house": false,
+   "author": "jjwilkin",
+   "name": "Course Pilot",
+   "about": "One linear layer from the course sense to a command; drives the stock trail walker.",
+   "commit": "2d9ec52",
+   "senses": [
+    "course"
+   ],
+   "drives": "skills",
+   "status": "scored",
+   "progress": {
+    "done": 4,
+    "total": 4
+   },
+   "rejected_reason": null,
+   "rank": 2,
+   "points": 111.2,
+   "finished": 2,
+   "fell": 2,
+   "splashed": 0,
+   "timed_out": 0,
+   "weak_spots": [
+    {
+     "obstacle": "sweeper",
+     "runs": 3,
+     "failed": 2
+    }
+   ],
+   "best_run": {
+    "course": "season-04",
+    "title": "Season course 4",
+    "outcome": "finished",
+    "points": 173.5,
+    "replay": "api/replay/jjwilkin/microduck-test-course-pilot/3"
+   },
+   "worst_run": {
+    "course": "season-02",
+    "title": "Season course 2",
+    "outcome": "fell",
+    "points": 41.1,
+    "replay": "api/replay/jjwilkin/microduck-test-course-pilot/1"
+   },
+   "raced_at": "2026-12-18T17:47:41Z"
+  },
+  {
+   "id": "house/straight-line",
+   "house": true,
+   "author": "jjwilkin",
+   "name": "Straight Line",
+   "about": "Walks the middle of the deck and never waits.",
+   "commit": "-",
+   "senses": [
+    "body",
+    "course"
+   ],
+   "drives": "skills",
+   "status": "scored",
+   "progress": {
+    "done": 4,
+    "total": 4
+   },
+   "rejected_reason": null,
+   "rank": 3,
+   "points": 59.1,
+   "finished": 1,
+   "fell": 3,
+   "splashed": 0,
+   "timed_out": 0,
+   "weak_spots": [
+    {
+     "obstacle": "turntable",
+     "runs": 1,
+     "failed": 1
+    },
+    {
+     "obstacle": "sweeper",
+     "runs": 3,
+     "failed": 2
+    }
+   ],
+   "best_run": {
+    "course": "season-02",
+    "title": "Season course 2",
+    "outcome": "finished",
+    "points": 141.1,
+    "replay": "api/replay/house/straight-line/1"
+   },
+   "worst_run": {
+    "course": "season-01",
+    "title": "Season course 1",
+    "outcome": "fell",
+    "points": 11.9,
+    "replay": "api/replay/house/straight-line/0"
+   },
+   "raced_at": "2026-12-18T17:47:34Z"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-18T17:47:41Z",
+   "type": "scored",
+   "duck": "jjwilkin/microduck-test-course-pilot",
+   "name": "Course Pilot",
+   "author": "jjwilkin",
+   "house": false,
+   "rank": 2,
+   "points": 111.2,
+   "finished": 2
+  },
+  {
+   "t": "2026-12-18T17:47:41Z",
+   "type": "run",
+   "duck": "jjwilkin/microduck-test-course-pilot",
+   "name": "Course Pilot",
+   "author": "jjwilkin",
+   "house": false,
+   "n": 3,
+   "title": "Season course 4",
+   "outcome": "finished",
+   "points": 173.5,
+   "replay": "api/replay/jjwilkin/microduck-test-course-pilot/3"
+  },
+  {
+   "t": "2026-12-18T17:47:40Z",
+   "type": "run",
+   "duck": "jjwilkin/microduck-test-course-pilot",
+   "name": "Course Pilot",
+   "author": "jjwilkin",
+   "house": false,
+   "n": 2,
+   "title": "Season course 3",
+   "outcome": "fell",
+   "points": 68.6,
+   "replay": "api/replay/jjwilkin/microduck-test-course-pilot/2"
+  },
+  {
+   "t": "2026-12-18T17:47:39Z",
+   "type": "run",
+   "duck": "jjwilkin/microduck-test-course-pilot",
+   "name": "Course Pilot",
+   "author": "jjwilkin",
+   "house": false,
+   "n": 0,
+   "title": "Season course 1",
+   "outcome": "finished",
+   "points": 161.4,
+   "replay": "api/replay/jjwilkin/microduck-test-course-pilot/0"
+  },
+  {
+   "t": "2026-12-18T17:47:37Z",
+   "type": "run",
+   "duck": "jjwilkin/microduck-test-course-pilot",
+   "name": "Course Pilot",
+   "author": "jjwilkin",
+   "house": false,
+   "n": 1,
+   "title": "Season course 2",
+   "outcome": "fell",
+   "points": 41.1,
+   "replay": "api/replay/jjwilkin/microduck-test-course-pilot/1"
+  },
+  {
+   "t": "2026-12-18T17:47:35Z",
+   "type": "racing",
+   "duck": "jjwilkin/microduck-test-course-pilot",
+   "name": "Course Pilot",
+   "author": "jjwilkin",
+   "house": false,
+   "courses": 4
+  },
+  {
+   "t": "2026-12-18T17:47:34Z",
+   "type": "scored",
+   "duck": "house/straight-line",
+   "name": "Straight Line",
+   "author": "jjwilkin",
+   "house": true,
+   "rank": 2,
+   "points": 59.1,
+   "finished": 1
+  },
+  {
+   "t": "2026-12-18T17:47:34Z",
+   "type": "run",
+   "duck": "house/straight-line",
+   "name": "Straight Line",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 3,
+   "title": "Season course 4",
+   "outcome": "fell",
+   "points": 19.8,
+   "replay": "api/replay/house/straight-line/3"
+  },
+  {
+   "t": "2026-12-18T17:47:34Z",
+   "type": "run",
+   "duck": "house/straight-line",
+   "name": "Straight Line",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 1,
+   "title": "Season course 2",
+   "outcome": "finished",
+   "points": 141.1,
+   "replay": "api/replay/house/straight-line/1"
+  },
+  {
+   "t": "2026-12-18T17:47:34Z",
+   "type": "run",
+   "duck": "house/straight-line",
+   "name": "Straight Line",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 2,
+   "title": "Season course 3",
+   "outcome": "fell",
+   "points": 63.7,
+   "replay": "api/replay/house/straight-line/2"
+  },
+  {
+   "t": "2026-12-18T17:47:30Z",
+   "type": "run",
+   "duck": "house/straight-line",
+   "name": "Straight Line",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 0,
+   "title": "Season course 1",
+   "outcome": "fell",
+   "points": 11.9,
+   "replay": "api/replay/house/straight-line/0"
+  },
+  {
+   "t": "2026-12-18T17:47:29Z",
+   "type": "racing",
+   "duck": "house/straight-line",
+   "name": "Straight Line",
+   "author": "jjwilkin",
+   "house": true,
+   "courses": 4
+  },
+  {
+   "t": "2026-12-18T17:47:29Z",
+   "type": "scored",
+   "duck": "house/dodger-v2",
+   "name": "Dodger v2",
+   "author": "jjwilkin",
+   "house": true,
+   "rank": 1,
+   "points": 119.0,
+   "finished": 2
+  },
+  {
+   "t": "2026-12-18T17:47:29Z",
+   "type": "run",
+   "duck": "house/dodger-v2",
+   "name": "Dodger v2",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 2,
+   "title": "Season course 3",
+   "outcome": "finished",
+   "points": 167.6,
+   "replay": "api/replay/house/dodger-v2/2"
+  },
+  {
+   "t": "2026-12-18T17:47:24Z",
+   "type": "run",
+   "duck": "house/dodger-v2",
+   "name": "Dodger v2",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 3,
+   "title": "Season course 4",
+   "outcome": "finished",
+   "points": 169.5,
+   "replay": "api/replay/house/dodger-v2/3"
+  },
+  {
+   "t": "2026-12-18T17:46:54Z",
+   "type": "run",
+   "duck": "house/dodger-v2",
+   "name": "Dodger v2",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 1,
+   "title": "Season course 2",
+   "outcome": "splashed",
+   "points": 78.8,
+   "replay": "api/replay/house/dodger-v2/1"
+  },
+  {
+   "t": "2026-12-18T17:46:49Z",
+   "type": "run",
+   "duck": "house/dodger-v2",
+   "name": "Dodger v2",
+   "author": "jjwilkin",
+   "house": true,
+   "n": 0,
+   "title": "Season course 1",
+   "outcome": "splashed",
+   "points": 60.1,
+   "replay": "api/replay/house/dodger-v2/0"
+  },
+  {
+   "t": "2026-12-18T17:46:47Z",
+   "type": "entered",
+   "duck": "jjwilkin/microduck-test-course-pilot",
+   "name": "microduck-test-course-pilot",
+   "author": "jjwilkin",
+   "house": false
+  },
+  {
+   "t": "2026-12-18T17:46:24Z",
+   "type": "racing",
+   "duck": "house/dodger-v2",
+   "name": "Dodger v2",
+   "author": "jjwilkin",
+   "house": true,
+   "courses": 4
+  }
+ ],
+ "_note": "Sample from a local 4-course test server; replay paths point at that server."
+}
