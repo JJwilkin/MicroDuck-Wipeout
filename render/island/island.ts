@@ -3,7 +3,7 @@ import { lane } from '../race'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { appendFrame, bracket, pose, trackingPoint } from '../renderer'
+import { appendFrame, bracket, clear, pose, trackingPoint } from '../renderer'
 import { course } from '../course'
 import { effects } from '../effects'
 import { loadDuck } from '../duck'
@@ -87,24 +87,40 @@ function batch(group: T.Group) {
     group.add(mesh)
   }
 }
-const tracks = config.map(([, name, x, y, rotation], i) => {
-  const entries = runs[i].ducks.flatMap((d, j) => {
-    if (d.ghost) return []
-    const run = lane(runs[i], j)
-    return [{ run, label: pilot(run) }]
-  })
-  const { run, label } = entries[0],
-    group = new T.Group()
+function buildLane(run: Replay, i: number, title: string) {
+  const [, , x, y, rotation] = config[i]
+  const group = new T.Group()
   group.position.set(x, y, 0)
   group.rotation.z = rotation
   root.add(group)
-  const built = course(group, run.course, world, number(i) + ' · ' + name.toUpperCase())
+  const built = course(group, run.course, world, title)
   batch(group)
   const obstacles = run.obstacles.map((key) => built.bodies.get(key)!)
   const ducks = makeDuck(run.ducks[0])
   const runner = new T.Group()
   runner.add(...ducks)
   group.add(runner)
+  return { group, obstacles, ducks, runner, built, fx: effects(group, world) }
+}
+
+function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number, opacity: number) {
+  const f = run.frames,
+    at = bracket(f.t, time)
+  pose(lane.obstacles, f.obstacles, at)
+  lane.built.supports.forEach((fn) => fn())
+  pose(lane.ducks, f.ducks[0], at)
+  lane.built.animate?.(time, 0, 'island', opacity)
+  lane.fx([run], time, 1)
+}
+
+const tracks = config.map(([, name, x, y, rotation], i) => {
+  const entries = runs[i].ducks.flatMap((d, j) => {
+    if (d.ghost) return []
+    const run = lane(runs[i], j)
+    return [{ run, label: pilot(run) }]
+  })
+  const { run, label } = entries[0]
+  const laneView = buildLane(run, i, number(i) + ' · ' + name.toUpperCase())
   function point(distance: number) {
     return new T.Vector3(x + distance * Math.cos(rotation), y + distance * Math.sin(rotation), 0)
   }
@@ -120,11 +136,7 @@ const tracks = config.map(([, name, x, y, rotation], i) => {
   const end = run.frames.t.at(-1)!
   return {
     entries,
-    group,
-    obstacles,
-    ducks,
-    runner,
-    built,
+    ...laneView,
     run,
     name,
     point,
@@ -134,7 +146,6 @@ const tracks = config.map(([, name, x, y, rotation], i) => {
     pin,
     end,
     label,
-    fx: effects(group, world),
     gateOpacity: 1,
     time: 0,
     heat: 0,
@@ -315,7 +326,7 @@ function choose(i: number) {
   seek.max = String(active.end)
   tracks.forEach((t, j) => t.pin.setAttribute('aria-current', String(index === j)))
   params.set('course', String(index + 1))
-  history.replaceState(null, '', '?' + params)
+  history.replaceState(null, '', '?' + params + location.hash)
   if (mode === 'map') {
     const target = active.point(r.course.finish_x / 2)
     destination
@@ -324,9 +335,49 @@ function choose(i: number) {
     if (camera.aspect < 0.95) destination.x -= 0.55
   }
 }
+// Gameplay is hosted by the site. Only the read-only Replay crosses into this scene.
+export const gates = tracks.map((t) => ({ id: t.run.course.name, name: t.name }))
+export const selectedGate = () => index
+let driver: (() => Replay) | undefined
+let player: ReturnType<typeof buildLane> | undefined
+let currentRun: Replay | undefined
+function removePlayer() {
+  if (!player) return
+  root.remove(player.group)
+  clear(player.group)
+  active.group.visible = true
+  player = undefined
+  currentRun = undefined
+}
+function changeLane(run: Replay) {
+  removePlayer()
+  // The last straight has room for even the longest practice course.
+  const gate = gates.findIndex((lane) => lane.id === run.course.name)
+  if (params.has('drive')) params.set('drive', run.course.name)
+  choose(gate < 0 ? tracks.length - 1 : gate)
+  active.group.visible = false
+  player = buildLane(run, index, gate < 0 ? 'PRACTICE' : number(index) + ' · ' + active.name.toUpperCase())
+  currentRun = run
+  view.value = 'Chase'
+  fly('drive', mode !== 'map')
+}
+export function drive(read: () => Replay) {
+  rememberMap()
+  driver = read
+  changeLane(read())
+}
+export function leaveCourse() {
+  driver = undefined
+  params.delete('drive')
+  choose(index)
+  home()
+}
 function setMode(next: string) {
   free.release()
   mode = document.body.dataset.mode = next
+  if (next === 'map') removePlayer()
+  const panel = document.getElementById('driver')
+  if (panel) panel.hidden = next !== 'drive'
   $('lock').textContent = mode === 'free' ? 'Follow duck' : 'Free camera'
   camera.near = mode === 'free' ? 0.018 : 0.38
   camera.updateProjectionMatrix()
@@ -343,6 +394,17 @@ const eye = new T.Vector3(),
 let progress = 0
 function follow() {
   const spectator = mode === 'follow' || flight?.to === 'follow'
+  if (player && currentRun) {
+    // A trailing window smooths the camera only. The latest sample drives every mesh.
+    const frames = currentRun.frames
+    const local = trackingPoint(currentRun, frames.t.at(-1)! - 0.32, 0)
+    progress = local.x
+    const phone = camera.aspect < 0.9
+    eye.set(local.x - (phone ? 1.16 : 0.92), phone ? 0.75 : 0.57, local.z * 0.7 + (phone ? 0.045 : 0.19))
+    look.set(local.x + (phone ? 0.19 : 0.36), phone ? 0.12 : 0.165, local.z * 0.5)
+    for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
+    return
+  }
   const local = spectator
     ? trackingPoint(active.feed ?? active.run, active.time, 0)
     : trackingPoint(active.run, elapsed, 0)
@@ -367,18 +429,18 @@ let flight:
       target: T.Vector3
       start: number
       duration: number
-      to: 'map' | 'follow' | 'run'
+      to: 'map' | 'follow' | 'run' | 'drive'
       lift: number
     }
   | undefined
-function fly(to: 'map' | 'follow' | 'run', transfer = false) {
+function fly(to: 'map' | 'follow' | 'run' | 'drive', transfer = false) {
   const target = mode === 'map' ? orbit.target.clone() : focus.clone()
   const from = camera.position.clone().sub(target)
   flight = {
     from,
     target,
     start: performance.now(),
-    duration: reduced.matches ? 0 : transfer ? 2300 : 1600,
+    duration: reduced.matches ? 0 : to === 'drive' ? 1350 : transfer ? 2300 : 1600,
     to,
     lift: transfer ? 2.2 : 0.46,
   }
@@ -460,7 +522,7 @@ function next() {
   if (index === tracks.length - 1) home()
   else start(index + 1)
 }
-function openBoard() {
+export function openBoard() {
   if (mode === 'flight') return
   play(false)
   free.release()
@@ -610,6 +672,10 @@ for (const key of ['plus', 'minus'])
     orbit.update()
   }
 document.addEventListener('keydown', (e) => {
+  if (player) {
+    if (e.key === 'Escape' && mode === 'drive') leaveCourse()
+    return
+  }
   if (board.open || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
   if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && ['map', 'free', 'follow'].includes(mode))
     return toggleCamera()
@@ -684,6 +750,11 @@ function tick(now: number) {
         : 'Starting races'
     if ($('source').textContent !== title) $('source').textContent = title
   }
+  if (driver && mode === 'drive') {
+    const run = driver()
+    if (run.course.name !== currentRun?.course.name) changeLane(run)
+    currentRun = run
+  }
   if (mode === 'flight') move(now)
   if (mode === 'map') {
     shift.subVectors(destination, orbit.target).multiplyScalar(reduced.matches ? 1 : 1 - Math.exp(-dt * 5))
@@ -716,18 +787,17 @@ function tick(now: number) {
     const showingReplay = selected && replay
     const time = showingReplay ? elapsed : t.time
     const shown = showingReplay ? t.run : (t.feed ?? t.run)
-    const f = shown.frames,
-      at = bracket(f.t, time)
-    pose(t.obstacles, f.obstacles, at)
-    t.built.supports.forEach((fn) => fn())
-    pose(t.ducks, f.ducks[0], at)
+    if (selected && player && currentRun) {
+      const opacity = T.MathUtils.smoothstep(camera.position.y, 1.35, 2.1)
+      drawLane(player, currentRun, currentRun.frames.t.at(-1)!, opacity)
+      continue
+    }
     // Fade the start arch before the chase camera crosses it. Restore it from above.
     if (selected && (replay || mode === 'follow' || flight?.to === 'follow') && view.value === 'Chase')
       t.gateOpacity = 1 - T.MathUtils.smoothstep(progress, 0.1, 0.23)
     else if (!flight) t.gateOpacity = 1
     const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y, 1.35, 2.1))
-    t.built.animate?.(time, 0, 'island', opacity)
-    t.fx([shown], time, 1)
+    drawLane(t, shown, time, opacity)
   }
   audio.sync(elapsed, playing, 1)
   renderer.render(scene, camera)

@@ -1,3 +1,4 @@
+import { $ } from './shared'
 // The race server (server/arena.py on a Hugging Face Space): season board, a duck's runs,
 // entering a duck by link. `?arena=<url>` points the pages at another server.
 
@@ -32,10 +33,19 @@ export function arenaReplay(path: string) {
 export function isReplay(path: string) {
   if (path.includes('..')) return false
   if (/^replays\/[\w./-]+\.replay\.json$/.test(path)) return true
-  return path.startsWith(ARENA.href) && /^api\/replay\/[\w.-]+\/[\w.-]+\/\d+$/.test(path.slice(ARENA.href.length))
+  return (
+    path.startsWith(ARENA.href) && /^api\/replay\/[\w.-]+\/[\w.-]+\/\d+$/.test(path.slice(ARENA.href.length))
+  )
 }
 
-export type ArenaRun = { n: number; title?: string; outcome: string; points: number; time_s: number; replay: string }
+export type ArenaRun = {
+  n: number
+  title?: string
+  outcome: string
+  points: number
+  time_s: number
+  replay: string
+}
 
 /** One duck's live record and the runs finished so far. */
 export function duckRuns(id: string) {
@@ -50,4 +60,22 @@ export async function enterDuck(repo: string) {
     body: JSON.stringify({ repo }),
   })
   return duck.id
+}
+
+export function bindEntry(page: string) {
+  const form = $<HTMLFormElement>('enter')
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    const repo = $<HTMLInputElement>('duckRepo').value.trim()
+    const submit = form.querySelector('button')!
+    submit.disabled = true
+    $('enterStatus').textContent = 'Checking ' + repo + ' on Hugging Face…'
+    try {
+      const id = await enterDuck(repo)
+      location.href = page + '?id=' + encodeURIComponent(id) + location.search.replace(/^\?/, '&')
+    } catch (err) {
+      $('enterStatus').textContent = (err as Error).message
+      submit.disabled = false
+    }
+  }
 }

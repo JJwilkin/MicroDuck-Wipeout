@@ -34,7 +34,7 @@ export async function loadSeason(): Promise<Season | null> {
       for (const run of [d.best_run, d.worst_run]) if (run) run.replay = arenaReplay(run.replay)
     return live
   }
-  const r = await fetch('data/ducks.json', { cache: 'no-cache' })
+  const r = await fetch('/data/ducks.json', { cache: 'no-cache' })
   if (r.status === 404) return null
   if (!r.ok) throw Error('Unable to load standings')
   return r.json()
@@ -79,9 +79,9 @@ export function progress(d: Duck) {
   return d.status === 'racing' ? 'Racing · ' + d.progress.done + '/' + d.progress.total : d.status
 }
 
-function entry(d: Duck, sample: boolean) {
+export function entry(d: Duck, sample: boolean, base = '') {
   const link = element('a', '', 'entry')
-  link.href = profile(d.id)
+  link.href = base + profile(d.id)
   const name = element('span')
   name.append(element('strong', d.name), element('small', (d.house ? 'Reference · ' : '') + '@' + d.author))
   const score = element('span', '', 'points')

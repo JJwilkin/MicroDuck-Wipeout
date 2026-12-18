@@ -3,6 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <script>
+      const params = new URLSearchParams(location.search)
+      if (location.hash !== '#train' && !['watch', 'run', 'mine'].some((key) => params.has(key)))
+        location.replace('island/' + location.search + location.hash)
+    </script>
     <title>MicroDuck Wipeout · Pool Party Cup</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./pool.css" />

@@ -3,7 +3,7 @@
   src: url('../render/design/lilita-one.woff2');
   font-display: swap;
 }
-:root {
+:root, :host {
   --ink: #103654;
   --teal: #056469;
   --foam: #e6f5f6;

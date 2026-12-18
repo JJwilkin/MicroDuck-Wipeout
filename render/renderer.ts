@@ -74,7 +74,7 @@ export function trackingPoint(run: Replay, t: number, duck: number) {
   }
   return new T.Vector3(x / 21, course.deck.top_z + 0.12, -y / 21)
 }
-function clear(root: T.Group) {
+export function clear(root: T.Group) {
   const materials = new Set<T.Material>()
   root.traverse((o) => {
     if (o instanceof T.InstancedMesh) o.dispose()
