@@ -6,8 +6,10 @@ waiting for further prompts.
 1. Read `astra/AGENTS.md` and follow it for the whole run, including its reading list.
 2. Open `astra/TASKS.md`. Take the first task, top to bottom, whose status is `todo` and whose
    "Ready when" condition is true in the repository now. Check the condition yourself.
-3. Start from the latest default branch. If the task builds on a task that is `in review`,
-   branch from that task's branch instead and say so in the pull request.
+3. Start from the latest `main` and open the pull request against `main`. Never stack pull
+   requests (base one on another's branch): merging a stack in order lands only the first in
+   `main`. If the task needs a task that is still `in review`, leave it `todo`, pick another,
+   and come back once that one is merged.
 4. Set the task to `in progress`, then do it as its prompt file says, including the self-check
    on rendered video.
 5. Open one pull request for the task. In the same pull request set its status to

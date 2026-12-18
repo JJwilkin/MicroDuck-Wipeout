@@ -85,7 +85,8 @@ def main() -> None:
             course = Course.from_dict(courses[course_name])
             replays.append(record_replay(
                 course, load_pilot(pilot), seed, duck_id=f"{pilot}-s{seed}", label=pilot,
-                pilot_name=pilot, color=color, kind=courses[course_name]["kind"]))
+                pilot_name=pilot, color=color, kind=courses[course_name]["kind"],
+                title=courses[course_name].get("title")))
         replay = replays[0] if len(replays) == 1 else merge_replays(replays, fixture.get("ghosts", ()))
         write(name, replay, validator)
     for name, (pilot, color) in SKILL_FIXTURES.items():

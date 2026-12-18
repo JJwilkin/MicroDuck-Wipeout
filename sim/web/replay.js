@@ -11,7 +11,7 @@ const round = (v, digits) => +v.toFixed(digits)
 /** The course as a CourseSpec (contracts/course-spec.schema.json). */
 export function courseSpec(course) {
   return {
-    version: 1, name: course.name, ...(course.kind ? { kind: course.kind } : {}),
+    version: 1, name: course.name, ...(course.title ? { title: course.title } : {}), ...(course.kind ? { kind: course.kind } : {}),
     difficulty: course.difficulty, seed: course.seed,
     deck: { top_z: DECK_TOP, half_width: HALF, runup: RUNUP, runout: RUNOUT }, water_z: WATER_Z,
     segments: course.segments, finish_x: course.finish_x, time_limit_s: course.time_limit_s,

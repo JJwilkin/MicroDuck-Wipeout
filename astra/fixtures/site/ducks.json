@@ -1,0 +1,345 @@
+{
+ "version": 1,
+ "updated": "2026-12-20T18:00:00Z",
+ "season": {
+  "name": "Season 1",
+  "courses": 50,
+  "ends": "2027-01-31",
+  "baseline": "house/dodger-v2"
+ },
+ "ducks": [
+  {
+   "id": "house/dodger-v2",
+   "house": true,
+   "author": "jjwilkin",
+   "name": "Dodger v2",
+   "about": "Our reference duck: a scripted pilot on the stock skills, tuned by CMA-ES.",
+   "commit": "a40f095",
+   "senses": [
+    "body",
+    "course"
+   ],
+   "drives": "skills",
+   "status": "scored",
+   "progress": {
+    "done": 50,
+    "total": 50
+   },
+   "rejected_reason": null,
+   "rank": 2,
+   "points": 137.2,
+   "finished": 37,
+   "fell": 7,
+   "splashed": 6,
+   "timed_out": 0,
+   "weak_spots": [
+    {
+     "obstacle": "turntable",
+     "runs": 14,
+     "failed": 6
+    },
+    {
+     "obstacle": "steps",
+     "runs": 9,
+     "failed": 4
+    },
+    {
+     "obstacle": "swing_ball",
+     "runs": 15,
+     "failed": 3
+    }
+   ],
+   "best_run": {
+    "course": "course-d1-s124",
+    "title": "Up and Over",
+    "outcome": "finished",
+    "points": 170.0,
+    "replay": "replays/cup/dodge-v2/course-d1-s124.replay.json"
+   },
+   "worst_run": {
+    "course": "course-d2-s107",
+    "title": "Last Lap Lagoon",
+    "outcome": "splashed",
+    "points": 43.0,
+    "replay": "replays/cup/dodge-v2/course-d2-s107.replay.json"
+   },
+   "raced_at": "2026-12-20T09:00:00Z"
+  },
+  {
+   "id": "someone/microduck-zoomer",
+   "house": false,
+   "author": "someone",
+   "name": "Zoomer",
+   "about": "Camera-only duck trained end to end with PPO on HF Jobs.",
+   "commit": "3f9c2e1",
+   "senses": [
+    "camera",
+    "body"
+   ],
+   "drives": "joints",
+   "status": "scored",
+   "progress": {
+    "done": 50,
+    "total": 50
+   },
+   "rejected_reason": null,
+   "rank": 1,
+   "points": 142.3,
+   "finished": 41,
+   "fell": 5,
+   "splashed": 4,
+   "timed_out": 0,
+   "weak_spots": [
+    {
+     "obstacle": "sweeper",
+     "runs": 13,
+     "failed": 4
+    },
+    {
+     "obstacle": "beam",
+     "runs": 11,
+     "failed": 3
+    }
+   ],
+   "best_run": {
+    "course": "course-d1-s100",
+    "title": "Bounce House",
+    "outcome": "finished",
+    "points": 164.8,
+    "replay": "replays/cup/dodge-v2/course-d1-s100.replay.json"
+   },
+   "worst_run": {
+    "course": "course-d2-s101",
+    "title": "Wipeout Alley",
+    "outcome": "splashed",
+    "points": 59.0,
+    "replay": "replays/cup/dodge-v1/course-d2-s101.replay.json"
+   },
+   "raced_at": "2026-12-20T17:42:00Z"
+  },
+  {
+   "id": "another/terrain-trotter",
+   "house": false,
+   "author": "another",
+   "name": "Terrain Trotter",
+   "about": "Height map plus body, drives the stock skills.",
+   "commit": "81d0b4a",
+   "senses": [
+    "terrain",
+    "body"
+   ],
+   "drives": "skills",
+   "status": "scored",
+   "progress": {
+    "done": 50,
+    "total": 50
+   },
+   "rejected_reason": null,
+   "rank": 3,
+   "points": 96.4,
+   "finished": 19,
+   "fell": 20,
+   "splashed": 11,
+   "timed_out": 0,
+   "weak_spots": [
+    {
+     "obstacle": "sweeper",
+     "runs": 13,
+     "failed": 10
+    },
+    {
+     "obstacle": "swing_ball",
+     "runs": 15,
+     "failed": 9
+    },
+    {
+     "obstacle": "turntable",
+     "runs": 14,
+     "failed": 8
+    }
+   ],
+   "best_run": {
+    "course": "course-d1-s103",
+    "title": "Tightrope Terrace",
+    "outcome": "finished",
+    "points": 160.0,
+    "replay": "replays/cup/dodge-v1/course-d1-s103.replay.json"
+   },
+   "worst_run": {
+    "course": "course-d2-s122",
+    "title": "Rubble Rumble",
+    "outcome": "splashed",
+    "points": 21.0,
+    "replay": "replays/cup/centerline-v0/course-d2-s122.replay.json"
+   },
+   "raced_at": "2026-12-20T15:10:00Z"
+  },
+  {
+   "id": "house/straight-line",
+   "house": true,
+   "author": "jjwilkin",
+   "name": "Straight Line",
+   "about": "Walks the middle of the deck and never waits.",
+   "commit": "a40f095",
+   "senses": [
+    "body"
+   ],
+   "drives": "skills",
+   "status": "scored",
+   "progress": {
+    "done": 50,
+    "total": 50
+   },
+   "rejected_reason": null,
+   "rank": 4,
+   "points": 70.5,
+   "finished": 12,
+   "fell": 20,
+   "splashed": 18,
+   "timed_out": 0,
+   "weak_spots": [
+    {
+     "obstacle": "sweeper",
+     "runs": 13,
+     "failed": 12
+    },
+    {
+     "obstacle": "swing_ball",
+     "runs": 15,
+     "failed": 11
+    }
+   ],
+   "best_run": {
+    "course": "course-d1-s124",
+    "title": "Up and Over",
+    "outcome": "finished",
+    "points": 157.0,
+    "replay": "replays/cup/centerline-v0/course-d1-s124.replay.json"
+   },
+   "worst_run": {
+    "course": "course-d1-s109",
+    "title": "Slip 'n' Spin",
+    "outcome": "splashed",
+    "points": 36.0,
+    "replay": "replays/cup/centerline-v0/course-d1-s109.replay.json"
+   },
+   "raced_at": "2026-12-20T09:00:00Z"
+  },
+  {
+   "id": "newbie/duck-v3",
+   "house": false,
+   "author": "newbie",
+   "name": "Duck v3",
+   "about": "Course senses, joints, recurrent.",
+   "commit": "c0ffee1",
+   "senses": [
+    "course",
+    "body"
+   ],
+   "drives": "joints",
+   "status": "racing",
+   "progress": {
+    "done": 12,
+    "total": 50
+   },
+   "rejected_reason": null,
+   "rank": null,
+   "points": null,
+   "finished": null,
+   "fell": null,
+   "splashed": null,
+   "timed_out": null,
+   "weak_spots": [],
+   "best_run": null,
+   "worst_run": null,
+   "raced_at": null
+  },
+  {
+   "id": "newbie/duck-v4",
+   "house": false,
+   "author": "newbie",
+   "name": "Duck v4",
+   "about": "",
+   "commit": "d00d123",
+   "senses": [
+    "course",
+    "body"
+   ],
+   "drives": "joints",
+   "status": "checking",
+   "progress": {
+    "done": 0,
+    "total": 50
+   },
+   "rejected_reason": null,
+   "rank": null,
+   "points": null,
+   "finished": null,
+   "fell": null,
+   "splashed": null,
+   "timed_out": null,
+   "weak_spots": [],
+   "best_run": null,
+   "worst_run": null,
+   "raced_at": null
+  },
+  {
+   "id": "oops/broken-duck",
+   "house": false,
+   "author": "oops",
+   "name": "Broken Duck",
+   "about": "",
+   "commit": "bad0001",
+   "senses": [
+    "body"
+   ],
+   "drives": "joints",
+   "status": "rejected",
+   "progress": {
+    "done": 0,
+    "total": 50
+   },
+   "rejected_reason": "duck.onnx outputs 12 numbers on `joints`; a Microduck has 14 joints.",
+   "rank": null,
+   "points": null,
+   "finished": null,
+   "fell": null,
+   "splashed": null,
+   "timed_out": null,
+   "weak_spots": [],
+   "best_run": null,
+   "worst_run": null,
+   "raced_at": null
+  },
+  {
+   "id": "fresh/just-published",
+   "house": false,
+   "author": "fresh",
+   "name": "Just Published",
+   "about": "",
+   "commit": "0000abc",
+   "senses": [
+    "body",
+    "terrain"
+   ],
+   "drives": "skills",
+   "status": "found",
+   "progress": {
+    "done": 0,
+    "total": 50
+   },
+   "rejected_reason": null,
+   "rank": null,
+   "points": null,
+   "finished": null,
+   "fell": null,
+   "splashed": null,
+   "timed_out": null,
+   "weak_spots": [],
+   "best_run": null,
+   "worst_run": null,
+   "raced_at": null
+  }
+ ],
+ "_note": "Sample data for designing the site. Names, people and numbers are invented; replays point at real Pool Party Cup runs."
+}
