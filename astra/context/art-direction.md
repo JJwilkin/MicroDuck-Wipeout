@@ -31,3 +31,7 @@ A sunny summer game-show set built over a pool.
 Every world keeps the same obstacle silhouettes and readability rules and changes materials,
 set, sky, light and sound. Candidate worlds: pool party (default), night stadium, one wild
 card to be proposed in the art board run.
+
+World 2 is **Snow Peak**, a miniature mountain (`astra/context/snow-peak.md`). It also adds
+surfaces (rock, packed snow, powder, ice) whose grip differs, so surfaces must be as readable
+as silhouettes.
