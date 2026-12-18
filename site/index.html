@@ -3,105 +3,118 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>MicroDuck Wipeout</title>
+    <title>MicroDuck Wipeout · Pool Party Cup</title>
     <link rel="icon" href="data:," />
-    <style>
-      * { box-sizing: border-box; }
-      body {
-        margin: 0; background: #102337; color: #fff; font: 15px system-ui;
-        display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh;
-      }
-      header, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 2vw; }
-      header strong { font-size: 18px; margin-right: auto; }
-      header strong b, h2 b { color: #ffc432; }
-      nav a { color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 6px; }
-      nav a[aria-current] { background: #ffc432; color: #162638; font-weight: 600; }
-      #layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
-      #stage { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
-      #now { padding: 8px 12px; min-height: 2.6em; }
-      #now small { color: #9db3c8; display: block; }
-      #view { position: relative; min-height: 0; }
-      canvas { display: block; width: 100%; height: 100%; }
-      #controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; }
-      #controls input[type='range'] { flex: 1; accent-color: #ffc432; min-width: 120px; }
-      button, select, label.file {
-        font: inherit; padding: 6px 10px; border-radius: 6px; border: 0;
-        background: #254460; color: #fff; cursor: pointer;
-      }
-      button.main { background: #ffc432; color: #162638; min-width: 5.5em; font-weight: 600; }
-      output { font-variant-numeric: tabular-nums; min-width: 4.5em; }
-      aside { overflow: auto; background: #0c1c2c; padding: 12px; border-left: 1px solid #1d3650; }
-      h2 { font-size: 16px; margin: 6px 0 10px; }
-      .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-      .tabs button[aria-selected='true'] { background: #ffc432; color: #162638; }
-      table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-      th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #1d3650; }
-      th { color: #9db3c8; font-weight: 500; font-size: 13px; }
-      td.num, th.num { text-align: right; }
-      tr.build { cursor: pointer; }
-      tr.build:hover, tr.run:hover { background: #17304a; }
-      tr.run { cursor: pointer; font-size: 13px; color: #cfe0ef; }
-      tr.run td:first-child { padding-left: 18px; }
-      tr.playing { background: #23476a !important; }
-      .outcome-finished { color: #7ce8d9; }
-      .outcome-splashed, .outcome-fell { color: #ff9b85; }
-      .note { color: #9db3c8; font-size: 13px; line-height: 1.45; }
-      .reel { display: flex; flex-direction: column; gap: 6px; }
-      .reel button { text-align: left; background: #17304a; }
-      .reel button.playing { background: #23476a; outline: 2px solid #ffc432; }
-      footer { color: #9db3c8; font-size: 12px; border-top: 1px solid #1d3650; }
-      footer a { color: #cfe0ef; }
-      a.cta { display: inline-block; background: #ffc432; color: #162638; padding: 8px 14px; border-radius: 6px; text-decoration: none; font-weight: 600; }
-      @media (max-width: 860px) {
-        body { height: auto; }
-        #layout { grid-template-columns: 1fr; }
-        #view { height: 58vh; }
-        aside { border-left: 0; }
-      }
-    </style>
+    <link rel="stylesheet" href="./pool.css" />
   </head>
-  <body>
-    <header>
-      <strong>MicroDuck <b>Wipeout</b></strong>
-      <nav>
-        <a href="./" aria-current="page">Watch</a>
-        <a href="play/">Play</a>
-      </nav>
+  <body class="watch">
+    <header class="mast">
+      <div class="wrap">
+        <a class="brand" href="./"
+          ><img src="../render/design/pilot-0.webp" alt="" /><span>MicroDuck<b>Wipeout</b></span></a
+        >
+        <nav>
+          <a href="./" aria-current="page">Watch</a><a href="play/">Play</a
+          ><a href="island/" class="live">Live island</a>
+        </nav>
+
+        <input id="file" type="file" accept=".json,application/json" hidden />
+      </div>
     </header>
-    <div id="layout">
-      <section id="stage">
-        <div id="now">Loading the pool…</div>
-        <div id="view"><canvas tabindex="0" aria-label="Replay"></canvas></div>
-        <div id="controls">
-          <button class="main" id="play">Play</button>
-          <input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Seek" />
-          <output id="time">0.00 s</output>
-          <select id="camera" aria-label="Camera"></select>
-          <select id="speed" aria-label="Speed">
-            <option value="0.25">¼×</option><option value="0.5">½×</option>
-            <option value="1" selected>1×</option><option value="2">2×</option>
-          </select>
-          <button id="sound" aria-pressed="false">Sound off</button>
-          <button id="share" hidden>Copy link</button>
-          <label class="file">Open replay file<input id="file" type="file" accept=".json,application/json" hidden /></label>
+    <main class="wrap">
+      <section class="invite">
+        <div>
+          <small class="eyebrow">Robot obstacle challenge</small>
+          <h1>Can your duck beat <em id="leader">the leader</em>?</h1>
+          <p>Train a robot duck and publish your model on Hugging Face to compete.</p>
         </div>
+        <div class="actions">
+          <button id="train" class="gold">Train your duck <span>→</span></button
+          ><a class="drive" href="play/">Drive one yourself</a>
+        </div>
+        <img class="heroDuck" src="../render/design/pilot-0.webp" alt="" />
       </section>
-      <aside>
-        <div class="tabs" role="tablist">
-          <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button>
-          <button role="tab" data-tab="reel" aria-selected="false">Highlights</button>
-          <button role="tab" data-tab="you" aria-selected="false">Your runs</button>
-        </div>
-        <div id="tab-board"></div>
-        <div id="tab-reel" hidden></div>
-        <div id="tab-you" hidden></div>
-      </aside>
-    </div>
-    <footer>
-      <span>Every run here is real MuJoCo physics with the Microduck's servo model, recorded and replayed.</span>
-      <span>Microduck 3D model © <a href="https://github.com/pollen-robotics/microduck_rl">Pollen Robotics</a>, adapted, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Non-commercial.</span>
-      <a href="https://github.com/JJwilkin/MicroDuck-Wipeout">Source</a>
+      <div id="layout">
+        <section id="stage" class="card">
+          <div class="line">
+            <div>
+              <h2 id="now">Loading the pool…</h2>
+              <p id="obstacles"></p>
+            </div>
+            <a class="button" id="try" href="play/">Play course</a>
+          </div>
+          <div id="view"><canvas tabindex="0" aria-label="Replay"></canvas></div>
+          <div id="controls">
+            <div class="playback">
+              <button id="play" class="gold" aria-keyshortcuts="Space">Play</button>
+              <div class="timeline">
+                <input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Seek" />
+                <div id="markers" aria-hidden="true"></div>
+              </div>
+              <output id="time">0.00 s</output>
+              <select id="speed" aria-label="Speed">
+                <option value="0.25">¼×</option>
+                <option value="0.5">½×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
+            <div id="events" aria-label="Jump to an event"></div>
+            <div class="toolbar">
+              <div id="camera" role="group" aria-label="Camera"></div>
+              <button id="upload">Open replay</button
+              ><button id="sound" aria-pressed="false">Sound off</button
+              ><button id="share" hidden>Copy link</button>
+            </div>
+          </div>
+        </section>
+        <aside class="card">
+          <div class="tabs" role="tablist">
+            <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button
+            ><button role="tab" data-tab="reel" aria-selected="false">Highlights</button
+            ><button role="tab" data-tab="you" aria-selected="false">Your runs</button>
+          </div>
+          <div id="tab-board"></div>
+          <div id="tab-reel" hidden></div>
+          <div id="tab-you" hidden></div>
+        </aside>
+      </div>
+      <p id="notice" role="status"></p>
+    </main>
+    <footer class="wrap">
+      <span
+        >Recorded in MuJoCo · Microduck by
+        <a href="https://github.com/pollen-robotics/microduck_rl">Pollen Robotics</a>, adapted under
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</span
+      ><a href="https://github.com/JJwilkin/MicroDuck-Wipeout">Source code ↗</a>
     </footer>
+    <dialog id="training" aria-labelledby="trainTitle">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <small class="eyebrow">Competition preview</small>
+      <h2 id="trainTitle">Train your duck</h2>
+      <p>
+        Build a pilot for Pollen’s Microduck. Train with any method, then publish your model on Hugging Face
+        with the tag <code>microduck-wipeout</code>.
+      </p>
+      <p>
+        <strong>Ranked entries are coming soon.</strong> The training tools and automatic evaluation on hidden
+        courses are still in development.
+      </p>
+      <h3>Starter prompt</h3>
+      <pre id="prompt"></pre>
+      <div class="actions">
+        <button id="copyPrompt" class="gold">Copy prompt</button
+        ><a
+          class="button"
+          href="https://github.com/JJwilkin/MicroDuck-Wipeout/tree/main/starter"
+          target="_blank"
+          rel="noopener"
+          >Starter kit ↗</a
+        ><a href="https://huggingface.co/models?other=microduck-wipeout" target="_blank" rel="noopener"
+          >Hugging Face ↗</a
+        >
+      </div>
+    </dialog>
     <script type="module" src="./watch.ts"></script>
   </body>
 </html>
