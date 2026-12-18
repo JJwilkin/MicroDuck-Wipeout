@@ -8,6 +8,7 @@ You may edit only the Status and PR columns of this file.
 
 | # | Task | Prompt | Ready when | Status | PR |
 | --- | --- | --- | --- | --- | --- |
+| PERF | Keep the island responsive on slow machines (do this first) | `prompts/PERF-island.md` | Always | todo | |
 | 00 | Art board and three world concepts | `prompts/00-art-board.md` | Always | in review | [#4](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/4) |
 | G1 | Renderer shell | `prompts/G1-renderer.md` | `astra/fixtures/` holds at least one `*.replay.json` | in review | [#6](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/6) |
 | G2 | Duck materials, variants and gear meshes | `prompts/G2-duck.md` | G1 is `in review` or `done` | in review | [#7](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/7) |
