@@ -3,7 +3,7 @@ import type { Replay, World } from './types'
 const fixtures = import.meta.glob<Replay>('../astra/fixtures/*.replay.json', { import: 'default' })
 const packs = import.meta.glob<World>('../worlds/*/world.json', { import: 'default' })
 const params = new URLSearchParams(location.search)
-const world = await packs['../worlds/' + (params.get('world') ?? 'default') + '/world.json']()
+const world = await packs['../worlds/' + (params.get('world') ?? 'pool-party') + '/world.json']()
 const canvas = document.querySelector('canvas')!
 const app = await createRenderer(canvas, { world, forceWebGL: params.has('gl') })
 const select = document.querySelector<HTMLSelectElement>('#fixture')!,
@@ -47,5 +47,16 @@ else {
   }
   const t = Number(params.get('t'))
   if (Number.isFinite(t)) app.seek(t)
+  if (world.pool) {
+    const button = document.createElement('button')
+    button.textContent = 'Edges'
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      const show = button.getAttribute('aria-pressed') !== 'true'
+      button.setAttribute('aria-pressed', String(show))
+      app.showEdges(show)
+    }
+    document.querySelector('header')!.append(button)
+  }
   update()
 }

@@ -1,5 +1,6 @@
 import type defaults from '../worlds/default/world.json'
-export type World = typeof defaults
+import type pool from '../worlds/pool-party/world.json'
+export type World = typeof defaults & { pool?: typeof pool.pool }
 export type Segment = {
   type: Exclude<keyof World['skins'], 'start' | 'finish' | 'deck'>
   length: number

@@ -1,0 +1,14 @@
+{
+  "name": "Pool Party",
+  "description": "Foam pontoons, striped parasols and bright vinyl over a miniature pool.",
+  "sky": "#abe2fc",
+  "water": "#149fbf",
+  "lighting": { "sun": 2.45, "fill": 1.52 },
+  "skins": {
+    "deck": "#125189", "start": "#2ac7cf", "finish": "#ffbe1d",
+    "flat": "#dec9a9", "beam": "#ffdf90", "steps": "#ff493d", "ramp": "#fd7235",
+    "rubble": "#46b8b8", "slick": "#79daff", "bouncy": "#ff6354",
+    "turntable": "#2ac7cf", "sweeper": "#ff493d", "swing_ball": "#ff493d", "pusher": "#ff493d"
+  },
+  "pool":{"foam":"#f6fffc","splash":"#71e5ff","hit":"#ffbe1d","land":"#fff2da","finish":"#ff493d"}
+}

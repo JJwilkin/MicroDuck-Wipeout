@@ -34,3 +34,7 @@ view.dispose()
 The canvas needs a CSS size. Load validated v1 replays of the same course. The first replay supplies moving obstacle poses. Seeking redraws without dispatching events. For live input load the first sample, then append increasing times via `pushFrame({t, ducks, obstacles, skill, events})`. It extends that replay in place. Each duck row and the obstacle row are flat sequences of seven values per body in the recorded order.
 
 Rubble follows the platform's integer-seeded Python random stream in segment, x, y order. A ramp rises over the first third, holds level, then descends. Steps and slopes always return to deck height in CourseSpec v1.
+
+The viewer opens Pool Party by default. Use `?world=default` for the plain deck or `?fixture=hits-but-finishes&camera=side&t=3.5` for the ramp. **Edges** overlays the generated geometry in Pool Party. The follow cameras use a fixed viewing height and a centered 0.8 s window of recorded horizontal positions. Robot and obstacle poses still use only the adjacent frames.
+
+For short review clips run `pnpm render:fixtures --world pool-party --out ../worlds/pool-party/preview --short`. This captures three seconds around the first major event. Omit `--short` for full runs.
