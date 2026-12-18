@@ -67,20 +67,37 @@ try {
   )
   await page.click('#try')
 
-  await page.waitForSelector('#go:enabled')
+  const driver = page.locator('#driver')
+  const course = async () => {
+    await driver.locator('#go:enabled').waitFor()
+    return [
+      await page.evaluate(() => window.splashGame.sim.course.name),
+      await driver.locator('#courseTitle').textContent(),
+    ]
+  }
+  assert.deepEqual(await course(), ['course-d2-s101', 'Wipeout Alley'])
   assert.equal(
-    await page.locator('body').evaluate((body) => getComputedStyle(body).getPropertyValue('--ink').trim()),
+    await driver.evaluate((panel) => getComputedStyle(panel).getPropertyValue('--ink').trim()),
     '#103654',
   )
-  assert.deepEqual(
-    await page.evaluate(() => [
-      window.splashGame.sim.course.name,
-      document.querySelector('#courseTitle').textContent,
-    ]),
-    ['course-d2-s101', 'Wipeout Alley'],
-  )
-  await page.getByRole('link', { name: 'Live island' }).click()
+  await driver.locator('#map').click()
   await page.getByText('World 01 · Live local races', { exact: true }).waitFor()
+  const canvas = await page.locator('#ocean').elementHandle()
+  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await page.locator('#entries a').first().waitFor()
+  assert.equal(await page.locator('#seasonTitle').textContent(), 'Season 1 · Preview')
+  await page.click('#close')
+  await page.getByRole('button', { name: 'Course 1 · Spin Pier' }).click()
+  await page.getByRole('button', { name: 'Drive yourself' }).click()
+  assert.deepEqual(await course(), ['drill-turntable-d1', 'Spin Pier'])
+  await driver.locator('#go').click()
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => window.splashGame.frame.frames.t.at(-1) > 0.12)
+  await page.keyboard.up('w')
+  await driver.locator('#next').click()
+  await page.waitForFunction(() => window.splashGame.sim.course.name === 'drill-steps-d1')
+  assert.deepEqual(await course(), ['drill-steps-d1', 'Coral Steps'])
+  assert.equal(await canvas.evaluate((c) => c === document.querySelector('#ocean')), true)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

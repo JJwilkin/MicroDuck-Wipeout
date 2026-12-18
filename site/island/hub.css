@@ -1,0 +1,309 @@
+body[data-mode='drive'] :is(header, #controls, #status, #pins),
+body[data-mode='flight'] header {
+  display: none;
+}
+#driver {
+  position: fixed;
+  inset: 0;
+}
+#train {
+  pointer-events: auto;
+  background: var(--yellow);
+  color: var(--navy);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  border-radius: 12px;
+  min-height: 44px;
+  box-shadow: var(--shadow);
+}
+#train span {
+  font-size: 18px;
+}
+#roam,
+#go {
+  background: #113953ed;
+  color: white;
+}
+#go {
+  box-shadow: none;
+}
+#mission {
+  gap: 10px;
+}
+#board {
+  background: #fffefa;
+  padding-top: 0;
+}
+#board details {
+  border-top: 1px solid #badde2;
+  padding: 12px 0;
+  margin-top: 12px;
+}
+#board summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+#competition {
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+#board:not(.training) #standings {
+  order: -1;
+}
+#standings > a {
+  display: inline-block;
+  margin: 12px 0 0;
+}
+#registration {
+  padding: 16px;
+  border-radius: 16px;
+  background: #dff7f6;
+}
+#board #training {
+  padding: 0;
+  margin: 4px 0;
+  border: none;
+}
+#training summary {
+  color: var(--teal);
+}
+#prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.5 system-ui;
+  border-radius: 12px;
+  padding: 12px;
+  background: white;
+}
+#copyPrompt {
+  margin-right: 10px;
+  background: var(--navy);
+  color: white;
+}
+#board > .top {
+  position: sticky;
+  top: -1px;
+  background: #fffefa;
+  z-index: 1;
+  padding: 14px 0 8px;
+}
+#registration #enterStatus:empty {
+  margin: 0;
+}
+#registration small {
+  margin-bottom: 6px;
+}
+#competition p {
+  margin: 8px 0 14px;
+}
+#enter {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+#duckRepo {
+  flex: 1;
+  min-width: 0;
+  border-radius: 12px;
+  padding: 0 12px;
+  border: 2px solid #bedfe4;
+  font-size: 16px;
+  cursor: text;
+}
+#competition a {
+  color: var(--teal);
+  font-size: 14px;
+}
+#competition .entry {
+  display: grid;
+  grid-template-columns: 32px 36px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  border-top: 1px solid #c1e5ec;
+  padding: 10px 6px;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.entry:hover {
+  background: #fff2bd;
+}
+.entry .points {
+  text-align: right;
+  color: var(--teal);
+}
+.entry :not(.badges) > strong {
+  font: 19px Lilita;
+}
+.entry small {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #41627a;
+}
+.entry .avatar,
+.entry > b {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--mint);
+  overflow: hidden;
+}
+.entry [data-rank='1'] {
+  background: var(--yellow);
+}
+.entry .avatar {
+  background: var(--navy);
+  color: white;
+}
+.avatar img {
+  width: 100%;
+}
+.pending .avatar {
+  grid-column: 2;
+}
+.entry .badges {
+  grid-column: 3/-1;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.badges > * {
+  background: #d7f4ee;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: #06565a;
+  font: 750 11px system-ui;
+  text-transform: capitalize;
+}
+.badges strong {
+  background: #ece8ff;
+  color: #453579;
+}
+.badges strong:empty {
+  display: none;
+}
+@media (max-width: 1280px) {
+  #roam span {
+    display: none;
+  }
+  #roam {
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (max-width: 1080px) {
+  #scores span {
+    display: none;
+  }
+  #scores {
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  #train span {
+    display: none;
+  }
+  #train {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .island {
+    padding: 8px 10px;
+    font-size: 19px;
+  }
+}
+@media (max-width: 800px) {
+  #mission {
+    display: grid;
+    grid-template-columns: 1fr auto auto 1fr;
+    gap: 7px;
+    width: min(95vw, 430px);
+    text-align: center;
+  }
+  #brief {
+    grid-column: 2/4;
+    min-width: 0;
+  }
+  #go {
+    grid-column: 1/3;
+  }
+  #drive {
+    grid-column: 3/5;
+  }
+  #prev {
+    justify-self: start;
+  }
+  #next {
+    justify-self: end;
+  }
+  #train {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  #train span {
+    display: none;
+  }
+  .island {
+    font-size: 17px;
+    padding: 8px 10px;
+  }
+  .island small {
+    font-size: 9px;
+  }
+  #guide {
+    display: none;
+  }
+}
+@media (max-width: 445px) {
+  #registration {
+    padding: 12px;
+  }
+  #train {
+    position: fixed;
+    left: 12px;
+    top: 82px;
+  }
+  #mission {
+    grid-template-columns: 44px 1fr 1fr 44px;
+  }
+  #mission .gold {
+    padding: 0 4px;
+  }
+  #go span {
+    display: none;
+  }
+  #competition .entry {
+    grid-template-columns: 26px 32px minmax(0, 1fr) auto;
+    padding: 9px 0;
+  }
+  .entry > b {
+    width: 25px;
+    height: 25px;
+  }
+}
+body:has(#loading:not([hidden])) :is(#drive, #train, #competition) {
+  visibility: hidden;
+}
+@media (max-height: 540px) and (min-width: 580px) {
+  #mission {
+    display: flex;
+    width: max-content;
+    padding: 6px;
+  }
+  #brief {
+    min-width: 125px;
+  }
+  #mission .gold {
+    padding: 0 10px;
+  }
+}

@@ -99,15 +99,17 @@
         <h2>Island benchmark</h2>
         <button id="close" aria-label="Close">×</button>
       </div>
-      <p>
-        Live races are unranked. Choose a recorded pilot below or compare a downloaded run on the same course.
-        Local results are unverified.
-      </p>
-      <input type="file" accept=".json,application/json" id="runFile" hidden />
-      <button id="openRun">Open my run</button>
-      <p role="status" id="fileNotice"></p>
-      <div id="table"></div>
-      <div class="top"><span id="count"></span><button id="tour" class="gold">Tour all eight</button></div>
+      <div id="benchmark">
+        <p>
+          Live races are unranked. Choose a recorded pilot below or compare a downloaded run on the same
+          course. Local results are unverified.
+        </p>
+        <input type="file" accept=".json,application/json" id="runFile" hidden />
+        <button id="openRun">Open my run</button>
+        <p role="status" id="fileNotice"></p>
+        <div id="table"></div>
+        <div class="top"><span id="count"></span><button id="tour" class="gold">Tour all eight</button></div>
+      </div>
     </dialog>
     <div id="loading" role="status">Setting up the island…</div>
     <script type="module" src="./island.ts"></script>

@@ -1,1 +1,34 @@
-<!-- The Vite HTML transform mounts the same island as the standalone renderer. -->
+<!-- Added to the shared island scene by site-pages. -->
+<link rel="stylesheet" href="./hub.css" />
+<div id="driver" hidden></div>
+<button id="train" class="onMap" disabled>Train your duck <span>→</span></button>
+<button id="drive" class="gold" disabled>Drive yourself</button>
+<section id="competition">
+  <div id="registration">
+    <small>Hugging Face competition</small>
+    <h2>Can your duck beat the pool?</h2>
+    <details id="training">
+      <summary>Train a duck with a coding agent</summary>
+      <p>
+        Paste this prompt into your agent. It will train a pilot locally and publish the model to your
+        account.
+      </p>
+      <pre id="prompt"></pre>
+      <button id="copyPrompt">Copy prompt</button>
+      <a href="../train.html">Training guide ↗</a>
+    </details>
+    <p>Already trained a duck? Enter its public Hugging Face model link to race.</p>
+    <form id="enter">
+      <input id="duckRepo" aria-label="Your duck on Hugging Face" required placeholder="you/your-duck" />
+      <button class="gold">Race it</button>
+    </form>
+    <p id="enterStatus" role="status"></p>
+  </div>
+  <div id="standings">
+    <h2 id="seasonTitle">Duck standings</h2>
+    <p id="seasonNote" role="status">Loading scores…</p>
+    <div id="entries"></div>
+    <a href="../?watch">Pool Party Cup &amp; replays →</a>
+  </div>
+</section>
+<script type="module" src="./hub.ts"></script>

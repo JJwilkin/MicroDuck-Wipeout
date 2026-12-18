@@ -14,15 +14,16 @@ export default {
           if (!ctx.filename.endsWith('/island/index.html')) {
             let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
             if (ctx.filename.endsWith('/index.html'))
-              mast = mast.replace('href="./">Watch', 'href="./" aria-current="page">Watch')
+              mast = mast.replace('href="./?watch">Watch', 'href="./?watch" aria-current="page">Watch')
             return html.replace('<!-- mast -->', mast)
           }
           return readFileSync(new URL('../render/island/index.html', import.meta.url), 'utf8')
-            .replaceAll('"./island.', '"../../render/island/island.')
+            .replace('"./island.css"', '"../../render/island/island.css"')
+            .replace('<script type="module" src="./island.ts"></script>', html)
             .replace('"../design/', '"../../render/design/')
             .replace(
               '<div class="logo">',
-              '<a href="../" class="logo" style="pointer-events:auto;text-decoration:none">',
+              '<a href="../?watch" aria-label="Watch replays" class="logo" style="pointer-events:auto;text-decoration:none">',
             )
             .replace('</div>\n      <button id="back"', '</a>\n      <button id="back"')
         },
@@ -38,7 +39,7 @@ export default {
       output: {
         // Play is copied without Vite and links the shared stylesheet and logo directly.
         assetFileNames: (asset) =>
-          asset.names[0] === 'season.css'
+          asset.names[0] === 'pool.css'
             ? 'pool.css'
             : asset.names[0] === 'pilot-0.webp'
               ? 'pilot.webp'
