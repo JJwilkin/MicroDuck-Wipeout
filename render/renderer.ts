@@ -90,7 +90,7 @@ export function clear(root: T.Group) {
 }
 export async function createRenderer(
   canvas: HTMLCanvasElement,
-  { world, forceWebGL = false }: { world: World; forceWebGL?: boolean },
+  { world, forceWebGL = false, showHud = true }: { world: World; forceWebGL?: boolean; showHud?: boolean },
 ) {
   const summary = document.createElement('span')
   summary.style.cssText = 'position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden'
@@ -99,7 +99,7 @@ export async function createRenderer(
   const overlay = document.createElement('canvas')
   overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;width:100%;height:100%'
   overlay.setAttribute('aria-hidden', 'true')
-  canvas.after(overlay)
+  if (showHud) canvas.after(overlay)
   const context = overlay.getContext('2d')!
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL })
   const [makeDuck] = await Promise.all([loadDuck(), renderer.init()])
@@ -143,6 +143,7 @@ export async function createRenderer(
       focus.value = orbit.getDistance()
       photo.render()
     } else display.render()
+    if (!showHud) return
     context.clearRect(0, 0, overlay.width, overlay.height)
     if (mode !== 'photo' && runs.length) {
       const ended = time >= duration

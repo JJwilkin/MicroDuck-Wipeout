@@ -141,17 +141,26 @@ try {
   const studio = page.frameLocator('#workspace iframe')
   await studio.locator('#camera button[aria-pressed=true]').waitFor({ timeout: 60000 })
   await studio.getByRole('button', { name: 'chase', exact: true }).click()
+  assert.equal(await studio.locator('#camera [aria-pressed=true]').textContent(), 'chase')
   await page.click('#dock #scores')
   await page.click('#dock #replays')
+  const tv = page.frameLocator('#workspace iframe[data-keep=replays]')
+  const clip = () => tv.locator('#badge span, #pilot, #course').allTextContents()
+  await tv.locator('#full').waitFor({ timeout: 60000 })
+  assert.deepEqual(await clip(), ['Wipeout', 'Straight Line', 'Swing Ball · Fell at 5.24 s'])
+  // Without an arena, the reel must still advance to a different duck and a finish.
+  await tv.getByText('Flat sprint · Finished in 4.56 s', { exact: true }).waitFor({ timeout: 30000 })
+  await tv.getByRole('button', { name: 'Pause', exact: true }).click()
+  assert.deepEqual(await clip(), ['Fast finish', 'Scripted', 'Flat sprint · Finished in 4.56 s'])
+  await tv.locator('#full').click()
+  await page.frameLocator('#workspace iframe:not([hidden])').locator('#view canvas').first().waitFor()
+  await page.getByRole('button', { name: 'Back to Duck TV' }).click()
+  await tv.getByRole('button', { name: 'Play', exact: true }).waitFor()
   assert.deepEqual(
-    await page.evaluate(() => ({
-      tab: document.querySelector('#dock [aria-current]')?.id,
-      title: document.querySelector('#panelTitle').textContent,
-      camera: document
-        .querySelector('#workspace iframe:not([hidden])')
-        .contentDocument.querySelector('#camera [aria-pressed=true]').textContent,
-    })),
-    { tab: 'replays', title: 'Replay Studio', camera: 'chase' },
+    await page
+      .locator('#dock [aria-current], #panelTitle')
+      .evaluateAll((nodes) => nodes.map((n) => (n.id === 'panelTitle' ? n.textContent : n.id))),
+    ['Duck TV', 'replays'],
   )
   await page.click('#worldTab')
   await page.locator('#workspace iframe').waitFor({ state: 'hidden' })

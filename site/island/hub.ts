@@ -121,7 +121,6 @@ function returnWorld() {
   syncDock()
 }
 $('worldTab').onclick = $('returnWorld').onclick = returnWorld
-$('returnPanel').onclick = () => workspace.close()
 
 // Keep drafts and the current replay when changing tabs. The live tracker
 // polls continuously, so only mount it while the visitor is looking at it.
@@ -138,22 +137,28 @@ workspace.onclose = () => {
 function showTool(url: URL, direct = false) {
   if (arena) url.searchParams.set('arena', arena)
   const tab = pages.find((button) => new URL(button.dataset.page!, location.href).pathname === url.pathname)
-  const id = tab?.id ?? (url.pathname.endsWith('/train.html') ? 'trainingTab' : 'scores')
+  const studio = url.pathname === new URL('../', location.href).pathname
+  const id = tab?.id ?? (studio ? 'replays' : url.pathname.endsWith('/train.html') ? 'trainingTab' : 'scores')
+  const fromTV = studio && !!workspace.querySelector('iframe[data-keep="replays"]:not([hidden])')
   const back = $('returnPanel')
-  back.hidden = direct || (!board.open && !duckPicker.open && !driving())
-  back.title = 'Back to ' + (duckPicker.open ? 'ducks' : board.open ? heading.textContent : 'your run')
+  back.hidden = direct || (!fromTV && !board.open && !duckPicker.open && !driving())
+  back.onclick = () => (fromTV ? $('replays').click() : workspace.close())
+  back.title =
+    'Back to ' +
+    (fromTV ? 'Duck TV' : duckPicker.open ? 'ducks' : board.open ? heading.textContent : 'your run')
   back.setAttribute('aria-label', back.title)
   if (direct) {
     duckPicker.close()
     board.close()
   }
   const previous = tab && workspace.querySelector<HTMLIFrameElement>('iframe[data-keep="' + id + '"]')
-  const reuse = previous && (direct || (id !== 'replays' && previous.src === url.href))
+  const reuse = previous && (direct || previous.src === url.href)
   hidePage()
   const title = $('panelTitle')
   workspace.dataset.tab = id
   if (reuse) {
     previous.hidden = false
+    previous.contentWindow?.dispatchEvent(new Event('resume'))
     title.textContent = previous.title
   } else {
     previous?.remove()
