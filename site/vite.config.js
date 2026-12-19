@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 
 // tools/build_site.sh adds Play and the Cup recordings after Vite finishes.
 export default {
@@ -17,6 +18,21 @@ export default {
     },
   },
   plugins: [
+    {
+      // Static Spaces serve large WASM files uncompressed. Ship the pilot engine at ~3.8 MB.
+      name: 'compress-pilot-runtime',
+      apply: 'build',
+      enforce: 'pre',
+      load(id) {
+        if (!id.endsWith('/ort-wasm-simd-threaded.wasm?url')) return
+        const ref = this.emitFile({
+          type: 'asset',
+          name: 'pilot-runtime.gz',
+          source: gzipSync(readFileSync(id.split('?')[0]), { level: 9 }),
+        })
+        return 'export default import.meta.ROLLUP_FILE_URL_' + ref
+      },
+    },
     {
       name: 'site-pages',
       transformIndexHtml: {

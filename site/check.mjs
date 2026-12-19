@@ -93,8 +93,16 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'Reset Pool Party Island view' }).click()
   const islandURL = page.url()
-  // Start a real local network and keep it in control on the next world's lanes.
+  // A failed download must leave Trail selected. Retry once and reuse the engine in Snow Peak.
+  let downloads = 0
+  await page.route('**/pilot-runtime-*.gz', (route) =>
+    ++downloads === 1 ? route.fulfill({ status: 503 }) : route.continue(),
+  )
   await page.click('#swapDuck')
+  await page.click('[data-list="pilots"]')
+  await page.getByRole('button', { name: 'Watch Course Pilot', exact: true }).click()
+  await page.getByText('Could not load the pilot engine. Tap a pilot to retry.', { exact: true }).waitFor()
+  assert.equal(await page.textContent('#activeDuck'), 'Trail')
   await page.click('[data-list="mine"]')
   await page.setInputFiles('#modelFiles', [
     'starter/examples/course-pilot/manifest.json',
@@ -105,6 +113,7 @@ try {
   await page.click('#visitPeak')
   await page.getByText('World 02 · Live local races', { exact: true }).waitFor({ timeout: 90000 })
   await page.getByRole('button', { name: 'Switch pilot Course Pilot', exact: true }).waitFor()
+  assert.equal(downloads, 2)
   assert.deepEqual(await page.locator('#world, #worldName, #activeDuck').allTextContents(), [
     'World 02 · Live local races',
     'Snow Peak',

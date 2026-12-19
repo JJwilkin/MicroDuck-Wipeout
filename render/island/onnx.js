@@ -1,8 +1,7 @@
 // Loaded only by the local exhibition worker when a network is picked.
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm'
-import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 
-export async function loadNetwork({ manifest, weights }) {
+export async function loadNetwork({ manifest, weights, runtime }) {
   const { version, drives, senses, memory = 0, gear = [] } = manifest?.wipeout ?? {}
   if (
     ![1, 2].includes(version) ||
@@ -26,7 +25,7 @@ export async function loadNetwork({ manifest, weights }) {
   if (senses.some((s) => !['course', 'body', 'terrain', 'surface'].includes(s)))
     throw Error('Unknown model input.')
   env.wasm.numThreads = 1
-  env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href }
+  env.wasm.wasmBinary = await runtime.arrayBuffer()
   const session = await InferenceSession.create(new Uint8Array(weights), {
     executionProviders: ['wasm'],
   }).catch(() => {
