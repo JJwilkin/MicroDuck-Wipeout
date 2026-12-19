@@ -1,0 +1,14 @@
+{
+  "name": "Snow Peak",
+  "description": "Eight alpine trails from the gondola station to the summit. Bluebird Club by day, Lantern Vale by night.",
+  "sky": "#97d9ff",
+  "water": "#daeaff",
+  "lighting": { "sun": 2.05, "fill": 1.38 },
+  "skins": {
+    "deck": "#133653", "start": "#f7472c", "finish": "#ffbd35",
+    "flat": "#8d91a4", "beam": "#d4eeff", "steps": "#91bdda", "ramp": "#c2e2f7",
+    "rubble": "#cbe2f7", "slick": "#159ae2", "bouncy": "#fb6154",
+    "turntable": "#25b3ca", "sweeper": "#f7472c", "swing_ball": "#f7472c", "pusher": "#f7472c"
+  },
+  "snow": { "packed": "#e3f3ff", "splash": "#dbefff", "hit": "#ffbc35", "land": "#f5fbff", "finish": "#ed3625" }
+}

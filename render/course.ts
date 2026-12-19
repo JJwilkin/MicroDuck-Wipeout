@@ -24,7 +24,7 @@ export function elevation(c: Course, x = c.finish_x) {
 export function course(root: T.Group, c: Course, world: World, islandGate?: string) {
   const { top_z: top, half_width: w, runup, runout } = c.deck
   let z = top
-  const ice = '#359cf6'
+  const ice = world.snow ? world.skins.slick : '#359cf6'
   const s = world.skins,
     white = '#ffffff',
     random = rubble(c.seed)
@@ -112,7 +112,12 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
         ).rotation.y = -angle
       }
     }
-    if (color === s.slick) {
+    if (world.snow && color === world.snow.packed) {
+      // Thin parallel grooming grooves distinguish compacted snow from rock.
+      for (let v = 0.018; v < width - 0.016; v += 0.024)
+        for (const sign of [-1, 1]) paint(x, v * sign, l, 0.003, '#bdd8ed')
+    }
+    if (color === s.slick && !world.snow) {
       for (let j = 1; j < 6; j++) paint(x - l / 2 + (l * j) / 6, 0, 0.006, width, white, 0.51)
     } else if (color === ice) {
       for (let j = 1; j < 6; j++) {
@@ -125,15 +130,16 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
         for (const d of [-1, 1]) paint(x - l / 2 + (l * i) / 5, d * 0.036, 0.012, 0.082, white, d * 0.49)
     }
   }
-  const water = islandGate
-    ? null
-    : part(new T.PlaneGeometry(c.finish_x + 30, 30), world.water, c.finish_x / 2, 0, c.water_z)
+  const water =
+    islandGate || world.snow
+      ? null
+      : part(new T.PlaneGeometry(c.finish_x + 30, 30), world.water, c.finish_x / 2, 0, c.water_z)
   if (water) water.castShadow = false
   deck((runup - 0.2) / 2, runup + 0.2)
   function line(x: number) {
     const color = x ? s.finish : s.start
     box(x, 0, z + 0.0003, 0.016, 2 * w, 0.0004, color)
-    if (world.pool) return
+    if (world.pool || world.snow) return
     const y = w + 0.075
     box(x, y, z + 0.18, 0.036, 0.038, 0.46, s.deck, root, 0.006)
     box(x, y, z + 0.35, 0.044, 0.046, 0.11, color, root, 0.008)
@@ -147,7 +153,12 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
     const icy = surface !== undefined && surface.friction < 0.3
     const color = icy ? ice : type === 'slope' ? s.ramp : type === 'gap' ? s.finish : s[type]
     if (type !== 'turntable' && type !== 'gap') {
-      const tint = icy || type === 'slope' || type === 'slick' || type === 'beam' ? color : s.flat
+      const packed = world.snow && surface && surface.friction < 0.8 && !icy && type !== 'slick'
+      const tint = packed
+        ? world.snow!.packed
+        : icy || type === 'slope' || type === 'slick' || type === 'beam'
+          ? color
+          : s.flat
       deck(
         x,
         l,
@@ -301,7 +312,7 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
   deck(c.finish_x + runout / 2, runout)
   line(c.finish_x)
   const overlay = new T.Group()
-  if (world.pool && !islandGate) {
+  if ((world.pool || world.snow) && !islandGate) {
     const lines = new T.LineBasicMaterial({
       color: 0x152038,
       depthTest: false,

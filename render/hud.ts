@@ -44,7 +44,10 @@ export function hud(
   if (ended && run.results?.length) {
     const rows = run.results.map((r, i) => {
       const name = ducks[i]?.label ?? ducks[i]?.id ?? '—'
-      const outcome = String(r.outcome ?? '—').replaceAll('_', ' ')
+      const outcome =
+        course.world === 'snow-peak' && r.outcome === 'splashed'
+          ? 'dropped'
+          : String(r.outcome ?? '—').replaceAll('_', ' ')
       const seconds = r.finish_time_s ?? r.duration_s
       return [
         name + ' · ' + outcome,

@@ -148,7 +148,7 @@ else {
     fx.add(new Option(label, level))
   fx.onchange = () => app.setEffects(fx.value === 'shake' ? 1 : +fx.value, fx.value === 'shake')
   tools.append(fx)
-  if (world.pool) {
+  if (world.pool || world.snow) {
     const button = document.createElement('button')
     button.textContent = 'Edges'
     button.setAttribute('aria-pressed', 'false')

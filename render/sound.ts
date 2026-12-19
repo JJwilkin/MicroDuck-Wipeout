@@ -1,6 +1,7 @@
+import { slidingFoot } from './snow'
 import type { Replay, World } from './types'
 
-const files = import.meta.glob<string>('../worlds/pool-party/audio/*.wav', {
+const files = import.meta.glob<string>('../worlds/*/audio/*.wav', {
   query: '?url',
   import: 'default',
   eager: true,
@@ -8,12 +9,14 @@ const files = import.meta.glob<string>('../worlds/pool-party/audio/*.wav', {
 const rate = 24000
 // The viewer and the MP4 exporter share the same event timeline.
 export async function mix(run: Replay, world: World) {
+  const snow = run.course.world === 'snow-peak' || !!world.snow
   const length = run.frames.t.at(-1)! + 0.85
   const ctx = new OfflineAudioContext(2, Math.ceil(rate * length), rate)
   const buffers = new Map<string, AudioBuffer>()
   const clips = { ...files, chirp: import.meta.env.BASE_URL + 'duck/chirp.wav' }
   await Promise.all(
     Object.entries(clips).map(async ([path, url]) => {
+      if (!snow && path.startsWith('../worlds/snow-peak/')) return
       const response = await fetch(url)
       if (!response.ok) throw Error('Missing audio ' + path)
       buffers.set(
@@ -35,8 +38,20 @@ export async function mix(run: Replay, world: World) {
   }
   const out = ctx.createDynamicsCompressor()
   out.connect(ctx.destination)
-  cue('ambience', 0, world.pool ? 0.44 : 0.26, world.pool ? 1 : 0.8, true).connect(out)
-  if (world.pool) {
+  if (snow) {
+    cue('wind', 0, 0.47, 1, true).connect(out)
+    run.ducks.forEach((duck, d) => {
+      if (duck.ghost) return
+      let last = -1
+      run.frames.t.forEach((t, f) => {
+        if (t - last > 0.17 && slidingFoot(run, d, f)) {
+          cue('skid', t, 0.37, 0.94 + 0.08 * Math.sin(f)).connect(out)
+          last = t
+        }
+      })
+    })
+  } else cue('ambience', 0, world.pool ? 0.44 : 0.26, world.pool ? 1 : 0.8, true).connect(out)
+  if (world.pool && !snow) {
     // Low crowd wash and air on separate pitches.
     cue('ambience', 0, 0.27, 1.6, true).connect(out)
     cue('ambience', 0, 0.22, 0.54, true).connect(out)
@@ -89,6 +104,10 @@ export async function mix(run: Replay, world: World) {
         starts.add(e.t)
         break
       case 'splash':
+        if (snow) {
+          cue('crunch', e.t, 0.89, 0.43).connect(out)
+          break
+        }
         cue('splash', e.t, 0.28 + Math.min(speed, 2) * 0.21, 0.84).connect(out)
         // Stagger short upward glissandi for bubbles returning to the surface.
         for (let i = 0; i < 13; i++) {
@@ -115,7 +134,7 @@ export async function mix(run: Replay, world: World) {
         ).connect(out)
         break
       case 'land':
-        cue('land', e.t, 0.66).connect(out)
+        cue(snow ? 'crunch' : 'land', e.t, 0.66).connect(out)
         break
       case 'finish':
         cue('finish', e.t, 0.89).connect(out)
@@ -124,6 +143,10 @@ export async function mix(run: Replay, world: World) {
         cue('start', e.t, 0.65, 0.52).connect(out)
         break
       case 'fall':
+        if (snow) {
+          cue('crunch', e.t, 0.82, 0.78).connect(out)
+          break
+        }
       case 'jump':
         cue('chirp', e.t, 0.58, e.type === 'jump' ? 1.22 : 0.82).connect(out)
         break

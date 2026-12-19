@@ -22,7 +22,9 @@
         <span>MicroDuck<b>Wipeout</b></span>
       </button>
       <button id="back" class="onRun">← Map</button>
-      <div class="island"><small id="world">World 01 · Starting races</small>Pool Party Island</div>
+      <div class="island">
+        <small id="world">World 01 · Starting races</small><span id="worldName">Pool Party Island</span>
+      </div>
       <div id="tools">
         <button id="roam" aria-label="Free camera" title="Free camera (F)">
           <svg viewBox="0 0 24 24"><path d="M3 5h12v14H3zM15 10l6-4v12l-6-4" /></svg><span>Free camera</span>
@@ -47,19 +49,13 @@
         <path d="M7 28v-6q0-4 4-4h18q4 0 4 4v6Z" fill="#b5edff" />
         <path d="M20 18v10" />
       </svg>
-      <span><small>World 02 · Preview</small>Snow Peak</span> →
+      <span><small id="otherWorld">World 02</small><span id="otherName">Snow Peak</span></span> →
     </button>
-    <section class="panel" id="preview" aria-label="Snow Peak lighting">
-      <div>
-        <small>World 02 · Preview</small>
-        <h2>Snow Peak</h2>
-        Drag to orbit · Racing coming soon
-      </div>
-      <div id="lighting">
-        <button id="day" aria-pressed="true"><small>Day</small>Bluebird Club</button>
-        <button id="night" aria-pressed="false"><small>Night</small>Lantern Vale</button>
-      </div>
-    </section>
+    <button id="skipTrip" hidden>Skip trip →</button>
+    <div class="onMap" id="lighting" role="group" aria-label="Snow Peak lighting">
+      <button id="day" aria-pressed="true"><small>Day</small>Bluebird Club</button>
+      <button id="night" aria-pressed="false"><small>Night</small>Lantern Vale</button>
+    </div>
     <div id="navigation" class="onMap">
       <button id="plus" aria-label="Zoom in">+</button>
       <button id="minus" aria-label="Zoom out">−</button>

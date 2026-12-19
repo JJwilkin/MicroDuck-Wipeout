@@ -61,7 +61,8 @@ export function pool(
   finishRise: number,
   islandGate?: string,
 ) {
-  const { skins: s, pool: theme } = world
+  const { skins: s } = world
+  const theme = world.pool ?? world.snow
   if (!theme) return
   const time = water && poolWater(water, world)
   const tau = 2 * Math.PI,
@@ -154,10 +155,10 @@ export function pool(
     }
     return { x, gate }
   })
-  const rings = [...bodies.values()].map((body) => {
+  const rings = (world.pool ? [...bodies.values()] : []).map((body) => {
     const ring = new T.Mesh(
       new T.RingGeometry(0.08, 0.083, 48),
-      new T.MeshBasicMaterial({ color: theme.foam, transparent: true, depthWrite: false }),
+      new T.MeshBasicMaterial({ color: world.pool!.foam, transparent: true, depthWrite: false }),
     )
     root.add(ring)
     return { body, ring }

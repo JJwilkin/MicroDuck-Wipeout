@@ -10,7 +10,8 @@ import { loadDuck } from '../duck'
 import { soundtrack } from '../sound'
 import type { Replay, Frame } from '../types'
 import world from '../../worlds/pool-party/world.json'
-import { snowPeak } from './peak'
+import winter from '../../worlds/snow-peak/world.json'
+import { snowPeak, peakX, peakY, trails } from './peak'
 import { resort } from './resort'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
@@ -31,8 +32,16 @@ const config = [
 ] as const
 const paths = import.meta.glob<Replay>('../../astra/fixtures/*.replay.json', { import: 'default' })
 const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: location.search.includes('gl') })
-const [runs] = await Promise.all([
+const params = new URLSearchParams(location.search)
+const loadTrails = () =>
+  Promise.all(trails.map(([file]) => paths['../../astra/fixtures/' + file + '.replay.json']()))
+const initialSnow =
+  params.has('drive') && params.get('drive')
+    ? trails.some(([id]) => id === params.get('drive'))
+    : params.get('world') === 'snow-peak'
+const [poolRuns, initialRuns] = await Promise.all([
   Promise.all(config.map(([file]) => paths['../../astra/fixtures/' + file + '.replay.json']())),
+  initialSnow ? loadTrails() : undefined,
   renderer.init(),
 ])
 // On software WebGL a queue of just a few frames can block input for seconds.
@@ -51,17 +60,17 @@ renderer.toneMapping = T.NeutralToneMapping
 renderer.toneMappingExposure = 1.08
 // Clip foreground posts as the chase camera passes under a gate.
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(44, 1, 0.38, 60)
+  camera = new T.PerspectiveCamera(44, 1, 0.38, 100)
 const root = new T.Group()
 root.rotation.x = -Math.PI / 2
 scene.background = new T.Color('#a9e4fc')
-const haze = new T.Fog('#a9e4fc', 17, 28)
+const haze = new T.Fog('#a9e4fc', 16, 54)
 scene.fog = haze
 const sun = new T.DirectionalLight('#fff3dd', world.lighting.sun)
 sun.position.set(-4, 8, 4)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
-Object.assign(sun.shadow.camera, { left: -7, right: 7, bottom: -7, top: 7, near: 0.2, far: 21 })
+Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9, near: 0.2, far: 25 })
 sun.shadow.normalBias = 0.002
 sun.shadow.bias = -0.00018
 const fill = new T.HemisphereLight(0xfffcf8, 0xffe9ce, world.lighting.fill)
@@ -79,7 +88,7 @@ const audio = soundtrack(world)
 const pilot = (r: Replay) =>
   ({ 'dodge-v1': 'Dodger v1', 'dodge-v2': 'Dodger v2', 'centerline-v0': 'Straight Line' })[
     r.ducks[0].label ?? ''
-  ] ?? 'Pilot'
+  ] ?? (r.course.world === 'snow-peak' ? 'Trail' : 'Pilot')
 const number = (i: number) => String(i + 1).padStart(2, '0')
 // Merge only immutable deck pieces. Moving supports keep the transforms driven by Replay.
 function batch(group: T.Group) {
@@ -99,19 +108,21 @@ function batch(group: T.Group) {
   }
 }
 function buildLane(run: Replay, i: number, title: string) {
-  const [, , x, y, rotation] = config[i]
+  const snow = run.course.world === 'snow-peak'
+  const [, , x, y, rotation, height = 0] = snow ? trails[i] : config[i]
+  const pack = snow ? winter : world
   const group = new T.Group()
-  group.position.set(x, y, 0)
+  group.position.set(x + (snow ? peakX : 0), y + (snow ? peakY : 0), height)
   group.rotation.z = rotation
   root.add(group)
-  const built = course(group, run.course, world, title)
+  const built = course(group, run.course, pack, title)
   batch(group)
   const obstacles = run.obstacles.map((key) => built.bodies.get(key)!)
   const ducks = makeDuck(run.ducks[0])
   const runner = new T.Group()
   runner.add(...ducks)
   group.add(runner)
-  return { group, obstacles, ducks, runner, built, fx: effects(group, world) }
+  return { group, obstacles, ducks, runner, built, fx: effects(group, pack) }
 }
 
 function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number, opacity: number) {
@@ -124,49 +135,78 @@ function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number,
   lane.fx([run], time, 1)
 }
 
-const tracks = config.map(([, name, x, y, rotation], i) => {
-  const entries = runs[i].ducks.flatMap((d, j) => {
-    if (d.ghost) return []
-    const run = lane(runs[i], j)
-    return [{ run, label: pilot(run) }]
+function makeTracks(runs: Replay[]) {
+  return runs.map((original, i) => {
+    const [, name, , , rotation] = original.course.world === 'snow-peak' ? trails[i] : config[i]
+    const entries = original.ducks.flatMap((d, j) => {
+      if (d.ghost) return []
+      const run = lane(original, j)
+      return [{ run, label: pilot(run) }]
+    })
+    const { run, label } = entries[0]
+    const laneView = buildLane(run, i, number(i) + ' · ' + name.toUpperCase())
+    const { x, y, z } = laneView.group.position
+    function point(distance: number) {
+      return new T.Vector3(x + distance * Math.cos(rotation), y + distance * Math.sin(rotation), z)
+    }
+    const pin = document.createElement('button')
+    pin.className = 'pin'
+    pin.textContent = String(i + 1)
+    pin.setAttribute('aria-label', 'Course ' + (i + 1) + ' · ' + name)
+    pin.onclick = () => (i === index ? watch(i) : choose(i))
+
+    const anchor = point(-0.16)
+    const location = new T.Vector3(anchor.x, z + 0.54, -anchor.y)
+    const offset = new T.Vector3(x, z, -y)
+    const end = run.frames.t.at(-1)!
+    return {
+      entries,
+      surface: laneView.group.children.filter((c) => c instanceof T.Mesh && !(c instanceof T.InstancedMesh)),
+      ...laneView,
+      run,
+      name,
+      point,
+      location,
+      offset,
+      rotation,
+      pin,
+      end,
+      label,
+      gateOpacity: 1,
+      time: 0,
+      heat: 0,
+      received: 0,
+      feed: undefined as Replay | undefined,
+    }
   })
-  const { run, label } = entries[0]
-  const laneView = buildLane(run, i, number(i) + ' · ' + name.toUpperCase())
-  function point(distance: number) {
-    return new T.Vector3(x + distance * Math.cos(rotation), y + distance * Math.sin(rotation), 0)
+}
+const poolTracks = makeTracks(poolRuns)
+let snowTracks = initialRuns && makeTracks(initialRuns)
+export async function prepareTrails() {
+  if (!snowTracks) {
+    const loaded = await loadTrails()
+    if (!snowTracks) {
+      snowTracks = makeTracks(loaded)
+      snowTracks.forEach((t) => (t.group.visible = false))
+    }
   }
-  const pin = document.createElement('button')
-  pin.className = 'pin'
-  pin.textContent = String(i + 1)
-  pin.setAttribute('aria-label', 'Course ' + (i + 1) + ' · ' + name)
-  pin.onclick = () => (i === index ? watch(i) : choose(i))
-  $('pins').append(pin)
-  const anchor = point(-0.16)
-  const location = new T.Vector3(anchor.x, 0.54, -anchor.y)
-  const offset = new T.Vector3(x, 0, -y)
-  const end = run.frames.t.at(-1)!
-  return {
-    entries,
-    ...laneView,
-    run,
-    name,
-    point,
-    location,
-    offset,
-    rotation,
-    pin,
-    end,
-    label,
-    gateOpacity: 1,
-    time: 0,
-    heat: 0,
-    received: 0,
-    feed: undefined as Replay | undefined,
-  }
-})
-const courseKey = ({ version, deck, segments, water_z, finish_x, time_limit_s, seed }: Replay['course']) =>
+}
+let snow = false,
+  tracks = poolTracks
+const worldLabel = () => (snow ? 'World 02' : 'World 01')
+const courseKey = ({
+  version,
+  world,
+  deck,
+  segments,
+  water_z,
+  finish_x,
+  time_limit_s,
+  seed,
+}: Replay['course']) =>
   JSON.stringify([
     version,
+    world ?? 'pool-party',
     deck.top_z,
     deck.half_width,
     deck.runup,
@@ -187,14 +227,20 @@ const courseKey = ({ version, deck, segments, water_z, finish_x, time_limit_s, s
   ])
 
 let demo = false
+let races: Worker | undefined
 function localRaces() {
+  races?.terminate()
+  demo = false
+  for (const t of tracks) t.feed = undefined
+  $('world').textContent = worldLabel() + ' · Starting races'
   const worker = new Worker(new URL('../../sim/web/island-worker.js', import.meta.url), { type: 'module' })
+  races = worker
   const fallback = (reason: string) => {
     console.warn('Local races unavailable', reason)
     worker.terminate()
     demo = true
     for (const t of tracks) t.feed = undefined
-    $('world').textContent = 'World 01 · Recorded demo'
+    $('world').textContent = worldLabel() + ' · Recorded demo'
     $('detail').textContent = 'Recorded demo · ' + active.label
   }
   worker.onerror = (e) => fallback(e.message)
@@ -203,7 +249,7 @@ function localRaces() {
     const { index: i, run, frame } = data,
       t = tracks[i]
     if (run) {
-      const original = runs[i]
+      const original = tracks[i].entries[0].run
       if (
         courseKey(run.course) !== courseKey(original.course) ||
         JSON.stringify(run.ducks[0].bodies) !== JSON.stringify(original.ducks[0].bodies) ||
@@ -228,7 +274,7 @@ function localRaces() {
       t.received = performance.now()
     }
   }
-  worker.postMessage(runs.map((run) => run.course.name))
+  worker.postMessage(tracks.map((t) => t.run.course.name))
 }
 const route = tracks.slice(1).map((next, i) => {
   const a = tracks[i].point(tracks[i].run.course.finish_x + 0.39),
@@ -249,17 +295,19 @@ const route = tracks.slice(1).map((next, i) => {
 })
 const water = resort(root, route, !software)
 const peak = snowPeak(root)
-const summit = peak.mountain.localToWorld(new T.Vector3(0, 0, 1.24))
+peak.mountain.position.set(peakX, peakY, 0)
+const summit = new T.Vector3(peakX, 4.37, -peakY)
+const origin = new T.Vector3()
 function lighting(night: boolean) {
   $('day').setAttribute('aria-pressed', String(!night))
   $('night').setAttribute('aria-pressed', String(night))
-  scene.background = new T.Color(night ? 0x232f61 : 0xa9e4fc)
+  scene.background = new T.Color(night ? 0x232f61 : snow ? winter.sky : 0xa9e4fc)
   haze.color.copy(scene.background)
   sun.color.set(night ? 0x9aaaff : 0xfff3dd)
-  sun.intensity = night ? 1.35 : world.lighting.sun
+  sun.intensity = night ? 1.35 : snow ? winter.lighting.sun : world.lighting.sun
   fill.color.set(night ? 0xb2a6ee : 0xfffcf8)
   fill.groundColor.set(night ? 0x443366 : 0xffe9ce)
-  fill.intensity = night ? 1.32 : world.lighting.fill
+  fill.intensity = night ? 1.32 : snow ? winter.lighting.fill : world.lighting.fill
   peak.lamps.visible = night
   peak.windows.emissive.set(night ? 0xff9118 : 0)
   peak.windows.emissiveIntensity = night ? 2 : 0
@@ -306,24 +354,29 @@ function toggleCamera() {
 $('lock').onclick = $('roam').onclick = toggleCamera
 $('nextDuck').onclick = () => watch(index + 1)
 $('previousDuck').onclick = () => watch(index - 1)
-const seen = new Set<number>()
-const params = new URLSearchParams(location.search)
+const selected = [0, 0]
 const mapEye = new T.Vector3(),
   mapCenter = new T.Vector3()
 const focus = new T.Vector3(),
   destination = new T.Vector3(),
   shift = new T.Vector3()
-function reset() {
+function overview() {
   const portrait = camera.aspect < 0.95
-  const direction = portrait ? new T.Vector3(-0.87, 1.18, 0.08) : new T.Vector3(-0.32, 0.72, 1.27)
-  const distance = portrait ? Math.max(14.1, 7.85 / camera.aspect) : Math.max(11.5, 15.6 / camera.aspect)
-  orbit.maxDistance = Math.max(18, distance * 1.5)
-  destination.set(portrait ? -0.55 : 0, portrait ? 0 : 0.82, 0)
-  orbit.target.copy(destination)
-  camera.position.copy(direction.normalize().multiplyScalar(distance)).add(destination)
+  const direction = snow
+    ? new T.Vector3(-0.13, 0.4, 1)
+    : new T.Vector3(portrait ? -0.32 : -0.07, portrait ? 0.31 : 0.205, 1)
+  const distance = snow ? Math.max(19.1, 18.6 / camera.aspect) : Math.max(12.4, 14 / camera.aspect)
+  orbit.maxDistance = Math.max(24, distance * 1.5)
+  mapCenter.copy(snow ? summit : origin)
+  if (!snow) mapCenter.y = portrait ? 3.85 : 2.56
+  destination.copy(mapCenter)
+  mapEye.copy(direction.normalize().multiplyScalar(distance)).add(mapCenter)
+}
+function reset() {
+  overview()
+  camera.position.copy(mapEye)
+  orbit.target.copy(mapCenter)
   orbit.update()
-  mapEye.copy(camera.position)
-  mapCenter.copy(orbit.target)
 }
 function resize() {
   const w = canvas.clientWidth,
@@ -332,11 +385,7 @@ function resize() {
   camera.aspect = w / h
   camera.updateProjectionMatrix()
   if (mode === 'map') reset()
-  if (mode === 'peak') {
-    orbit.maxDistance = Math.max(orbit.maxDistance, peakDistance() * 1.3)
-    camera.position.sub(summit).setLength(peakDistance()).add(summit)
-    orbit.update()
-  }
+  if (mode === 'flight' && flight?.travel) overview()
 }
 new ResizeObserver(resize).observe(canvas)
 resize()
@@ -368,15 +417,14 @@ function choose(i: number) {
   history.replaceState(null, '', '?' + params + location.hash)
   if (mode === 'map') {
     const target = active.point(r.course.finish_x / 2)
+    const center = snow ? summit.clone() : new T.Vector3(0, camera.aspect < 0.95 ? 3.85 : 2.56, 0)
     destination
-      .set(target.x, 0, -target.y)
-      .multiplyScalar(T.MathUtils.clamp(1 - orbit.getDistance() / 9, 0.025, 1))
-    if (camera.aspect < 0.95) destination.x -= 0.55
-    else destination.y = 0.82 * T.MathUtils.smoothstep(orbit.getDistance(), 5, 10)
+      .set(target.x, target.z, -target.y)
+      .lerp(center, T.MathUtils.smoothstep(orbit.getDistance(), 3, snow ? 16 : 10))
   }
 }
 // Gameplay is hosted by the site. Only the read-only Replay crosses into this scene.
-export const gates = tracks.map((t) => ({ id: t.run.course.name, name: t.name }))
+export let gates: { id: string; name: string }[] = []
 export const selectedGate = () => index
 let driver: (() => Replay) | undefined
 let player: ReturnType<typeof buildLane> | undefined
@@ -391,6 +439,10 @@ function removePlayer() {
 }
 function changeLane(run: Replay) {
   removePlayer()
+  if ((run.course.world === 'snow-peak') !== snow) {
+    activate(!snow, 0)
+    overview()
+  }
   // The last straight has room for even the longest practice course.
   const gate = gates.findIndex((lane) => lane.id === run.course.name)
   if (params.has('drive')) params.set('drive', run.course.name)
@@ -421,10 +473,10 @@ function setMode(next: string) {
   $('lock').textContent = mode === 'free' ? 'Follow duck' : 'Free camera'
   camera.near = mode === 'free' ? 0.018 : 0.38
   camera.updateProjectionMatrix()
-  orbit.enabled = mode === 'map' || mode === 'peak'
-  orbit.minDistance = mode === 'peak' ? 4.9 : 2.25
-  orbit.maxPolarAngle = mode === 'peak' ? 1.18 : 1.39
-  $('back').textContent = mode === 'peak' ? '← Pool Party' : '← Map'
+  orbit.enabled = mode === 'map'
+  orbit.minDistance = snow ? 3.5 : 2.25
+  orbit.maxPolarAngle = snow ? 1.46 : 1.39
+  $('skipTrip').hidden = !flight?.travel
   $('result').hidden = mode !== 'result'
 }
 function play(on: boolean) {
@@ -457,12 +509,13 @@ function follow() {
     ? trackingPoint(active.feed ?? active.run, active.time, 0)
     : trackingPoint(active.run, elapsed, 0)
   progress = local.x
+  const side = snow && active.rotation ? -1 : 1
   const offset =
     view.value === 'Side'
-      ? [-0.15, 0.39, 0.91]
+      ? [-0.15, 0.39, 0.91 * side]
       : view.value === 'Aerial'
         ? [-0.45, 1.48, 0.04]
-        : [-0.79, 0.255, 0.16]
+        : [-0.79, 0.255, 0.16 * side]
   eye.set(offset[0], offset[1], offset[2]).add(local)
   look.copy(local)
   if (view.value === 'Chase') {
@@ -471,7 +524,7 @@ function follow() {
   }
   for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
 }
-type Destination = 'map' | 'follow' | 'run' | 'drive' | 'peak'
+type Destination = 'map' | 'follow' | 'run' | 'drive'
 let flight:
   | {
       from: T.Vector3
@@ -479,25 +532,24 @@ let flight:
       start: number
       duration: number
       to: Destination
+      travel: boolean
       lift: number
     }
   | undefined
-function fly(to: Destination, transfer = false) {
+function fly(to: Destination, transfer = false, travel = false) {
   const target = orbit.enabled ? orbit.target.clone() : focus.clone()
   const from = camera.position.clone().sub(target)
   flight = {
     from,
     target,
     start: performance.now(),
-    duration: reduced.matches ? 0 : to === 'drive' ? 1350 : transfer ? 2300 : 1600,
+    travel,
+    duration: reduced.matches ? 0 : travel ? 4000 : to === 'drive' ? 1350 : transfer ? 2300 : 1600,
     to,
-    lift: transfer ? 2.2 : 0.46,
+    lift: travel ? 1.05 : transfer ? 2.2 : 0.46,
   }
   setMode('flight')
   play(false)
-}
-function peakDistance() {
-  return Math.max(canvas.clientHeight < 540 ? 11 : 9.3, 10 / camera.aspect)
 }
 function move(now: number) {
   if (!flight) return
@@ -505,10 +557,7 @@ function move(now: number) {
   const back = to === 'map'
   const u = duration ? T.MathUtils.clamp((now - start) / duration, 0, 1) : 1
   const k = u * u * u * (10 + u * (-15 + u * 6))
-  if (to === 'peak') {
-    look.copy(summit)
-    eye.set(-0.32, 0.42, 1).normalize().multiplyScalar(peakDistance()).add(look)
-  } else if (!back) follow()
+  if (!back) follow()
   focus.lerpVectors(target, back ? mapCenter : look, k)
   const a = new T.Spherical().setFromVector3(from)
   const b = new T.Spherical().setFromVector3((back ? mapEye : eye).clone().sub(back ? mapCenter : look))
@@ -520,19 +569,28 @@ function move(now: number) {
       a.theta + yaw * k,
     )
     .add(focus)
+  // Move close to the cable mid-crossing before pulling back to the full map.
+  if (flight.travel) {
+    const pass = Math.sin(k * Math.PI) ** 2
+    const car = new T.Vector3(peakX * 0.5 + 4.3, 5.05, -peakY * 0.5 - 3.2)
+    camera.position.lerp(car.clone().add(new T.Vector3(-2.2, 1.9, 5.3)), pass * 0.9)
+    focus.lerp(car, pass)
+  }
   camera.position.y += lift * Math.sin(k * Math.PI)
   camera.lookAt(focus)
-  if (to === 'peak' || back) {
-    // Move the shadow camera and mist with the trip so neither snaps on arrival.
-    const approach = to === 'peak' ? k : 1 - k
+  if (flight.travel) {
+    const approach = snow ? k : 1 - k
     sun.target.position.copy(summit).multiplyScalar(approach)
     sun.position.set(-4, 8, 4).add(sun.target.position)
-    haze.near = T.MathUtils.lerp(17, camera.position.distanceTo(summit) + 2, approach)
+    peak.detail.visible = approach > 0.18
+    poolTracks.forEach((t) => (t.group.visible = approach < 0.85))
+    snowTracks?.forEach((t) => (t.group.visible = approach > 0.18))
   }
   if (u === 1) {
     flight = undefined
-    if (back || to === 'peak') {
-      orbit.target.copy(back ? mapCenter : summit)
+    if (back) {
+      orbit.target.copy(mapCenter)
+      destination.copy(mapCenter)
       setMode(to)
       orbit.update()
     } else {
@@ -549,34 +607,75 @@ function start(i = index) {
   audio.load(active.run)
   fly('run', transfer)
 }
-function visitPeak() {
-  if (mode !== 'map') return
-  rememberMap()
-  params.set('world', 'snow-peak')
-  history.replaceState(null, '', '?' + params)
-  fly('peak', true)
+function activate(toSnow: boolean, course: number) {
+  snow = toSnow
+  tracks = snow ? snowTracks! : poolTracks
+  if (snow) {
+    peak.dress()
+    params.set('world', 'snow-peak')
+  } else params.delete('world')
+  peak.detail.visible = snow
+  poolTracks.forEach((t) => (t.group.visible = !snow))
+  snowTracks?.forEach((t) => (t.group.visible = snow))
+  sun.target.position.copy(snow ? summit : origin)
+  sun.position.set(-4, 8, 4).add(sun.target.position)
+  gates = tracks.map((t) => ({ id: t.run.course.name, name: t.name }))
+  $('pins').replaceChildren(...tracks.map((t) => t.pin))
+  const title = snow ? 'Snow Peak' : 'Pool Party Island'
+  document.body.dataset.world = snow ? 'snow-peak' : 'pool-party'
+  document.title = title + ' · MicroDuck Wipeout'
+  $('islandHome').setAttribute('aria-label', 'Reset ' + title + ' view')
+  canvas.setAttribute('aria-label', title + '. Drag to orbit or use arrow keys to select a track.')
+  $('worldName').textContent = title
+  $('otherWorld').textContent = snow ? 'World 01' : 'World 02'
+  $('otherName').textContent = snow ? 'Pool Party' : 'Snow Peak'
+  $('fileNotice').textContent = ''
+  lighting(false)
+  choose(tracks[course] ? course : 0)
+  renderBoard()
+  localRaces()
+}
+async function travel() {
+  if (mode !== 'map' || board.open || travelButton.disabled) return
+  travelButton.disabled = true
+  selected[Number(snow)] = index
+  try {
+    if (!snowTracks) {
+      $('otherName').textContent = 'Loading…'
+      await prepareTrails()
+    }
+    if (mode !== 'map' || board.open) return
+    activate(!snow, selected[Number(!snow)])
+    overview()
+    fly('map', false, true)
+  } catch (error) {
+    console.error(error)
+    $('detail').textContent = 'Could not load Snow Peak. Try again.'
+  } finally {
+    travelButton.disabled = false
+    $('otherName').textContent = snow ? 'Pool Party' : 'Snow Peak'
+  }
 }
 function home() {
-  if (params.get('world') === 'snow-peak') {
-    params.delete('world')
-    history.replaceState(null, '', '?' + params)
-    lighting(false)
-  }
   tour = false
   fly('map')
+}
+$('skipTrip').onclick = () => {
+  if (flight?.travel) flight.duration = 0
 }
 let finishedAt = 0
 function finish(now: number) {
   setMode('result')
   play(false)
-  seen.add(index)
   active.pin.classList.add('visited')
   const r = active.run.results![0]
   $('resultName').textContent = active.name + ' · ' + active.label
   $('verdict').textContent = r.finished
     ? 'Finish!'
     : r.outcome === 'splashed'
-      ? 'Splash!'
+      ? snow
+        ? 'Drop!'
+        : 'Splash!'
       : r.outcome === 'timed_out'
         ? 'Time up'
         : 'Wipeout!'
@@ -589,7 +688,8 @@ function finish(now: number) {
     '/' +
     r.obstacles_total +
     ' cleared'
-  $('continue').textContent = index === tracks.length - 1 ? 'Island map' : 'Next course →'
+  $('continue').textContent =
+    index === tracks.length - 1 ? (snow ? 'Mountain map' : 'Island map') : 'Next course →'
   finishedAt = now
 }
 function next() {
@@ -601,7 +701,8 @@ export function openBoard() {
   play(false)
   free.release()
   tour = false
-  $('count').textContent = seen.size + ' of ' + tracks.length + ' runs viewed'
+  $('count').textContent =
+    tracks.filter((t) => t.pin.classList.contains('visited')).length + ' of ' + tracks.length + ' runs viewed'
   board.showModal()
 }
 function renderBoard() {
@@ -613,7 +714,11 @@ function renderBoard() {
       for (const text of [
         j ? '' : number(i) + ' ' + t.name,
         label,
-        r.finished ? r.finish_time_s + ' s' : String(r.outcome).replaceAll('_', ' '),
+        r.finished
+          ? r.finish_time_s + ' s'
+          : snow && r.outcome === 'splashed'
+            ? 'drop'
+            : String(r.outcome).replaceAll('_', ' '),
         r.points + ' pts',
       ]) {
         const el = document.createElement(text.endsWith('pts') ? 'b' : 'span')
@@ -641,7 +746,6 @@ function renderBoard() {
     }),
   )
 }
-renderBoard()
 const runFile = $<HTMLInputElement>('runFile')
 $('openRun').onclick = () => runFile.click()
 runFile.onchange = async () => {
@@ -650,9 +754,14 @@ runFile.onchange = async () => {
   try {
     if (file.size > 16 * 1024 * 1024) throw Error('Choose a replay under 16 MB.')
     const run: Replay = JSON.parse(await file.text())
-    const i = runs.findIndex((r) => r.course.name === run.course.name)
-    if (i < 0) throw Error('This course is outside the eight island tracks.')
-    const original = runs[i]
+    const i = tracks.findIndex((t) => t.run.course.name === run.course.name)
+    if (i < 0)
+      throw Error(
+        snow
+          ? 'This course is outside the eight mountain tracks.'
+          : 'This course is outside the eight island tracks.',
+      )
+    const original = tracks[i].entries[0].run
     if (courseKey(original.course) !== courseKey(run.course))
       throw Error('The course geometry or rules differ from this track.')
     const f = run.frames,
@@ -737,8 +846,9 @@ seek.oninput = () => {
   elapsed = +seek.value
 }
 $('home').onclick = $('islandHome').onclick = reset
-$('visitPeak').onclick = visitPeak
-$<HTMLButtonElement>('visitPeak').disabled = false
+const travelButton = $<HTMLButtonElement>('visitPeak')
+travelButton.onclick = travel
+travelButton.disabled = false
 for (const key of ['plus', 'minus'])
   $(key).onclick = () => {
     camera.position
@@ -755,6 +865,8 @@ document.addEventListener('keydown', (e) => {
   if (board.open || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
   if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && ['map', 'free', 'follow'].includes(mode))
     return toggleCamera()
+  if (e.key === 'Escape' && flight?.travel) return $('skipTrip').click()
+  if (e.key === 'Escape' && mode === 'map' && snow) return void travel()
   if (e.key === 'Escape' && mode !== 'map') return home()
   if (mode === 'follow' || mode === 'free') {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') watch(index + (e.key === 'ArrowLeft' ? -1 : 1))
@@ -779,18 +891,13 @@ canvas.addEventListener('pointerup', (e) => {
     new T.Vector2((2 * e.clientX) / canvas.clientWidth - 1, 1 - (2 * e.clientY) / canvas.clientHeight),
     camera,
   )
-  if (mode === 'map' && ray.intersectObject(peak.mountain).length) return visitPeak()
-  const point = ray.ray.intersectPlane(new T.Plane(axis, -0.03), new T.Vector3())
-  if (!point) return
-  const i = tracks.findIndex((t) => {
-    const p = point.clone().sub(t.offset).applyAxisAngle(axis, -t.rotation)
-    return p.x > -0.27 && p.x < t.run.course.finish_x + 0.37 && Math.abs(p.z) < 0.34
-  })
+  const i = tracks.findIndex((t) => ray.intersectObjects(t.surface, false).length > 0)
+  if (i < 0 && mode === 'map' && !snow && ray.intersectObject(peak.mountain).length) return void travel()
   if (i >= 0) mode === 'free' ? watch(i) : choose(i)
 })
-choose(tracks[Number(params.get('course')) - 1] ? Number(params.get('course')) - 1 : 0)
+activate(initialSnow, Number(params.get('course')) - 1)
+reset()
 audio.load(active.run)
-if (params.get('world') === 'snow-peak' && !params.has('drive') && location.hash !== '#ducks') visitPeak()
 let fence: WebGLSync | null = null
 let last = performance.now(),
   clock = 0,
@@ -806,7 +913,7 @@ function tick(now: number) {
     return
   }
   const dt = Math.min(0.1, interval / 1000)
-  if (!reduced.matches || (mode !== 'map' && mode !== 'peak')) clock += dt
+  if (!reduced.matches || mode !== 'map') clock += dt
   water.value = clock
   for (const [i, t] of tracks.entries()) {
     if (t.feed) {
@@ -816,8 +923,8 @@ function tick(now: number) {
   }
   if (mode === 'map' && tracks.every((t) => t.feed)) {
     const title = tracks.every((t) => now - t.received < 1500)
-      ? 'World 01 · Live local races'
-      : 'World 01 · Waiting for frames'
+      ? worldLabel() + ' · Live local races'
+      : worldLabel() + ' · Waiting for frames'
     if ($('world').textContent !== title) $('world').textContent = title
   }
   if (mode === 'follow' || mode === 'free') {
@@ -825,9 +932,12 @@ function tick(now: number) {
       (e) => e.t <= active.time && ['finish', 'fall', 'splash', 'timeout'].includes(e.type),
     )
     const label = event
-      ? ({ finish: 'Finish', fall: 'Fall', splash: 'Splash', timeout: 'Time up' } as Record<string, string>)[
-          event.type
-        ]
+      ? (
+          { finish: 'Finish', fall: 'Fall', splash: snow ? 'Drop' : 'Splash', timeout: 'Time up' } as Record<
+            string,
+            string
+          >
+        )[event.type]
       : 'Heat ' + active.heat
     const title = active.feed
       ? now - active.received < 1500
@@ -850,10 +960,8 @@ function tick(now: number) {
     camera.position.add(shift)
     orbit.update()
     pins()
-  } else if (mode === 'peak') {
-    orbit.update()
   } else if (mode === 'free') {
-    free.update(dt)
+    free.update(dt, snow ? summit : origin)
     camera.getWorldDirection(focus).add(camera.position)
   } else {
     if (playing) elapsed = Math.min(active.end, elapsed + dt)
@@ -895,8 +1003,8 @@ function tick(now: number) {
   }
   submitted = now
   peak.update(clock)
-  if (mode === 'peak') haze.near = orbit.getDistance() + 2
-  haze.far = haze.near + 11
+  haze.near = Math.max(13, camera.position.distanceTo(flight ? focus : snow ? summit : origin) + 3)
+  haze.far = haze.near + (snow ? 29 : 65)
   const replay = mode === 'run' || mode === 'result' || flight?.to === 'run'
   for (const t of tracks) {
     const selected = t === active
@@ -904,7 +1012,7 @@ function tick(now: number) {
     const time = showingReplay ? elapsed : t.time
     const shown = showingReplay ? t.run : (t.feed ?? t.run)
     if (selected && player && currentRun) {
-      const opacity = T.MathUtils.smoothstep(camera.position.y, 1.35, 2.1)
+      const opacity = T.MathUtils.smoothstep(camera.position.y - t.offset.y, 1.35, 2.1)
       drawLane(player, currentRun, currentRun.frames.t.at(-1)!, opacity)
       continue
     }
@@ -912,13 +1020,12 @@ function tick(now: number) {
     if (selected && (replay || mode === 'follow' || flight?.to === 'follow') && view.value === 'Chase')
       t.gateOpacity = 1 - T.MathUtils.smoothstep(progress, 0.1, 0.23)
     else if (!flight) t.gateOpacity = 1
-    const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y, 1.35, 2.1))
+    const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y - t.offset.y, 1.35, 2.1))
     drawLane(t, shown, time, opacity)
   }
   renderer.render(scene, camera)
   if (gl) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
 }
 tick(last)
-localRaces()
 $('loading').hidden = true
 $<HTMLButtonElement>('go').disabled = false
