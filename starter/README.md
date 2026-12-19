@@ -46,6 +46,7 @@ course-sense duck are compared fairly.
 | `examples/course-pilot` | course | skills | One linear layer; holds the centre line with the trail walker |
 | `examples/blind-walker` | body | joints | Pollen's walker walking straight ahead |
 | `examples/camera-template` | body, camera | joints | The wiring for a camera duck with memory; ignores what it sees |
+| `train_camera.py` | body, camera | skills | Trains a camera duck on your CPU: Dodger v2 teaches a small vision network (DAgger) |
 
 ### 4. Train
 

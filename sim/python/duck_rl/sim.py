@@ -127,6 +127,7 @@ class DuckSim:
         finally:
             os.chdir(cwd)
         self._read_joints_through_backlash()
+        self._aim_head_camera()
         self.rng = np.random.default_rng(seed)
         self._seed = seed
         joint = mujoco.mj_name2id(
@@ -134,6 +135,22 @@ class DuckSim:
         )
         self.qpos_adr = self.model.jnt_qposadr[joint]
         self.reset()
+
+    def _aim_head_camera(self) -> None:
+        """Point ``head_camera`` out of the face, as the real camera looks.
+
+        Pollen's export gives the camera a frame turned 180 degrees from its site, so it
+        renders the back of the duck's own head. The ``head_camera`` site carries the
+        lens frame (x out of the face, z up); a MuJoCo camera looks down its -z with y up.
+        """
+        cam = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_CAMERA, "head_camera")
+        site = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, "head_camera")
+        if cam < 0 or site < 0:
+            return
+        lens_in_site = np.array([[0.0, 0.0, -1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+        turn = np.zeros(4)
+        mujoco.mju_mat2Quat(turn, lens_in_site.ravel())
+        mujoco.mju_mulQuat(self.model.cam_quat[cam], self.model.site_quat[site], turn)
 
     def _read_joints_through_backlash(self) -> None:
         """Observe servo + backlash angle, as the real encoder and training do.
