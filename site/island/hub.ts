@@ -5,7 +5,7 @@ import { bindEntry, isReplay } from '../arena'
 import prompt from '../../starter/PROMPT.md?raw'
 import controls from '../../sim/web/index.html?raw'
 import { liveChoice, tryLive } from './picker'
-import { leaders, breakdown } from './rankings'
+import { leaders, breakdown, bindScores, showRanks } from './rankings'
 
 const panel = $('driver')
 const driveButton = $<HTMLButtonElement>('drive')
@@ -100,7 +100,11 @@ function menu(register: boolean) {
   board.scrollTop = 0
   syncDock()
 }
-$('leaders').onclick = scores.onclick = () => menu(false)
+bindScores(() => menu(false))
+scores.onclick = () => {
+  showRanks('overall')
+  menu(false)
+}
 train.onclick = () => menu(true)
 function returnWorld() {
   workspace.close()
@@ -209,8 +213,12 @@ async function refresh() {
   loading = true
   const season = await loadSeason(true).catch(() => null)
   loading = false
-  const racing = season?.ducks.some((duck) => ['found', 'checking', 'racing'].includes(duck.status))
+  const field = season?.ducks.filter((d) => d.status === 'scored').length
+  const mapPending = season?.worlds?.some((w) => w.rankings.length !== field)
+  const racing =
+    mapPending || season?.ducks.some((duck) => ['found', 'checking', 'racing'].includes(duck.status))
   timer = window.setTimeout(refresh, racing && !season?._note ? 10000 : 60000)
+  const { ducks, rankings } = leaders(season)
   if (!season) {
     $('podium').textContent = 'Scores unavailable'
     $('seasonNote').textContent = 'The race server is unavailable. Try again shortly.'
@@ -218,7 +226,6 @@ async function refresh() {
     $('rules').hidden = true
     return
   }
-  const { ducks, rankings } = leaders(season)
   if (!board.open || $('standings').hidden) return
   const sample = !!season._note
   $('seasonTitle').textContent =

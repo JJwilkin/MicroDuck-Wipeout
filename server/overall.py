@@ -39,11 +39,13 @@ def overall(ducks: list[dict], runs: dict, limits: list[float]) -> dict:
         for row, limit, course in zip(rows, limits, by_course):
             course.append(row)
             outcome = row["outcome"]
+            earned = 0.0
             if outcome == "finished":
-                score += 70 + 20 * max(0, 1 - row["time_s"] / limit)
+                earned += 70 + 20 * max(0, 1 - row["time_s"] / limit)
             if outcome not in ("fell", "splashed"):
-                score += 10
-            results.append({"outcome": outcome, "time_s": row["time_s"]})
+                earned += 10
+            score += earned
+            results.append({"outcome": outcome, "time_s": row["time_s"], "score": round(earned, 2)})
         ranked.append({"id": duck["id"], "score": round(score / len(rows), 2),
                        **stats(rows), "results": results})
 
