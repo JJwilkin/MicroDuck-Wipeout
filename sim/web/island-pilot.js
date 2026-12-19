@@ -236,7 +236,9 @@ export function pilot(sim, kind, speed, network) {
       jump = sim.t
       airborne = 0
     }
-    sim.use(jump !== null ? 'jump' : skill)
+    // Blades down, the walkers hand over to the skill trained on wheels (as in entry.py).
+    const skating = sim.blades?.down && (skill === 'walk' || skill === 'trail')
+    sim.use(jump !== null ? 'jump' : skating ? 'skate' : skill)
     const [vx, vy, wz] = out.command
     return jump !== null ? [0, 0, 0] : [clamp(vx, -0.5, 0.8), clamp(vy, -0.3, 0.3), clamp(wz, -1.5, 1.5)]
   }

@@ -9,7 +9,8 @@ block names the senses the duck reads and what it drives:
   stock skills (``walk``, ``trail``, ``jump``); our policies move the joints.
 
 ``gear: ["skates"]`` puts the duck on skates: it then also outputs ``blades`` to lower or
-raise them, and can read the ``surface`` sense to see ice coming.
+raise them, and can read the ``surface`` sense to see ice coming. With the blades down, ``walk``
+and ``trail`` hand the joints to the ``skate`` skill, which was trained on wheels.
 
 ``check_duck`` validates a duck and ``race`` runs it through a course and returns a Replay.
 """
@@ -36,7 +37,10 @@ from duck_rl.scoring import surface_under
 POLICIES = Path(__file__).resolve().parent.parent / "policies"
 #: The stock skills a ``skills`` duck can pick, in the order of its ``skill`` output.
 SKILLS = ("walk", "trail", "jump")
-SKILL_FILES = {"trail": POLICIES / "trail-run1-r250.onnx", "jump": POLICIES / "jump-run1-r250.onnx"}
+SKILL_FILES = {"trail": POLICIES / "trail-run1-r250.onnx", "jump": POLICIES / "jump-run1-r250.onnx",
+               "skate": POLICIES / "skate-run1-r499.onnx"}
+#: With the blades down these skills are driven by ``skate`` (the stock gaits fall on free wheels).
+SKATE_FOR = ("walk", "trail")
 #: A jump hands back to the walker once it lands, or after this long.
 MAX_JUMP_S = 2.0
 
@@ -376,6 +380,8 @@ def skills_pilot(duck: Duck, course: Course, senses_out: list):
         if skill == "jump":
             state["jump_from"] = t
             return 0.0, 0.0, 0.0, "jump"
+        if skill in SKATE_FOR and sim.blades is not None and sim.blades.down:
+            skill = "skate"
         return float(vx), float(vy), float(wz), skill
 
     return pilot
