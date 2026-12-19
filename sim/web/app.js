@@ -98,7 +98,11 @@ function command() {
       blades ||= pressed(3)
     }
   }
-  if (taps.delete('Space')) jump = true
+  // A first tap can start a run before the feet settle on the deck.
+  if (taps.has('Space') && (sim.t >= 0.14 || sim.grounded())) {
+    taps.delete('Space')
+    jump = true
+  }
   if (taps.delete('KeyB')) blades = true
   // The trail policy tops out near a 0.8 command and does not sidestep.
   if (sprint) [vx, vy] = [0.8, 0]

@@ -81,6 +81,7 @@ function updateSave(select: HTMLSelectElement) {
   save.hidden = select.value === 'stock' || select.value === 'off'
 }
 
+const touch = matchMedia('(pointer: coarse)').matches
 for (const slot of slots) {
   const item = motors[slot]
   const row = element('div')
@@ -92,7 +93,8 @@ for (const slot of slots) {
   if (slot === 'trail') select.add(new Option('Dash · Lab', '/skills/dash.skill.json'))
   if (slot === 'jump') select.add(new Option('Leap · Lab', '/skills/leap.skill.json'))
   const text = element('span', item.title)
-  text.append(element('small', item.control))
+  const hint = touch && (slot === 'jump' || slot === 'skate') ? 'Tap' : item.control
+  text.append(element('small', hint))
   const save = element('button', '↓')
   save.title = 'Download ' + item.title + ' skill'
   save.setAttribute('aria-label', save.title)
