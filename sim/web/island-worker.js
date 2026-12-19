@@ -82,7 +82,7 @@ async function run() {
       pending = undefined
       const send = (message) => postMessage({ ...message, race })
       for (const sim of sims) sim.dispose()
-      await network?.release()
+      await network?.release?.()
       network = model.kind === 'network' ? await loadNetwork(model) : null
       const policies = equipped(duck.policies, model.motors)
       const skates = Boolean(network?.gear.includes('skates'))

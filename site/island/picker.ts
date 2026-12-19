@@ -1,5 +1,6 @@
 import { skillSlots, readSkill, motors } from '../../sim/web/skills.js'
 import { communitySkills, openBuilder, takeBuild } from './builder'
+import { levelWeights } from '../../render/island/level-pilot.js'
 import {
   followLive,
   liveDuck,
@@ -153,7 +154,9 @@ async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck,
     const model = await load(request.signal)
     if (request.signal.aborted) return
     if (model.kind === 'network') {
-      model.runtime = await loadRuntime(request.signal, model.name)
+      model.level = await levelWeights(model.manifest, model.weights)
+      if (request.signal.aborted) return
+      if (!model.level) model.runtime = await loadRuntime(request.signal, model.name)
       if (request.signal.aborted) return
     }
     trying = { model, file }
