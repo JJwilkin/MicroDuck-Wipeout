@@ -1,7 +1,8 @@
-// Keep the loader in the exhibition worker. Only network pilots need the WASM binary.
+// The exhibition worker can run the standard trainer's graphs without ONNX Runtime.
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm'
+import { runLevel } from './level-pilot.js'
 
-export async function loadNetwork({ manifest, weights, runtime }) {
+export async function loadNetwork({ manifest, weights, runtime, level }) {
   const { version, drives, senses, memory = 0, gear = [] } = manifest?.wipeout ?? {}
   if (
     ![1, 2].includes(version) ||
@@ -24,6 +25,7 @@ export async function loadNetwork({ manifest, weights, runtime }) {
     throw Error('Camera ducks need the race server. Open the duck profile to watch its runs.')
   if (senses.some((s) => !['course', 'body', 'terrain', 'surface'].includes(s)))
     throw Error('Unknown model input.')
+  if (level) return { senses, memory, gear, run: (values) => runLevel(level, values) }
   env.wasm.numThreads = 1
   env.wasm.wasmBinary ??= await runtime.arrayBuffer()
   const session = await InferenceSession.create(new Uint8Array(weights), {

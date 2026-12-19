@@ -249,6 +249,7 @@ export type LiveDuck = {
   repo?: string
   manifest?: unknown
   weights?: ArrayBuffer
+  level?: Float32Array[]
   runtime?: Blob
   motors?: Record<string, { slot: string; version: number; name: string; weights: string }>
 }
