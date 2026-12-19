@@ -14,6 +14,7 @@ server on hidden courses, so the leaderboard is a benchmark.
 | `contracts/` | `CourseSpec` and `Replay`: the two file formats everything shares | Platform |
 | `sim/python/` | Python simulation: courses, pilots, scoring, the replay recorder | Platform |
 | `sim/web/` | Browser simulation and the current game: MuJoCo WASM, servo model, policies | Platform |
+| `starter/` | The kit for people entering a duck: examples, the `wipeout` command (check, race, eval, train, runs, publish) | Platform |
 | `tools/` | Scripts, such as the one that records the fixture replays | Platform |
 | `server/` | Evaluation worker, submissions, leaderboard API | Platform |
 | `render/` | The renderer: draws a `CourseSpec` and one or more `Replay`s. No physics | Graphics (Astra) |

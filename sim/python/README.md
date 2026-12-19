@@ -9,6 +9,8 @@ recorder. Moved here from the project's earlier `duck-rl` workspace.
 | `duck_rl/course.py` | Course data, generators, MuJoCo scene builder, moving obstacles |
 | `duck_rl/run.py` | Runs a pilot through a course |
 | `duck_rl/replay.py` | Records a run as a `Replay`, switching skills when the pilot asks; merges runs into a multi-duck replay |
+| `duck_rl/level_env.py` | A reset/step training environment for any courses; each episode is a real race |
+| `duck_rl/training_run.py` | A training run on disk: checkpoints raced on every course, replays, the Hugging Face mirror (`contracts/training-run.md`) |
 | `duck_rl/scoring.py` | Outcome and points from a run's path |
 | `duck_rl/perception.py`, `dodge.py`, `pilots.py` | What a pilot can see, the dodging pilot, named pilots |
 | `duck_rl/jump.py`, `render.py` | Jump skill hand-off and measurement; chase-camera clips |

@@ -18,7 +18,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from duck_rl.sim import BACKLASH_SCENE, CONTROL_HZ, POLLEN_RL_DIR, DuckSim, runtime
+from duck_rl.sim import BACKLASH_SCENE, CONTROL_HZ, POLLEN_RL_DIR, DuckSim, quiet_runtime, runtime
 
 #: Trunk height when standing still on velstand, measured in DuckSim.
 STAND_Z_M = 0.116
@@ -68,7 +68,7 @@ def attach_policy(sim: DuckSim, onnx: Path):
     through the backlash the same way. Swap it in by assigning ``sim.policy``.
     """
     walk = sim.policy
-    with contextlib.redirect_stdout(io.StringIO()):
+    with quiet_runtime():
         policy = runtime().PolicyInference(
             sim.model,
             sim.data,

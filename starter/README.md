@@ -49,11 +49,53 @@ course-sense duck are compared fairly.
 
 ### 4. Train
 
-- `python starter/train_pilot.py --out my-duck` tunes the course pilot with evolution
-  strategies on your CPU (about 30 s per generation on 4 cores). A small baseline to beat.
-- For real learning, train a network with any method (PPO with Pollen's
-  [mjlab tasks](https://github.com/pollen-robotics/microduck_rl), imitation, search) on your
-  GPU or on [Hugging Face Jobs](https://huggingface.co/docs/huggingface_hub/guides/jobs),
+**On the game's levels, with RL, on your CPU.** One command trains a pilot (it reads the senses
+you pick and drives the stock skills) on the courses you name, with PPO:
+
+```bash
+python starter/wipeout.py train --courses island --name my-duck
+```
+
+`--courses` takes any mix, joined by commas, of sets (`island` is the eight courses of the island
+map; also `cup`, `drills`, `practice`), practice course names, and course files ending in
+`.json`, such as one saved from the playground. Every ten iterations the current pilot is saved
+as a duck folder and raced three times on each course, so you see where it stands course by
+course:
+
+```bash
+python starter/wipeout.py runs                 # every run; one run shows points per course per checkpoint
+python starter/wipeout.py stop <run-id>        # saves a checkpoint and stops
+python starter/wipeout.py train --resume <run-id> --iterations 300   # carry on, to a new total
+```
+
+A run lives in `runs/<run-id>/` (`contracts/training-run.md`): its courses, every checkpoint as a
+duck folder, the results, and replays you can open on the Watch page. The best checkpoint is
+copied to `my-duck/`, ready for step 5.
+
+- **See it in the browser.** Add `--hub <your-hf-user>/wipeout-training` and the run is mirrored
+  to that Hugging Face dataset as it trains. Make the dataset public and open the
+  [Training page](https://huggingface.co/spaces/jjwilkin/microduck-wipeout) with it: charts of
+  each course over the checkpoints, and the replay behind every point.
+- **Train on Hugging Face instead of your machine.** Add `--on hf --hub <dataset>` (optionally
+  `--flavor cpu-upgrade --timeout 2h`). It starts a [Job](https://huggingface.co/docs/huggingface_hub/guides/jobs)
+  on your account, which Hugging Face bills; `runs --hub <dataset>` follows it and
+  `stop <run-id> --hub <dataset>` cancels it.
+- **Bring your own RL.** `duck_rl.level_env.LevelEnv` is a reset/step environment for any list of
+  courses, any senses, and either drive (`skills` or all 14 `joints`). It runs the race code
+  itself, so what you train on is what you are scored on, and an episode's rewards add up to its
+  points. `starter/train_level.py` is a complete trainer built on it, in plain NumPy.
+- **Score a duck or a skill you trained elsewhere on the same courses.**
+  `python starter/wipeout.py log my-run my-duck --courses island` adds it to a run as the next
+  checkpoint, so its progress shows up the same way. `--skill trail=checkpoint.onnx` races with
+  your ONNX in place of a stock skill (same inputs and outputs as Pollen's walking policies),
+  which is how to follow a walking or jumping skill while it trains on a GPU.
+
+Other ways in:
+
+- `python starter/train_pilot.py --out my-duck` tunes the one-layer course pilot with evolution
+  strategies (about 30 s per generation on 4 cores). A small baseline to beat.
+- For a skill or a whole joints duck, train a network with any method (PPO with Pollen's
+  [mjlab tasks](https://github.com/pollen-robotics/microduck_rl) on a GPU, imitation, search),
   then export it to ONNX with the inputs and outputs in `contracts/duck-file.md`.
   `sim/python/duck_rl/entry.py` is the exact code that feeds your duck in a race, and
   `sim/python/duck_rl/course.py` generates as many new courses as you want to train on.
