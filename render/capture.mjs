@@ -136,6 +136,10 @@ try {
       [height(0.6), height(0.6, 0.214), height(0.98), height(1.3, 0.15), height(1.3, -0.15), height(1.75)],
       [80, 111, 0, 182, 158, 170],
     )
+    assert.deepEqual(
+      await page.evaluate(async () => (await import('/island/peak.test.ts')).blockedTrails()),
+      [],
+    )
     const mismatches = await page.evaluate(async () => {
       const { app, paths, open } = studio,
         failures = []

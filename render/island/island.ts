@@ -276,8 +276,8 @@ function localRaces() {
   }
   worker.postMessage(tracks.map((t) => t.run.course.name))
 }
-const route = tracks.slice(1).map((next, i) => {
-  const a = tracks[i].point(tracks[i].run.course.finish_x + 0.39),
+const route = poolTracks.slice(1).map((next, i) => {
+  const a = poolTracks[i].point(poolTracks[i].run.course.finish_x + 0.39),
     b = next.point(-0.31)
   const via = [
     [],
@@ -296,7 +296,7 @@ const route = tracks.slice(1).map((next, i) => {
 const water = resort(root, route, !software)
 const peak = snowPeak(root)
 peak.mountain.position.set(peakX, peakY, 0)
-const summit = new T.Vector3(peakX, 4.37, -peakY)
+const summit = new T.Vector3(peakX, 4.16, -peakY)
 const origin = new T.Vector3()
 function lighting(night: boolean) {
   $('day').setAttribute('aria-pressed', String(!night))
@@ -363,9 +363,9 @@ const focus = new T.Vector3(),
 function overview() {
   const portrait = camera.aspect < 0.95
   const direction = snow
-    ? new T.Vector3(-0.13, 0.4, 1)
+    ? new T.Vector3(-0.12, 1.38, 1)
     : new T.Vector3(portrait ? -0.32 : -0.07, portrait ? 0.31 : 0.205, 1)
-  const distance = snow ? Math.max(19.1, 18.6 / camera.aspect) : Math.max(12.4, 14 / camera.aspect)
+  const distance = snow ? Math.max(24.3, 28.4 / camera.aspect) : Math.max(12.4, 14 / camera.aspect)
   orbit.maxDistance = Math.max(24, distance * 1.5)
   mapCenter.copy(snow ? summit : origin)
   if (!snow) mapCenter.y = portrait ? 3.85 : 2.56
@@ -509,7 +509,7 @@ function follow() {
     ? trackingPoint(active.feed ?? active.run, active.time, 0)
     : trackingPoint(active.run, elapsed, 0)
   progress = local.x
-  const side = snow && active.rotation ? -1 : 1
+  const side = snow ? trails[index][6] : 1
   const offset =
     view.value === 'Side'
       ? [-0.15, 0.39, 0.91 * side]
@@ -539,6 +539,9 @@ let flight:
 function fly(to: Destination, transfer = false, travel = false) {
   const target = orbit.enabled ? orbit.target.clone() : focus.clone()
   const from = camera.position.clone().sub(target)
+  // Crossing from Summit Run back to Base Camp clears both ridgelines.
+  let lift = transfer ? 2.2 : 0.46
+  if (snow) lift = transfer ? Math.max(3.6, target.distanceTo(active.offset) * 0.65) : 7
   flight = {
     from,
     target,
@@ -546,7 +549,7 @@ function fly(to: Destination, transfer = false, travel = false) {
     travel,
     duration: reduced.matches ? 0 : travel ? 4000 : to === 'drive' ? 1350 : transfer ? 2300 : 1600,
     to,
-    lift: travel ? 1.05 : transfer ? 2.2 : 0.46,
+    lift: travel ? 1.05 : lift,
   }
   setMode('flight')
   play(false)
@@ -572,7 +575,7 @@ function move(now: number) {
   // Move close to the cable mid-crossing before pulling back to the full map.
   if (flight.travel) {
     const pass = Math.sin(k * Math.PI) ** 2
-    const car = new T.Vector3(peakX * 0.5 + 4.3, 5.05, -peakY * 0.5 - 3.2)
+    const car = new T.Vector3(peakX + peak.crossing.x, peak.crossing.z - 0.3, -peakY - peak.crossing.y)
     camera.position.lerp(car.clone().add(new T.Vector3(-2.2, 1.9, 5.3)), pass * 0.9)
     focus.lerp(car, pass)
   }
@@ -611,7 +614,7 @@ function activate(toSnow: boolean, course: number) {
   snow = toSnow
   tracks = snow ? snowTracks! : poolTracks
   if (snow) {
-    peak.dress()
+    peak.dress(tracks.map((t) => t.run.course))
     params.set('world', 'snow-peak')
   } else params.delete('world')
   peak.detail.visible = snow
@@ -1005,6 +1008,13 @@ function tick(now: number) {
   peak.update(clock)
   haze.near = Math.max(13, camera.position.distanceTo(flight ? focus : snow ? summit : origin) + 3)
   haze.far = haze.near + (snow ? 29 : 65)
+  peak.nearCable.visible = !(
+    snow &&
+    active.run.course.name === 'peak-ridge-walk' &&
+    view.value === 'Side' &&
+    mode !== 'map' &&
+    mode !== 'free'
+  )
   const replay = mode === 'run' || mode === 'result' || flight?.to === 'run'
   for (const t of tracks) {
     const selected = t === active
