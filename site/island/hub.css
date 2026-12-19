@@ -777,8 +777,6 @@ body:is([data-mode='follow'], [data-mode='free']) #activeDuck {
   #navigation {
     top: 140px;
     right: 12px;
-    width: clamp(136px, 39vw, 160px);
-    justify-content: space-evenly;
   }
   body[data-mode='map'] #swapDuck {
     width: clamp(136px, 39vw, 160px);

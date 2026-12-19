@@ -988,14 +988,6 @@ $('home').onclick = $('islandHome').onclick = reset
 const travelButton = $<HTMLButtonElement>('visitPeak')
 travelButton.onclick = travel
 travelButton.disabled = false
-for (const key of ['plus', 'minus'])
-  $(key).onclick = () => {
-    camera.position
-      .sub(orbit.target)
-      .multiplyScalar(key === 'plus' ? 0.8 : 1.25)
-      .add(orbit.target)
-    orbit.update()
-  }
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return
   if (player) {
