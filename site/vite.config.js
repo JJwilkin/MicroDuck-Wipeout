@@ -13,8 +13,6 @@ export default {
         handler(html, ctx) {
           if (!ctx.filename.endsWith('/island/index.html')) {
             let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
-            if (ctx.filename.endsWith('/index.html'))
-              mast = mast.replace('href="./?watch">Watch', 'href="./?watch" aria-current="page">Watch')
             if (ctx.filename.endsWith('/playground.html'))
               mast = mast.replace('href="playground.html"', 'href="playground.html" aria-current="page"')
             if (ctx.filename.endsWith('/tracker.html'))

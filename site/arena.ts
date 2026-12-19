@@ -80,7 +80,7 @@ export function rememberDuck(id: string) {
   } catch {}
 }
 
-export function bindEntry(page: string) {
+export function bindEntry(page: string, navigate = (path: string) => location.assign(path)) {
   const form = $<HTMLFormElement>('enter')
   form.onsubmit = async (e) => {
     e.preventDefault()
@@ -91,7 +91,9 @@ export function bindEntry(page: string) {
     try {
       const id = await enterDuck(repo)
       rememberDuck(id)
-      location.href = page + '?id=' + encodeURIComponent(id) + location.search.replace(/^\?/, '&')
+      submit.disabled = false
+      $('enterStatus').textContent = 'Entered ' + id + '.'
+      navigate(page + '?id=' + encodeURIComponent(id) + location.search.replace(/^\?/, '&'))
     } catch (err) {
       $('enterStatus').textContent = (err as Error).message
       submit.disabled = false

@@ -44,11 +44,35 @@
 </dialog>
 <div id="driver" hidden></div>
 <button id="train" class="onMap" disabled>Train your duck <span>→</span></button>
-<button id="drive" class="gold" disabled>Drive yourself</button>
+<button id="drive" class="gold" disabled>Play course</button>
+<button id="more" aria-label="World menu" title="World menu" aria-haspopup="dialog">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" /></svg>
+</button>
+<dialog id="workspace" aria-labelledby="panelTitle">
+  <div class="top">
+    <button id="returnPanel"></button>
+    <h2 id="panelTitle"></h2>
+    <button id="returnWorld" aria-label="Back to world">Back to world ×</button>
+  </div>
+</dialog>
 <section id="competition">
+  <div id="destinations">
+    <a href="../playground.html"><strong>Playground</strong><span>Build and test a course</span></a>
+    <a href="../training.html"><strong>Training</strong><span>Compare model checkpoints</span></a>
+    <a href="../tracker.html"
+      ><strong>Live tracker</strong><span>Follow competition runs as they arrive</span></a
+    >
+    <a href="../?studio"
+      ><strong>Replay Studio</strong><span>Review the Cup, highlights and your runs</span></a
+    >
+  </div>
   <div id="registration">
     <small>Hugging Face competition</small>
-    <h2>Can your duck beat the pool?</h2>
+    <h2>Race your own duck</h2>
+    <div class="shortcuts">
+      <a href="../train.html">Training guide</a>
+      <a href="../training.html">Training progress</a>
+    </div>
     <details id="training">
       <summary>Train a duck with a coding agent</summary>
       <p>
@@ -57,7 +81,6 @@
       </p>
       <pre id="prompt"></pre>
       <button id="copyPrompt">Copy prompt</button>
-      <a href="../train.html">Training guide ↗</a>
     </details>
     <p>Already trained a duck? Enter its public Hugging Face model link to race.</p>
     <form id="enter">
@@ -67,11 +90,18 @@
     <p id="enterStatus" role="status"></p>
   </div>
   <div id="standings">
+    <div class="shortcuts">
+      <a href="../?studio" id="studio"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6" />
+          <path d="m11 9 5 3-5 3Z" fill="currentColor" /></svg
+        >Replay Studio</a
+      >
+      <a href="../tracker.html">Live tracker →</a>
+    </div>
     <h2 id="seasonTitle">Duck standings</h2>
     <p id="seasonNote" role="status">Loading scores…</p>
-    <a href="../tracker.html">Follow the live tracker →</a>
     <div id="entries"></div>
-    <a href="../?watch">Pool Party Cup &amp; replays →</a>
   </div>
 </section>
 <script type="module" src="./hub.ts"></script>

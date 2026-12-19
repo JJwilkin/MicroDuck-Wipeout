@@ -101,40 +101,23 @@ export function entry(d: Duck, sample: boolean, base = '') {
   return link
 }
 
-export async function standings(cup?: { name: string; points: number }) {
-  const targets = $('targets'),
-    select = $<HTMLSelectElement>('sense'),
+export async function standings() {
+  const select = $<HTMLSelectElement>('sense'),
     note = $('seasonNote')
   select.disabled = true
-  const target = (label: string, d: { name: string; points: number | null }, href: string) => {
-    const a = element('a')
-    a.href = href
-    a.append(element('small', label), element('strong', d.name), element('b', d.points + ' pts'))
-    if (href === '#tab-board')
-      a.onclick = () => document.querySelector<HTMLButtonElement>('[data-tab=board]')!.click()
-    targets.append(a)
-  }
   const season = await loadSeason().catch(() => {
     note.textContent = 'Could not load the season. Reload to try again.'
   })
-  targets.replaceChildren()
   if (!season?.ducks.length) {
     if (season !== undefined)
       note.textContent = season
         ? 'No ducks have entered yet.'
         : 'Season standings open when ranked races begin.'
-    if (cup) target('Cup leader', cup, '#tab-board')
     return
   }
   const sample = !!season._note
   const title = season.season.name + (sample ? ' · Preview' : '')
-  $('challenge').textContent = title + ' · Robot challenge'
   $('seasonTitle').textContent = title
-  const baseline = season.ducks.find((d) => d.id === season.season.baseline)
-  const leader = season.ducks.find((d) => d.rank === 1)
-  if (baseline?.points != null) target('Baseline', baseline, profile(baseline.id))
-  if (leader?.points != null) target('Leader', leader, profile(leader.id))
-  if (!targets.childElementCount) targets.textContent = 'Waiting for the first scores'
   const sorted = season.ducks.toSorted(
     (a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER),
   )
