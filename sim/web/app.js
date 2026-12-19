@@ -4,13 +4,14 @@
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
 import { layout, scoreRun, verdict } from './scoring.js'
+import { defaultSkates, equipped, motors } from './skills.js'
 import { ReplayRecorder } from './replay.js'
 
 const panel = document.getElementById('driver')
 const $ = (id) => panel.shadowRoot.getElementById(id)
 const challenge = panel.hasAttribute('data-challenge')
 const RIVAL = 'dodge-v2'
-let ghostTime
+let ghostTime, policies, jumpEquipped = true
 const SAMPLE_EVERY = 5, STEP = 1 / CONTROL_HZ
 const TRACK_COLORS = {
   flat: '#f7c531', steps: '#e2553f', ramp: '#e2553f', rubble: '#8c8377', slick: '#bfeaff',
@@ -110,7 +111,7 @@ let courses = [], index = 0, sim = null, phase = 'loading', speed = 1, clock = 0
 // The run in progress: its samples so far and how it ended.
 let run = null
 /** Whether the duck wears skates. Kept between visits. */
-let skates = challenge || (() => { try { return localStorage.getItem('splash-skates') === '1' } catch { return false } })()
+let skates, build
 let runs = [], db = null, downloads = null
 /** The last finished run as a Replay (contracts/replay.schema.json), for the renderer and re-simulation. */
 let lastReplay = null
@@ -158,7 +159,7 @@ function load(i) {
   if (course.name !== panel.dataset.challenge) ghostTime = undefined
   if (!challenge) try { localStorage.setItem('splash-course', course.name) } catch {}
   sim?.dispose()
-  sim = new DuckSim(mujoco, duck, duck.policies, course, scenes[course.name], { skates })
+  sim = new DuckSim(mujoco, duck, policies, course, scenes[course.name], { skates })
   showGear()
   preview = new ReplayRecorder(sim)
   display(preview)
@@ -180,6 +181,7 @@ function load(i) {
   $('botpin').hidden = !outcome
   const what = course.segments.filter((s) => s.type !== 'flat').map((s) => NAMES[s.type])
   const gate = route.findIndex((lane) => lane.id === course.name)
+  $('skillNow').textContent = 'Ready'
   $('practice').textContent = gate < 0 ? 'Practice run' : 'Island course ' + (gate + 1) + ' / ' + route.length
   $('courseTitle').textContent = $('resultCourse').textContent = route[gate]?.name ?? course.title ?? course.name
   $('brief').textContent = [...new Set(what), course.time_limit_s + ' s limit'].join(' · ')
@@ -224,20 +226,23 @@ function drive({ vx, vy, wz, sprint, jump, blades }) {
   }
   run.bladesHeld = blades
   if (sim.blades?.down) {
-    // On blades the walker shuffles with small, slow steps and the wheels do the gliding.
-    vx = Math.sign(vx) * Math.min(Math.abs(vx), 0.15)
+    // The trained skate gait follows the pilot command on wheels.
+    vx = Math.min(vx, 0.5)
     sprint = jump = false
   }
-  if (jump && !run.jumpHeld && !run.jump && sim.grounded()) {
+  if (jumpEquipped && jump && !run.jumpHeld && !run.jump && sim.grounded()) {
     run.jump = { started: sim.t, flightMs: 0, flown: false }
     run.jumps.push(+sim.t.toFixed(2))
   }
   run.jumpHeld = jump
   if (run.jump) [vx, vy, wz] = [0, 0, 0]
   // Trail walks and runs; velstand stands, turns on the spot and sidesteps, which trail cannot.
-  sim.use(run.jump ? 'jump' : Math.abs(vx) >= 0.2 ? 'trail' : 'walk')
+  sim.use(run.jump ? 'jump' : sim.blades?.down ? 'skate' : Math.abs(vx) >= 0.2 ? 'trail' : 'walk')
   if (sprint && !run.jump) run.sprinted = true
   run.cmd = [+vx.toFixed(3), +vy.toFixed(3), +wz.toFixed(3)]
+  const active = sim.skill.name
+  const label = policies[active] === duck.policies[active] ? motors[active].stock : policies[active].source
+  if ($('skillNow').textContent !== label) $('skillNow').textContent = label
   sim.setCommand(vx, vy, wz)
 }
 
@@ -247,9 +252,24 @@ function showGear() {
   $('equip').textContent = skates ? 'Skates equipped ✓' : 'Equip skates'
   $('equip').setAttribute('aria-pressed', String(skates))
   $('skate').hidden = !skates
-  $('skate').textContent = down ? 'Walk' : 'Skate'
+  $('skate').textContent = down ? motors.walk.title : motors.skate.title
+  $('jump').textContent = motors.jump.title
+  $('jumpHelp').hidden = $('jumpKey').hidden = !jumpEquipped
+  $('bladeHelp').hidden = $('bladeKey').hidden = !skates
+  $('padL').dataset.hint = 'WASD · Shift to sprint' + (jumpEquipped ? ' · Space to jump' : '') + (skates ? ' · B for skates' : '')
+  $('gamepadHelp').textContent = 'Steer with the left stick, sidestep with the right and hold the right bumper to sprint.'
+    + (jumpEquipped ? ' Press A to jump.' : '') + (skates ? ' Press Y to toggle blades.' : '')
+  $('touchHelp').textContent = 'Drag to steer. Push all the way up to sprint.' + (skates && jumpEquipped ? ' Raise blades to jump.' : '')
   $('skate').setAttribute('aria-pressed', String(down))
+  $('jump').hidden = !jumpEquipped
   $('jump').disabled = down
+  $('motorList').replaceChildren()
+  for (const [slot, info] of Object.entries(motors)) {
+    if ((slot === 'skate' && !skates) || (slot === 'jump' && !jumpEquipped)) continue
+    const chip = document.createElement('span')
+    chip.textContent = info.icon + ' ' + (policies[slot] === duck.policies[slot] ? info.stock : policies[slot].source)
+    $('motorList').append(chip)
+  }
   stick.classList.toggle('sprint', forward >= 0.85 && !down)
   $('gear').textContent = !sim?.blades ? '' : sim.blades.down ? 'Skates: blades down' : 'Skates: blades up'
 }
@@ -257,7 +277,7 @@ function showGear() {
 /** Puts skates on or takes them off between runs; the duck changes, so the course reloads. */
 function toggleSkates() {
   if (phase !== 'ready' && phase !== 'over') return
-  skates = !skates
+  build.skates = skates = !skates
   try { localStorage.setItem('splash-skates', skates ? '1' : '0') } catch {}
   load(index)
 }
@@ -313,7 +333,9 @@ function finish() {
     rival: RIVAL, rival_outcome: botOutcome ?? null, rival_finish_time_s: botTime ?? null,
     rival_progress: botProgress ?? null, beat_rival: beat,
     input: device, game_speed: speed, sim: 'mujoco-wasm-4.2.0', control_hz: CONTROL_HZ, sample_hz: 10,
-    policies: Object.fromEntries(Object.entries(duck.policies).map(([k, p]) => [k, p.source])),
+    policies: Object.fromEntries(Object.entries(policies)
+      .filter(([k]) => (k !== 'skate' || skates) && (k !== 'jump' || jumpEquipped))
+      .map(([k, p]) => [k, p.source])),
     jump_count: run.jumps.length, sprinted: run.sprinted, seed: run.seed ?? null,
     played_at: new Date().toISOString(),
     course: { ...course, kind: undefined, bot: undefined },
@@ -334,7 +356,7 @@ function finish() {
   $('result').hidden = false
   lastReplay = run.recorder?.replay({
     id: row.run_id, label: 'human', color: 'yellow',
-    build: { body: 'stock', pilot: 'human', skills: row.policies },
+    build: { body: skates ? 'skates' : 'stock', pilot: 'human', skills: row.policies },
   }, score) ?? null
   $('replay').hidden = !lastReplay
   if (challenge) {
@@ -533,7 +555,11 @@ $('speed').onclick = () => {
 
 export const game = {
   get frame() { return frame },
-  show(name, gates, target) {
+  show(name, gates, target, selection = {}) {
+    build = selection
+    policies = equipped(duck.policies, build.motors)
+    skates = build.skates ?? defaultSkates(challenge)
+    jumpEquipped = build.jump ?? true
     ghostTime = target
     resetInput()
     route = gates

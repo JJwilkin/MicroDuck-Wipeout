@@ -5,7 +5,7 @@
   <span id="podium" role="status">Loading scores…</span>
 </button>
 <button id="swapDuck" aria-haspopup="dialog" disabled>
-  <img alt="" /><span><small>Swap duck</small><strong id="activeDuck">Trail</strong></span>
+  <img alt="" /><span><small>Build duck</small><strong id="activeDuck">Trail</strong></span>
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 7h16l-4-4M20 17H4l4 4" />
   </svg>
@@ -14,18 +14,31 @@
   <div class="pickerHead">
     <div>
       <small>Live practice</small>
-      <h2 id="pickerTitle">Choose a duck</h2>
+      <h2 id="pickerTitle">Build your duck</h2>
     </div>
     <form method="dialog">
       <button aria-label="Close duck picker">×</button>
     </form>
   </div>
-  <p>Your pick runs on all eight lanes. Practice runs are unranked.</p>
+  <p>Pick a pilot, then equip motor skills for unranked practice.</p>
   <div id="duckTabs" role="group" aria-label="Duck source">
-    <button data-list="pilots" aria-pressed="true">Pilots</button>
+    <button data-list="skills" aria-pressed="true">Skills</button>
+    <button data-list="pilots" aria-pressed="false">Pilots</button>
     <button data-list="top" aria-pressed="false">Top ducks</button>
     <button data-list="mine" aria-pressed="false">My ducks</button>
   </div>
+  <section id="motorBuilder" hidden>
+    <h3>1 &nbsp; Pilot <small>Who decides?</small></h3>
+    <div id="who"><button id="humanPilot">You</button><button id="autoPilot"></button></div>
+    <p id="decision"></p>
+    <div id="motorOptions">
+      <h3>2 &nbsp; Motor skills <small>How it moves</small></h3>
+      <div id="motorSlots"></div>
+      <p>Choose stock, lab or community skills. Skate adds blades. Leap is experimental.</p>
+      <label class="addMotor">+ Load a skill file<input id="addMotor" type="file" accept=".json" /></label>
+    </div>
+    <div id="pilotActions"><button class="gold" id="applyBuild">Play as pilot</button></div>
+  </section>
   <div id="myDuck" hidden>
     <form id="tryModel">
       <input id="modelRepo" required aria-label="Public Hugging Face model" placeholder="you/your-duck" />
@@ -34,9 +47,9 @@
     <button id="pickFiles">Choose local files</button>
     <input type="file" id="modelFiles" multiple accept=".json,.onnx" hidden />
     <p>
-      Paste a public Hugging Face model ID or choose manifest.json and duck.onnx together (up to 25 MB).
-      Camera ducks are replay only. Files stay in this tab. This browser remembers public IDs you try or
-      submit.
+      Paste a public Hugging Face model ID or select the manifest, pilot and any .skill.json files together
+      (up to 25 MB). Camera ducks are replay only. Files stay in this tab. This browser remembers public IDs
+      you try or submit.
     </p>
   </div>
   <p id="pickStatus" role="status"></p>
@@ -105,12 +118,26 @@
       <a href="../train.html">Training guide</a>
       <a href="../training.html">Training progress</a>
     </div>
+    <h3>Train a pilot</h3>
+    <p>
+      The pilot reads the course and decides when to steer, run or jump. In Play, you make those decisions.
+    </p>
     <details id="training">
       <summary>Train with a coding agent</summary>
       <p>Copy this prompt to train locally and publish your model on Hugging Face.</p>
       <pre id="prompt"></pre>
       <button id="copyPrompt">Copy prompt</button>
     </details>
+    <h3>Train a motor skill</h3>
+    <p>
+      A skill turns a command into joint movements. Train one gait, then try it with your own pilot or drive
+      it yourself.
+    </p>
+    <div class="shortcuts">
+      <a href="https://github.com/JJwilkin/MicroDuck-Wipeout/tree/main/training">Skill training ↗</a
+      ><button id="openBuild">Build your duck</button>
+    </div>
+    <h3>Compete</h3>
     <label for="duckRepo">Enter a public Hugging Face model</label>
     <form id="enter">
       <input id="duckRepo" aria-label="Your duck on Hugging Face" required placeholder="you/your-duck" />
@@ -136,8 +163,9 @@
       <summary>Scoring and duck capabilities</summary>
       <p>
         Green tags show what a duck senses. Course data reveals the path and upcoming obstacles. A blind duck
-        gets only body feedback. Purple tags show available controls and gear. “Used in races” lists commands
-        recorded during the season.
+        gets only body feedback. A pilot chooses among motor skills. Each skill controls the joints. Direct
+        control models move the joints themselves. Purple tags show equipped skills and gear. “Used in races”
+        lists commands recorded during the season.
       </p>
       <p>
         Each course awards 70 points for finishing, up to 20 for the fraction of time left at the finish, and

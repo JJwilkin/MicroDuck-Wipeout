@@ -4,6 +4,10 @@ What the Watch site reads to show submitted ducks: the season leaderboard, each 
 its race progress. The scoring server writes it; the site only displays it. A sample with every
 status is in `astra/fixtures/site/ducks.json`.
 
+Checked ducks can include `skills`, for example `{"trail":"Dash"}`. These names identify the
+equipped replacements from that submission. Only `used` describes actions observed in races.
+Older results can omit both. Obtain the weight files from the matching model commit.
+
 ```jsonc
 {
   "version": 1,
@@ -24,6 +28,7 @@ status is in `astra/fixtures/site/ducks.json`.
       "commit": "3f9c2e1",                 // the pinned commit that raced
       "senses": ["camera", "body"],        // any of: body, camera, terrain, course
       "drives": "joints",                  // joints or skills
+      "skills": {},                        // optional custom slot to motor name map, empty for stock or joints
       "status": "scored",                  // found | checking | racing | scored | rejected
       "progress": { "done": 50, "total": 50 },
       "rejected_reason": null,             // a sentence when status is rejected

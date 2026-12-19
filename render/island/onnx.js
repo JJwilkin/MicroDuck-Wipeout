@@ -5,7 +5,7 @@ import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 export async function loadNetwork({ manifest, weights }) {
   const { version, drives, senses, memory = 0, gear = [] } = manifest?.wipeout ?? {}
   if (
-    version !== 1 ||
+    ![1, 2].includes(version) ||
     !['skills', 'joints'].includes(drives) ||
     !Array.isArray(senses) ||
     !senses.length ||
@@ -20,10 +20,11 @@ export async function loadNetwork({ manifest, weights }) {
     !weights.byteLength ||
     weights.byteLength > 25 * 1024 * 1024
   )
-    throw Error('Choose a Wipeout v1 manifest and a duck.onnx under 25 MB.')
+    throw Error('Choose a Wipeout manifest and a duck.onnx under 25 MB.')
   if (senses.includes('camera'))
     throw Error('Camera ducks need the race server. Open the duck profile to watch its runs.')
-  if (senses.some((s) => !['course', 'body', 'terrain', 'surface'].includes(s))) throw Error('Unknown model input.')
+  if (senses.some((s) => !['course', 'body', 'terrain', 'surface'].includes(s)))
+    throw Error('Unknown model input.')
   env.wasm.numThreads = 1
   env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href }
   const session = await InferenceSession.create(new Uint8Array(weights), {

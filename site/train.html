@@ -13,9 +13,9 @@
       <section class="invite">
         <div>
           <small class="eyebrow">Pool Party · Enter the competition</small>
-          <h1>Train your duck. <em>Beat the pool.</em></h1>
+          <h1>Train the pilot. <em>Teach the legs.</em></h1>
           <p>
-            Build a pilot for
+            Choose what to train on
             <a href="https://github.com/pollen-robotics/microduck_rl">Pollen Robotics’ Microduck</a> and
             publish it on Hugging Face.
           </p>
@@ -24,9 +24,12 @@
       </section>
       <div class="lanes">
         <section class="card pad">
-          <small class="eyebrow">Start with a coding agent</small>
-          <h2>Give your agent this prompt</h2>
-          <p>Paste it into Codex, Claude Code or another coding agent.</p>
+          <small class="eyebrow">Pilot training · Where and when</small>
+          <h2>Teach your duck to navigate</h2>
+          <p>
+            A pilot reads sensors, picks a direction and calls a skill. In Play, you are the pilot. To train
+            one, paste this prompt into your coding agent.
+          </p>
           <pre id="prompt">Loading prompt…</pre>
           <div class="actions">
             <button id="copyPrompt" class="gold" aria-live="polite" disabled>Copy prompt</button>
@@ -43,7 +46,27 @@
           </p>
         </section>
         <section class="card pad">
-          <small class="eyebrow">How to compete</small>
+          <small class="eyebrow">Motor skill training · How to move</small>
+          <h2>Teach one movement</h2>
+          <p>
+            The pilot chooses when to jump. A jump model controls the joints from takeoff to landing. The same
+            skill works with a human or an autonomous pilot.
+          </p>
+          <div class="actions">
+            <a class="button" href="https://github.com/JJwilkin/MicroDuck-Wipeout/tree/main/training"
+              >Train a skill ↗</a
+            >
+            <a
+              class="button"
+              href="https://github.com/JJwilkin/MicroDuck-Wipeout/blob/main/contracts/duck-file.md"
+              >Package a skill ↗</a
+            >
+          </div>
+          <p>
+            Open Build duck on the island to try a .skill.json file. For ranked races, equip it on a pilot
+            before publishing.
+          </p>
+          <h2>How to compete</h2>
           <ol class="steps">
             <li>
               <h3>Train a pilot</h3>
@@ -52,7 +75,8 @@
             <li>
               <h3>Publish on Hugging Face</h3>
               <p>
-                Publish <code>duck.onnx</code> and <code>manifest.json</code> in a public model repo tagged
+                Publish <code>duck.onnx</code> and <code>manifest.json</code> and any equipped
+                <code>.skill.json</code> files in a public model repo tagged
                 <a href="https://huggingface.co/models?other=microduck-wipeout"
                   ><code>microduck-wipeout</code></a
                 >.
@@ -81,7 +105,9 @@
           <strong>Senses</strong> tell your duck what’s happening via its body, camera, terrain map or course
           data.
         </p>
-        <p><strong>Drives</strong> tell it how to move. Choose built-in skills or control all 14 joints.</p>
+        <p>
+          <strong>Drives</strong> tell it how to move. Equip motor skills or control all 14 joints directly.
+        </p>
       </div>
     </main>
     <script type="module" src="./train.ts"></script>

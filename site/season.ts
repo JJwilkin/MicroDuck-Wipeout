@@ -1,3 +1,4 @@
+import { motors } from '../sim/web/skills.js'
 import { $ } from './shared'
 import { arena, arenaReplay } from './arena'
 
@@ -13,6 +14,7 @@ export type Duck = {
   drives: string
   camera?: 'rgb' | 'depth' | null
   gear?: string[]
+  skills?: Record<string, string>
   used?: string[]
   status: 'found' | 'checking' | 'racing' | 'rejected' | 'scored'
   progress: { done: number; total: number }
@@ -72,7 +74,10 @@ export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = ''
   return node
 }
 
-export type Capabilities = Pick<Duck, 'senses' | 'drives' | 'gear' | 'camera' | 'used'> & { house?: boolean }
+export type Capabilities = Pick<Duck, 'senses' | 'drives' | 'gear' | 'camera' | 'used'> & {
+  house?: boolean
+  skills?: Record<string, string> | string[]
+}
 export function badges(d: Capabilities) {
   const group = element('span', '', 'badges')
   const labels: Record<string, string> = {
@@ -83,9 +88,16 @@ export function badges(d: Capabilities) {
     terrain: 'Height map',
   }
   for (const sense of d.senses) group.append(element('span', labels[sense] ?? sense))
-  if (d.drives === 'joints') group.append(element('strong', 'Direct joints'))
-  if (d.drives === 'skills') group.append(element('strong', d.house ? 'Walk' : 'Walk · Trail · Jump'))
-  if (d.gear?.includes('skates')) group.append(element('strong', 'Skates'))
+  if (d.drives === 'joints') group.append(element('strong', 'Direct control · 14 joints'))
+  if (d.drives === 'skills') {
+    group.append(element('strong', 'Pilot'))
+    for (const [slot, info] of Object.entries(motors)) {
+      if ((d.house && slot !== 'walk') || (slot === 'skate' && !d.gear?.includes('skates'))) continue
+      const custom = Array.isArray(d.skills) ? (d.skills.includes(slot) ? 'Custom' : '') : d.skills?.[slot]
+      group.append(element('strong', info.icon + ' ' + info.title + (custom ? ' · ' + custom : '')))
+    }
+  }
+  if (d.gear?.includes('skates')) group.append(element('strong', 'Gear · Skates'))
   if (d.used?.length) {
     const used = d.used.map((skill) =>
       skill === 'duck' ? 'joint control' : skill === 'skates' ? 'blades down' : skill,

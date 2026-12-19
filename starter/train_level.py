@@ -3,7 +3,7 @@
     python starter/wipeout.py train --courses island --name my-duck
 
 The pilot reads the senses you pick (course, terrain, body; not the camera) and drives the
-stock skills: it sets the walking speed and turn, and chooses between walk, trail and jump.
+equipped skills. It sets the walking speed and turn, and chooses between walk, trail and jump.
 Training runs the real race (``duck_rl.level_env``) in every CPU core. Every few
 iterations the current pilot is saved as a duck folder and raced on each course, and the
 results go into the run's folder (``contracts/training-run.md``), which is what
@@ -37,7 +37,7 @@ sys.path.insert(0, str(HERE.parent / "sim" / "python"))
 import make_examples  # noqa: E402
 
 SENSE_LEN = {"body": 61, "course": 34, "terrain": 81, "surface": 3}
-#: The stock skills a pilot picks from; with skates it picks each one with the blades up or down.
+#: The skill slots a pilot picks from; with skates it picks each one with the blades up or down.
 N_SKILLS = 3
 COMMAND_LOW = np.array([-0.5, -0.3, -1.5], np.float32)
 COMMAND_HIGH = np.array([0.8, 0.3, 1.5], np.float32)
@@ -55,6 +55,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--name", default="my-duck", help="the duck's name; also names the run")
     parser.add_argument("--out", help="folder for the best duck (default: the name, as a folder)")
     parser.add_argument("--senses", help="course, terrain, body, surface, joined by commas (default course)")
+    parser.add_argument("--skill", type=Path, action="append", default=[], metavar="FILE.skill.json",
+                        help="train and export the pilot with a pinned motor skill (repeat for other slots)")
     parser.add_argument("--gear", help="skates: the duck wears skates and learns when to lower the blades "
                                        "(add surface to --senses so it can feel the ice ahead)")
     parser.add_argument("--iterations", type=int, help="training iterations in total (default 150); with --resume, a new total")
@@ -205,14 +207,19 @@ _rng = None
 
 
 def _start_worker(courses: list[dict], senses: list[str], repeat: int, seed: int,
-                  gear: tuple[str, ...] = ()) -> None:
+                  gear: tuple[str, ...] = (), skill_paths=()) -> None:
     global _env, _senses, _rng
     from duck_rl.level_env import LevelEnv
+    from duck_rl.skills import read
 
     _senses = senses
     _rng = np.random.default_rng([seed, os.getpid()])
     _env = LevelEnv(courses, senses=senses, drives="skills", repeat=repeat,
                     seed=int(_rng.integers(2**31)), gear=gear)
+    for path in skill_paths:
+        data, _ = read(path)
+        _env.seat.folder = path.parent
+        _env.seat.skills[data["slot"]] = data["name"]
 
 
 def _flat(obs: dict) -> np.ndarray:
@@ -319,7 +326,7 @@ def export(params: dict, senses: list[str], folder: Path, name: str) -> None:
     model.ir_version = 9
     with contextlib.redirect_stdout(io.StringIO()):
         make_examples.write(Path(folder).resolve(), model, make_examples.manifest(
-            name, "A pilot trained with PPO on MicroDuck Wipeout courses; drives the stock skills.",
+            name, "A pilot trained with PPO on MicroDuck Wipeout courses; chooses when to use each motor skill.",
             {"senses": senses, "drives": "skills", **({"gear": ["skates"]} if skates else {})}))
 
 
@@ -327,9 +334,12 @@ def export(params: dict, senses: list[str], folder: Path, name: str) -> None:
 
 def open_run(args: argparse.Namespace):
     """The run to train: a reopened one for ``--resume``, otherwise a new one."""
+    from duck_rl.skills import read, slots
     from duck_rl.training_run import TrainingRun, pull, resolve_courses
 
     if args.resume:
+        if args.skill:
+            raise SystemExit("Resume uses the original motor skills. Use --start-from to change them.")
         folder = Path(args.runs) / args.resume
         if not folder.exists() and args.hub:
             pull(args.hub, args.resume, args.runs)
@@ -349,8 +359,15 @@ def open_run(args: argparse.Namespace):
         if not (Path(args.start_from) / "state.npz").exists():
             raise SystemExit(f"{args.start_from} is not a training run folder with a saved pilot.")
         config["start_from"] = str(args.start_from)
-    return TrainingRun.create(args.name, "ppo-pilot", resolve_courses(args.courses), senses, "skills",
-                              config, root=args.runs, hub=args.hub)
+    packs = [read(path)[0] for path in args.skill]
+    if packs:
+        config["skills"] = slots(dict(version=2, drives="skills", gear=[config["gear"]],
+                                       skills=[p["slot"] for p in packs]))
+    run = TrainingRun.create(args.name, "ppo-pilot", resolve_courses(args.courses), senses, "skills",
+                             config, root=args.runs, hub=args.hub)
+    for pack in packs:
+        (run.folder / (pack["slot"] + ".skill.json")).write_text(json.dumps(pack))
+    return run
 
 
 def train(args: argparse.Namespace) -> int:
@@ -363,6 +380,9 @@ def train(args: argparse.Namespace) -> int:
     course_at = sum(SENSE_LEN[s] for s in senses[:senses.index("course")]) if "course" in senses else None
     rng = np.random.default_rng(cfg["seed"])
     gear = tuple(g for g in cfg.get("gear", "").split(",") if g)
+    from duck_rl.skills import slots, equip
+    names = slots(dict(version=2, drives="skills", gear=gear, skills=cfg["skills"])) if "skills" in cfg else []
+    skill_paths = [run.folder / (s + ".skill.json") for s in names]
     params = init_params(n_obs, cfg["hidden"], course_at, rng, skates="skates" in gear)
     optimiser = Adam(params, cfg["lr"])
     done_iterations, decisions = 0, 0
@@ -386,6 +406,8 @@ def train(args: argparse.Namespace) -> int:
     def checkpoint(pool, train_stats: dict) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             export(params, senses, Path(tmp) / "duck", name)
+            if skill_paths:
+                equip(Path(tmp) / "duck", skill_paths)
             row = run.record(Path(tmp) / "duck", decisions, train_stats, seeds=cfg["eval_seeds"], pool=pool)
         np.savez(state_file, **params, **{"m_" + k: v for k, v in optimiser.m.items()},
                  **{"v_" + k: v for k, v in optimiser.v.items()}, t=optimiser.t,
@@ -397,7 +419,7 @@ def train(args: argparse.Namespace) -> int:
 
     status = "done"
     pool = ProcessPoolExecutor(workers, initializer=_start_worker,
-                               initargs=(run.courses, senses, cfg["repeat"], cfg["seed"], gear))
+                               initargs=(run.courses, senses, cfg["repeat"], cfg["seed"], gear, skill_paths))
     try:
         if not run.rows():
             checkpoint(pool, {})

@@ -6,7 +6,7 @@ block names the senses the duck reads and what it drives:
 - ``drives: "joints"``: the network outputs 14 joint actions every 20 ms, in the same
   convention as Pollen's walking policies (target = default pose + action).
 - ``drives: "skills"``: the network outputs a body velocity command and picks one of the
-  stock skills (``walk``, ``trail``, ``jump``); our policies move the joints.
+  equipped skills (``walk``, ``trail``, ``jump``). The motor models move the joints.
 
 ``gear: ["skates"]`` puts the duck on skates: it then also outputs ``blades`` to lower or
 raise them, and can read the ``surface`` sense to see ice coming. With the blades down, ``walk``
@@ -20,6 +20,9 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
+import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -28,7 +31,7 @@ import mujoco
 import numpy as np
 import onnxruntime as ort
 
-from duck_rl import sim as duck_sim
+from duck_rl import sim as duck_sim, skills as motor
 from duck_rl.course import Course
 from duck_rl.jump import attach_policy
 from duck_rl.perception import Perception
@@ -37,8 +40,7 @@ from duck_rl.scoring import surface_under
 POLICIES = Path(__file__).resolve().parent.parent / "policies"
 #: The stock skills a ``skills`` duck can pick, in the order of its ``skill`` output.
 SKILLS = ("walk", "trail", "jump")
-SKILL_FILES = {"trail": POLICIES / "trail-run1-r250.onnx", "jump": POLICIES / "jump-run1-r250.onnx",
-               "skate": POLICIES / "skate-run1-r499.onnx"}
+SKILL_FILES = {k: v for k, v in motor.STOCK.items() if k != "walk"}
 #: With the blades down these skills are driven by ``skate`` (the stock gaits fall on free wheels).
 SKATE_FOR = ("walk", "trail")
 #: A jump hands back to the walker once it lands, or after this long.
@@ -93,6 +95,7 @@ class Duck:
     memory: int
     session: ort.InferenceSession = field(repr=False)
     gear: list[str] = field(default_factory=list)
+    skills: dict[str, str] = field(default_factory=dict)
 
     @property
     def outputs(self) -> dict[str, tuple[int, ...]]:
@@ -135,13 +138,12 @@ def load_duck(folder: Path | str) -> Duck:
         manifest = json.loads(manifest_path.read_text())
     except json.JSONDecodeError as e:
         raise DuckError(f"manifest.json is not valid JSON: {e}") from e
-    block = manifest.get("wipeout")
+    block = manifest.get("wipeout") if isinstance(manifest, dict) else None
     if not isinstance(block, dict):
         raise DuckError('manifest.json has no "wipeout" block (see contracts/duck-file.md).')
-    if block.get("version") != 1:
-        raise DuckError('"wipeout.version" must be 1.')
     senses = block.get("senses")
-    if not isinstance(senses, list) or not senses or not set(senses) <= {"body", "camera", "terrain", "course", "surface"}:
+    if (not isinstance(senses, list) or not senses or
+            not all(s in ("body", "camera", "terrain", "course", "surface") for s in senses)):
         raise DuckError('"wipeout.senses" must list one or more of body, camera, terrain, course, surface.')
     if len(set(senses)) != len(senses):
         raise DuckError('"wipeout.senses" lists a sense twice.')
@@ -152,13 +154,20 @@ def load_duck(folder: Path | str) -> Duck:
     if camera not in (None, "rgb", "depth"):
         raise DuckError('"wipeout.camera" must be "rgb" or "depth".')
     gear = block.get("gear", [])
-    if not isinstance(gear, list) or not set(gear) <= set(GEAR_OUTPUTS) or len(set(gear)) != len(gear):
+    if not isinstance(gear, list) or not all(g in tuple(GEAR_OUTPUTS) for g in gear) or len(set(gear)) != len(gear):
         raise DuckError(f'"wipeout.gear" must list gear from {sorted(GEAR_OUTPUTS)}, each once.')
     memory = block.get("memory", 0)
     if not isinstance(memory, int) or not 0 <= memory <= MAX_MEMORY:
         raise DuckError(f'"wipeout.memory" must be a whole number from 0 to {MAX_MEMORY}.')
-    onnx_path = folder / block.get("file", "duck.onnx")
-    if not onnx_path.exists():
+    try:
+        skills = {slot: motor.read(folder / f"{slot}.skill.json", slot)[0]["name"] for slot in motor.slots(block)}
+    except (ValueError, OSError) as e:
+        raise DuckError(str(e)) from e
+    filename = block.get("file", "duck.onnx")
+    if not isinstance(filename, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]+[.]onnx", filename):
+        raise DuckError("Choose an ONNX file at the top level of the duck folder.")
+    onnx_path = folder / filename
+    if not onnx_path.is_file() or onnx_path.is_symlink():
         raise DuckError(f"{onnx_path.name} is missing.")
     if onnx_path.stat().st_size > MAX_FILE_MB * 1e6:
         raise DuckError(f"{onnx_path.name} is over {MAX_FILE_MB} MB.")
@@ -166,11 +175,11 @@ def load_duck(folder: Path | str) -> Duck:
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
     try:
-        session = ort.InferenceSession(str(onnx_path), options, providers=["CPUExecutionProvider"])
+        session = ort.InferenceSession(onnx_path.read_bytes(), options, providers=["CPUExecutionProvider"])
     except Exception as e:  # onnxruntime raises several types
         raise DuckError(f"onnxruntime cannot load {onnx_path.name}: {e}") from e
     duck = Duck(folder, manifest.get("name") or block.get("name") or folder.name,
-                manifest.get("description", ""), senses, drives, camera, memory, session, gear)
+                manifest.get("description", ""), senses, drives, camera, memory, session, gear, skills)
 
     got_in = {i.name: i.shape for i in session.get_inputs()}
     want_in = duck.input_shapes()
@@ -408,9 +417,20 @@ def race(duck: Duck, course: Course, seed: int = 0, duck_id: Optional[str] = Non
         skills = SKILL_FILES | {k: Path(v) for k, v in (skill_files or {}).items()}
         pilot = skills_pilot(duck, course, senses)
     try:
-        replay = record_replay(course, pilot, seed, duck_id=duck_id or duck.name, label=duck.name,
-                               pilot_name=f"entry:{duck.drives}", color=color, kind=kind,
-                               title=title, skills=skills, skates="skates" in duck.gear)
+        with ExitStack() as stack:
+            if duck.skills:
+                root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+                for slot in duck.skills:
+                    if slot not in (skill_files or {}):
+                        model = motor.read(duck.folder / f"{slot}.skill.json", slot)[1]
+                        skills[slot] = root / f"{slot}.onnx"
+                        skills[slot].write_bytes(model.SerializeToString())
+            replay = record_replay(course, pilot, seed, duck_id=duck_id or duck.name, label=duck.name,
+                                   pilot_name=f"entry:{duck.drives}", color=color, kind=kind,
+                                   title=title, skills=skills, skates="skates" in duck.gear)
+            for slot, name in duck.skills.items():
+                if slot not in (skill_files or {}):
+                    replay["ducks"][0]["build"]["skills"][slot] = name
     finally:
         for s in senses:
             s.close()

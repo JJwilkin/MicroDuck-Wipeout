@@ -34,6 +34,7 @@ type Summary = {
 }
 type Run = Omit<Summary, 'levels'> & {
   senses: string[]
+  config?: { skill?: string; skills?: string[]; pilot?: string }
   hub: string | null
   job: { id: string; url: string; flavor: string } | null
   levels: { id: string; title: string; obstacles: string[]; reference_points: number | null }[]
@@ -316,7 +317,13 @@ async function show(id: string) {
   $('run').hidden = false
   $('name').textContent = run.name
   $('facts').textContent = [
-    run.method === 'ppo-pilot' ? 'PPO pilot' : run.method,
+    run.config?.skill
+      ? 'Motor skill · ' + run.config.skill
+      : run.method === 'ppo-pilot'
+        ? 'Pilot · PPO'
+        : run.method,
+    ...(run.config?.pilot ? ['Pilot · ' + run.config.pilot] : []),
+    ...(run.config?.skills?.length ? ['Custom motors · ' + run.config.skills.join(', ')] : []),
     'Senses ' + run.senses.join(', '),
     run.job ? 'Hugging Face · ' + run.job.flavor : 'Local training',
     ...(live(run) ? ['Last report ' + new Date(run.updated_at).toLocaleString()] : []),
