@@ -9,9 +9,7 @@ import { leaders, breakdown } from './rankings'
 
 const panel = $('driver')
 const driveButton = $<HTMLButtonElement>('drive')
-$('mission').append(driveButton)
 const train = $<HTMLButtonElement>('train')
-$('tools').append(train)
 $('go').firstChild!.textContent = 'Watch duck '
 train.disabled = driveButton.disabled = false
 const copyButton = $<HTMLButtonElement>('copyPrompt')
@@ -39,13 +37,34 @@ const tabs = Array.from(dock.querySelectorAll('button'))
 const pages = tabs.filter((button) => button.dataset.page)
 const driving = () => document.body.dataset.mode === 'drive'
 
+// Keep the same controls and open tools when a phone rotates.
+const compact = matchMedia('(max-width: 760px), (max-width: 960px) and (max-height: 540px)')
+const more = $('more')
+const extra = $('moreTools')
+const tools = pages.filter((button) => button.id !== 'replays')
+function layoutDock() {
+  extra.hidePopover()
+  more.hidden = !compact.matches
+  train.classList.toggle('onMap', !compact.matches)
+  $('trainingTab').querySelector('span')!.textContent = compact.matches ? 'Training progress' : 'Training'
+  if (compact.matches) extra.append(...tools, driveButton, train)
+  else {
+    more.before(...tools)
+    $('mission').append(driveButton)
+    $('tools').append(train)
+  }
+}
+layoutDock()
+compact.onchange = layoutDock
+extra.onclick = () => extra.hidePopover()
+
 // A native modal makes the rest of the page inert. Move the same navigation
 // into the top dialog so its controls stay usable by pointer and keyboard.
 function syncDock() {
   const host = workspace.open ? workspace : duckPicker.open ? duckPicker : board.open ? board : document.body
   const active = workspace.open ? workspace.dataset.tab : board.open ? board.dataset.tab : 'worldTab'
   if (dock.parentElement !== host) host.append(dock)
-  for (const tab of tabs) {
+  for (const tab of [...tabs, train]) {
     if (tab.id === active) tab.setAttribute('aria-current', 'page')
     else tab.removeAttribute('aria-current')
   }
@@ -53,19 +72,24 @@ function syncDock() {
 }
 for (const modal of [board, workspace, duckPicker]) modal.addEventListener('toggle', syncDock)
 dock.onkeydown = (e) => {
-  const index = tabs.indexOf(e.target as HTMLButtonElement)
+  if (extra.matches(':popover-open')) {
+    e.stopPropagation()
+    return
+  }
+  const visible = tabs.filter((tab) => !tab.hidden && tab.parentElement === dock)
+  const index = visible.indexOf(e.target as HTMLButtonElement)
   if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
   e.preventDefault()
   e.stopPropagation()
   const next =
-    e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : index + (e.key === 'ArrowRight' ? 1 : -1)
-  tabs[(next + tabs.length) % tabs.length].focus()
+    e.key === 'Home' ? 0 : e.key === 'End' ? visible.length - 1 : index + (e.key === 'ArrowRight' ? 1 : -1)
+  visible[(next + visible.length) % visible.length].focus()
 }
 
 function menu(register: boolean) {
   workspace.close()
   duckPicker.close()
-  board.dataset.tab = register ? 'trainingTab' : 'scores'
+  board.dataset.tab = register ? 'train' : 'scores'
   heading.textContent = register ? 'Train your duck' : 'Leaderboard'
   $('standings').hidden = register
   $('registration').hidden = !register

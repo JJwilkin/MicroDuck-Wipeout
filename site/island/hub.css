@@ -433,21 +433,11 @@ body[data-mode='flight'] header {
   }
 }
 @media (max-width: 540px) {
-  #train {
-    width: min(184px, 100vw - 178px);
-    justify-content: center;
-    position: fixed;
-    left: 12px;
-    top: 82px;
-  }
   #mission {
     grid-template-columns: 44px 1fr 1fr 44px;
   }
   #mission .gold {
     padding: 0 4px;
-  }
-  #go span {
-    display: none;
   }
   #competition .entry {
     grid-template-columns: 26px 32px minmax(0, 1fr) auto;
@@ -827,7 +817,8 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
 #dock button:focus-visible {
   background: #ffffff1c;
 }
-#dock button[aria-current] {
+#dock button[aria-current],
+#dock:has(#moreTools [aria-current]) #more {
   color: var(--navy);
   background: #ffda62;
 }
@@ -837,7 +828,7 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
   width: 20px;
   height: 20px;
 }
-#dock button span:last-child {
+#dock button span + span {
   display: none;
 }
 body[data-mode='flight'] #dock,
@@ -882,14 +873,14 @@ body:has(#loading:not([hidden])) #dock {
     bottom: 0;
   }
   #dock button {
-    font-size: clamp(10px, 2.8vw, 12px);
+    font-size: 12px;
     border-radius: 12px;
     min-width: 0;
   }
-  #dock button span:first-of-type {
+  #dock button span:has(+ span) {
     display: none;
   }
-  #dock button span:last-child {
+  #dock button span + span {
     display: block;
   }
   #workspace {
@@ -909,10 +900,10 @@ body:has(#loading:not([hidden])) #dock {
     font-size: 12px;
     flex-direction: row;
   }
-  #dock button span:first-of-type {
+  #dock button span:has(+ span) {
     display: none;
   }
-  #dock button span:last-child {
+  #dock button span + span {
     display: block;
   }
 }
@@ -925,6 +916,53 @@ body:has(#loading:not([hidden])) #dock {
 @media (max-height: 600px) {
   #ocean {
     --pool-focus: 0.65;
+  }
+}
+
+/* Phones open on spectating. Keep creation and manual practice one tap away. */
+#moreTools {
+  inset: auto max(10px, (100vw - 680px) / 2) var(--dock-height) auto;
+  margin: 0;
+  padding: 7px;
+  max-height: calc(100dvh - var(--dock-height) - 16px);
+  border: 0;
+  border-radius: 18px;
+  background: #103654;
+  box-shadow: var(--shadow);
+}
+#dock #moreTools button {
+  width: 100%;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 16px;
+  min-height: 46px;
+  font-size: 15px;
+  box-shadow: none;
+}
+#dock #moreTools button span:first-of-type {
+  display: block;
+}
+#dock #moreTools button span + span,
+#dock #moreTools #train span,
+body:not([data-mode='map']) #moreTools #drive,
+dialog #moreTools #drive {
+  display: none;
+}
+#dock #moreTools :is(#drive, #train) {
+  margin-top: 5px;
+  justify-content: center;
+  background: #ffffff1c;
+}
+#dock #moreTools #train {
+  background: var(--yellow);
+  color: var(--navy);
+}
+@media (max-width: 760px), (max-width: 960px) and (max-height: 540px) {
+  #mission #go {
+    grid-column: 1 / -1;
+    background: var(--yellow);
+    color: var(--navy);
   }
 }
 
@@ -1102,6 +1140,12 @@ body:has(#loading:not([hidden])) #dock {
   }
 }
 @media (max-width: 540px) {
+  #leaders {
+    top: 82px;
+    height: 44px;
+    padding-block: 5px;
+    border-radius: 12px;
+  }
   #board:has(#standings:not([hidden])) {
     padding-inline: 12px;
   }

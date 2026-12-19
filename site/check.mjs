@@ -231,6 +231,11 @@ try {
   )
   await page.click('#worldTab')
   await page.getByRole('button', { name: 'Course 1 · Spin Pier' }).click()
+  assert.deepEqual(
+    await page.locator('#dock > button:visible').evaluateAll((buttons) => buttons.map((b) => b.id)),
+    ['worldTab', 'scores', 'replays', 'more'],
+  )
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('button', { name: 'Play course', exact: true }).click()
   assert.deepEqual(await course(), ['drill-turntable-d1', 'Spin Pier'])
   await driver.locator('#go').click()
