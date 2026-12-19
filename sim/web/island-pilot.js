@@ -73,7 +73,13 @@ function perception(course) {
     v.set([x / course.finish_x, Math.max(0, 1 - t / course.time_limit_s), z - ground(p)], 28)
     return v
   }
-  return { at, half, hazards, ground, vector }
+  // Sliding friction of the walkable surface (plain deck is 1), as entry.friction_at.
+  const friction = (x) => {
+    const s = at(x)
+    if (!s) return 1
+    return s.type === 'slick' ? s.size : (s.surface?.friction ?? 1)
+  }
+  return { at, half, hazards, ground, vector, friction }
 }
 const paddle = (s, c) => s.size * (c < 0.15 ? c / 0.15 : (1 - c) / 0.85)
 
@@ -205,9 +211,15 @@ export function pilot(sim, kind, speed, network) {
     if (senses.includes('body')) inputs.body = sim.observe().slice(0, 61)
     if (senses.includes('course')) inputs.course = view.vector(sim.pose())
     if (senses.includes('terrain')) inputs.terrain = terrain(sim, view.ground(sim.pose()))
+    if (senses.includes('surface')) {
+      const { x } = sim.pose()
+      inputs.surface = new Float32Array([0.1, 0.25, 0.4].map((d) => view.friction(x + d)))
+    }
     if (memory) inputs.memory = state
     const out = await run(inputs)
     if (memory) state = out.memory_next
+    // Positive lowers the blades, as in entry.py.
+    if (sim.blades) sim.blades.set(out.blades[0] > 0)
     if (out.joints) {
       const action = out.joints.map((v) => clamp(v, -10, 10))
       sim.skills.walk.policy = { run: () => action }

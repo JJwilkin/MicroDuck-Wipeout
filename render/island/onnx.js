@@ -3,7 +3,7 @@ import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm'
 import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 
 export async function loadNetwork({ manifest, weights }) {
-  const { version, drives, senses, memory = 0 } = manifest?.wipeout ?? {}
+  const { version, drives, senses, memory = 0, gear = [] } = manifest?.wipeout ?? {}
   if (
     version !== 1 ||
     !['skills', 'joints'].includes(drives) ||
@@ -13,6 +13,9 @@ export async function loadNetwork({ manifest, weights }) {
     memory < 0 ||
     memory > 1024 ||
     new Set(senses).size !== senses.length ||
+    !Array.isArray(gear) ||
+    gear.some((g) => g !== 'skates') ||
+    new Set(gear).size !== gear.length ||
     !(weights instanceof ArrayBuffer) ||
     !weights.byteLength ||
     weights.byteLength > 25 * 1024 * 1024
@@ -20,7 +23,7 @@ export async function loadNetwork({ manifest, weights }) {
     throw Error('Choose a Wipeout v1 manifest and a duck.onnx under 25 MB.')
   if (senses.includes('camera'))
     throw Error('Camera ducks need the race server. Open the duck profile to watch its runs.')
-  if (senses.some((s) => !['course', 'body', 'terrain'].includes(s))) throw Error('Unknown model input.')
+  if (senses.some((s) => !['course', 'body', 'terrain', 'surface'].includes(s))) throw Error('Unknown model input.')
   env.wasm.numThreads = 1
   env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href }
   const session = await InferenceSession.create(new Uint8Array(weights), {
@@ -28,8 +31,9 @@ export async function loadNetwork({ manifest, weights }) {
   }).catch(() => {
     throw Error('Cannot open this ONNX model in the browser. Check the file and try again.')
   })
-  const inputs = { body: 61, course: 34, terrain: 81 }
+  const inputs = { body: 61, course: 34, terrain: 81, surface: 3 }
   const outputs = drives === 'skills' ? { command: 3, skill: 3 } : { joints: 14 }
+  if (gear.includes('skates')) outputs.blades = 1
   const sizes = Object.fromEntries(senses.map((s) => [s, inputs[s]]))
   if (memory) {
     sizes.memory = memory
@@ -54,6 +58,7 @@ export async function loadNetwork({ manifest, weights }) {
   return {
     senses,
     memory,
+    gear,
     async run(values) {
       const feeds = {}
       for (const [key, value] of Object.entries(values))

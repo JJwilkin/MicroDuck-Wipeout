@@ -67,7 +67,9 @@ self.onmessage = async ({ data: { names, model } }) => {
     installRobot(engine, duck)
     const steps = names.map((name, index) => {
       const course = courses.find((c) => c.name === name)
-      return lane(new DuckSim(engine, duck, duck.policies, course, scenes[name]), index, model, network)
+      const skates = Boolean(network?.gear.includes('skates'))
+      const sim = new DuckSim(engine, duck, duck.policies, course, scenes[name], { skates })
+      return lane(sim, index, model, network)
     })
     let next = performance.now()
     async function tick() {

@@ -8,6 +8,9 @@ block names the senses the duck reads and what it drives:
 - ``drives: "skills"``: the network outputs a body velocity command and picks one of the
   stock skills (``walk``, ``trail``, ``jump``); our policies move the joints.
 
+``gear: ["skates"]`` puts the duck on skates: it then also outputs ``blades`` to lower or
+raise them, and can read the ``surface`` sense to see ice coming.
+
 ``check_duck`` validates a duck and ``race`` runs it through a course and returns a Replay.
 """
 
@@ -47,11 +50,28 @@ CAMERA_EVERY = 2  # control steps between camera frames (25 Hz)
 DEPTH_MAX_M = 2.0
 MAX_FILE_MB = 25
 MAX_MEMORY = 1024
+#: How far ahead the ``surface`` sense reads the friction of the walkable surface.
+SURFACE_AHEAD_M = (0.10, 0.25, 0.40)
 SENSE_SHAPES = {
     "body": (BODY_LEN,),
     "course": (COURSE_LEN,),
     "terrain": (TERRAIN_SIDE * TERRAIN_SIDE,),
+    "surface": (len(SURFACE_AHEAD_M),),
 }
+#: Gear a duck may wear, and the extra output each one needs.
+GEAR_OUTPUTS = {"skates": {"blades": (1,)}}
+
+
+def friction_at(course: dict, x: float) -> float:
+    """Sliding friction of the walkable surface at course ``x`` (plain deck is 1)."""
+    start = 0.35
+    for seg in course["segments"]:
+        if start <= x < start + seg["length"]:
+            if seg["type"] == "slick":
+                return float(seg["size"])
+            return float(seg.get("surface", {}).get("friction", 1.0))
+        start += seg["length"]
+    return 1.0
 
 
 class DuckError(ValueError):
@@ -68,10 +88,13 @@ class Duck:
     camera: Optional[str]
     memory: int
     session: ort.InferenceSession = field(repr=False)
+    gear: list[str] = field(default_factory=list)
 
     @property
     def outputs(self) -> dict[str, tuple[int, ...]]:
         out = {"joints": (14,)} if self.drives == "joints" else {"command": (3,), "skill": (len(SKILLS),)}
+        for item in self.gear:
+            out |= GEAR_OUTPUTS[item]
         if self.memory:
             out["memory_next"] = (self.memory,)
         return out
@@ -114,8 +137,8 @@ def load_duck(folder: Path | str) -> Duck:
     if block.get("version") != 1:
         raise DuckError('"wipeout.version" must be 1.')
     senses = block.get("senses")
-    if not isinstance(senses, list) or not senses or not set(senses) <= {"body", "camera", "terrain", "course"}:
-        raise DuckError('"wipeout.senses" must list one or more of body, camera, terrain, course.')
+    if not isinstance(senses, list) or not senses or not set(senses) <= {"body", "camera", "terrain", "course", "surface"}:
+        raise DuckError('"wipeout.senses" must list one or more of body, camera, terrain, course, surface.')
     if len(set(senses)) != len(senses):
         raise DuckError('"wipeout.senses" lists a sense twice.')
     drives = block.get("drives")
@@ -124,6 +147,9 @@ def load_duck(folder: Path | str) -> Duck:
     camera = block.get("camera", "rgb") if "camera" in senses else None
     if camera not in (None, "rgb", "depth"):
         raise DuckError('"wipeout.camera" must be "rgb" or "depth".')
+    gear = block.get("gear", [])
+    if not isinstance(gear, list) or not set(gear) <= set(GEAR_OUTPUTS) or len(set(gear)) != len(gear):
+        raise DuckError(f'"wipeout.gear" must list gear from {sorted(GEAR_OUTPUTS)}, each once.')
     memory = block.get("memory", 0)
     if not isinstance(memory, int) or not 0 <= memory <= MAX_MEMORY:
         raise DuckError(f'"wipeout.memory" must be a whole number from 0 to {MAX_MEMORY}.')
@@ -140,7 +166,7 @@ def load_duck(folder: Path | str) -> Duck:
     except Exception as e:  # onnxruntime raises several types
         raise DuckError(f"onnxruntime cannot load {onnx_path.name}: {e}") from e
     duck = Duck(folder, manifest.get("name") or block.get("name") or folder.name,
-                manifest.get("description", ""), senses, drives, camera, memory, session)
+                manifest.get("description", ""), senses, drives, camera, memory, session, gear)
 
     got_in = {i.name: i.shape for i in session.get_inputs()}
     want_in = duck.input_shapes()
@@ -153,7 +179,7 @@ def load_duck(folder: Path | str) -> Duck:
     got_out = {o.name: o.shape for o in session.get_outputs()}
     for name, want in duck.outputs.items():
         if name not in got_out:
-            raise DuckError(f"{onnx_path.name} has no output {name!r} (drives={drives}).")
+            raise DuckError(f"{onnx_path.name} has no output {name!r} (drives={drives}, gear={gear}).")
         if not _shape_ok(got_out[name], want):
             raise DuckError(f"Output {name!r} has shape {got_out[name]}; it must be [1, {', '.join(map(str, want))}].")
     return duck
@@ -254,6 +280,12 @@ class Senses:
                 k += 1
         return np.clip(heights, -0.1, 0.1)
 
+    def surface(self) -> np.ndarray:
+        """Friction of the walkable surface ahead along the course (1 is plain deck)."""
+        x = self.sim.pose().x
+        return np.array([friction_at(self.course_dict, x + d) for d in SURFACE_AHEAD_M],
+                        dtype=np.float32)
+
     def camera(self) -> np.ndarray:
         if self.frame is None or self.step % CAMERA_EVERY == 0:
             self.renderer.update_scene(self.sim.data, "head_camera")
@@ -273,6 +305,8 @@ class Senses:
                 inputs["course"] = self.course_vector()
             elif sense == "terrain":
                 inputs["terrain"] = self.terrain()
+            elif sense == "surface":
+                inputs["surface"] = self.surface()
             else:
                 inputs["camera"] = self.camera()
         if self.duck.memory:
@@ -284,6 +318,9 @@ class Senses:
         out = self.duck.run(self.read(policy))
         if self.duck.memory:
             self.memory = np.nan_to_num(out["memory_next"].astype(np.float32))
+        if self.sim.blades is not None:
+            # Positive lowers the blades; zero, negative or not a number raises them.
+            self.sim.blades.set(bool(np.nan_to_num(out["blades"][0]) > 0))
         return out
 
     def close(self) -> None:
@@ -367,7 +404,7 @@ def race(duck: Duck, course: Course, seed: int = 0, duck_id: Optional[str] = Non
     try:
         replay = record_replay(course, pilot, seed, duck_id=duck_id or duck.name, label=duck.name,
                                pilot_name=f"entry:{duck.drives}", color=color, kind=kind,
-                               title=title, skills=skills)
+                               title=title, skills=skills, skates="skates" in duck.gear)
     finally:
         for s in senses:
             s.close()
