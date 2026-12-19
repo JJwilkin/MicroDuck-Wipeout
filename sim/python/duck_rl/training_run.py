@@ -34,6 +34,13 @@ ISLAND = {
     "course-d1-s100": "Spring Run", "drill-pusher-d3": "Paddle Alley",
     "hill-gap": "Hilltop Leap", "ice-slide": "Glacier Slide",
 }
+#: The eight courses of Snow Peak, the mountain world, with the names the mountain gives them.
+PEAK = {
+    "peak-base-camp": "Base Camp", "peak-mogul-meadow": "Mogul Meadow",
+    "peak-snow-stairs": "Snow Stairs", "peak-ice-shelf": "Ice Shelf",
+    "peak-ridge-walk": "Ridge Walk", "peak-frozen-chute": "Frozen Chute",
+    "peak-crevasse": "Crevasse Crossing", "peak-summit-run": "Summit Run",
+}
 CUP = ["course-d1-s100", "course-d1-s103", "course-d1-s124", "course-d1-s106", "course-d1-s118",
        "course-d1-s115", "course-d1-s121", "course-d2-s101", "course-d2-s122", "course-d1-s109",
        "course-d2-s113", "course-d2-s107"]
@@ -46,7 +53,7 @@ def now() -> str:
 def resolve_courses(which: str) -> list[dict]:
     """CourseSpec dicts for a comma-separated mix of sets, practice course names and files.
 
-    Sets are ``island``, ``cup``, ``drills`` and ``practice``. A part ending in ``.json`` is
+    Sets are ``island``, ``peak``, ``cup``, ``drills`` and ``practice``. A part ending in ``.json`` is
     a file holding one CourseSpec or a list of them, such as a course saved by the playground.
     """
     practice = {c["name"]: c for c in json.loads(PRACTICE.read_text())}
@@ -57,6 +64,8 @@ def resolve_courses(which: str) -> list[dict]:
             specs = loaded if isinstance(loaded, list) else [loaded]
         elif part == "island":
             specs = [practice[name] | {"title": title} for name, title in ISLAND.items()]
+        elif part == "peak":
+            specs = [practice[name] | {"title": title} for name, title in PEAK.items()]
         elif part == "cup":
             specs = [practice[name] for name in CUP]
         elif part == "drills":
