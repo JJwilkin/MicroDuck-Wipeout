@@ -309,7 +309,7 @@ function row(name: string, note: string, color: string, action?: () => void, ent
     button.onclick = action
     if (current) button.setAttribute('aria-current', 'true')
     button.append(element('b', current ? '✓' : '▶'))
-    button.setAttribute('aria-label', 'Watch ' + name)
+    button.setAttribute('aria-label', 'Race ' + name)
   } else button.disabled = true
   line.append(button)
   if (entry) {
@@ -418,7 +418,7 @@ async function show(page: string) {
       ? 'No standings available. Try House or My ducks.'
       : season?._note
         ? 'Sample standings · Only house pilots run live.'
-        : 'Tap a pilot to watch it race on this course.'
+        : 'Choose a pilot to race on ' + $('name').textContent + '.'
     for (const d of ranked) {
       const action = liveChoice(d, !!season?._note)
       const record = rankings.get(d.id)

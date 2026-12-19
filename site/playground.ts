@@ -1,7 +1,7 @@
 // Playground: build a course from obstacles, watch the duck try it in real physics, hand the
 // course to a coding agent or a trainer. The physics runs in sim/web/playground-worker.js; this
 // page only edits the CourseSpec and draws what the worker sends.
-import { $, copy } from './shared'
+import { $, copy, manualPlay } from './shared'
 import { appendFrame, createRenderer } from '../render/renderer'
 import { completeCourse } from '../sim/web/scene.js'
 import type { Replay, World, Frame, Segment } from '../render/types'
@@ -488,7 +488,7 @@ worker.onmessage = ({
   if (data.error) {
     status.textContent = 'The course could not be simulated: ' + data.error
     running = false
-  } else if (data.ready) status.textContent = 'Ready. Add obstacles, then run the autopilot or drive.'
+  } else if (data.ready) status.textContent = 'Ready. Add obstacles, then race your duck.'
   else if (data.run) {
     queued = []
     live = data.run
@@ -531,6 +531,7 @@ function run(kind: 'auto' | 'drive') {
   if (kind === 'drive') canvas.focus()
 }
 $('auto').onclick = () => run('auto')
+$('drive').hidden = !manualPlay
 $('drive').onclick = () => run('drive')
 $('stop').onclick = () => {
   running = false

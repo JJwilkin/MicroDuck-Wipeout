@@ -1,6 +1,6 @@
 import { liveDuck, type LiveDuck } from '../../render/island/island'
 import { defaultSkates, motors, readSkill } from '../../sim/web/skills.js'
-import { $ } from '../shared'
+import { $, manualPlay } from '../shared'
 import { element, loadSeason, type Capabilities } from '../season'
 
 type Packs = NonNullable<LiveDuck['motors']>
@@ -16,7 +16,8 @@ const file = $<HTMLInputElement>('addMotor')
 const dialog = $<HTMLDialogElement>('picker')
 const manual = $<HTMLButtonElement>('humanPilot')
 const auto = $<HTMLButtonElement>('autoPilot')
-let human = true
+manual.hidden = !manualPlay
+let human = false
 let request: AbortController | undefined
 export let playerBuild: { motors: Packs; skates?: boolean; jump?: boolean } = { motors: {} }
 
@@ -47,7 +48,7 @@ function refresh() {
   auto.textContent = liveDuck.name
   $('motorOptions').inert = false
   apply.disabled = !human && direct
-  apply.textContent = human ? 'Play as pilot' : 'Apply to live races'
+  apply.textContent = human ? 'Play as pilot' : 'Race with these skills'
   $('decision').textContent = human
     ? 'You steer and choose when to jump or skate. Trained motor skills move the legs.'
     : direct
@@ -94,7 +95,7 @@ for (const slot of slots) {
   if (slot === 'jump') select.add(new Option('Leap · Lab', '/skills/leap.skill.json'))
   const text = element('span', item.title)
   const hint = touch && (slot === 'jump' || slot === 'skate') ? 'Tap' : item.control
-  text.append(element('small', hint))
+  if (manualPlay) text.append(element('small', hint))
   const save = element('button', '↓')
   save.title = 'Download ' + item.title + ' skill'
   save.setAttribute('aria-label', save.title)

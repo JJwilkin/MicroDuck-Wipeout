@@ -27,7 +27,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   // Check against the bundled sample board, not the live race server.
   await page.route('https://jjwilkin-microduck-wipeout-arena.hf.space/**', (route) => route.abort())
-  await page.goto(url + '?run=replays/highlights/hits-but-finishes.replay.json')
+  await page.goto(url + '?run=replays/highlights/hits-but-finishes.replay.json&manual=1')
   await page.waitForFunction(() => window.wipeout?.app.duration > 0)
   await page.click('#train')
   await page.click('#copyPrompt')
@@ -102,7 +102,7 @@ try {
   )
   await page.click('#swapDuck')
   await page.click('[data-list="pilots"]')
-  await page.getByRole('button', { name: 'Watch Course Pilot', exact: true }).click()
+  await page.getByRole('button', { name: 'Race Course Pilot', exact: true }).click()
   await page.getByText('Could not load the pilot engine. Tap a pilot to retry.', { exact: true }).waitFor()
   assert.equal(await page.textContent('#activeDuck'), 'Trail')
   await page.click('[data-list="mine"]')
@@ -304,7 +304,7 @@ try {
     assert.equal(sceneXml(course), scenes[course.name], course.name)
   await page.goto(url + 'playground.html')
   await page
-    .getByText('Ready. Add obstacles, then run the autopilot or drive.', { exact: true })
+    .getByText('Ready. Add obstacles, then race your duck.', { exact: true })
     .waitFor({ timeout: 60000 })
   await page.fill(
     '#paste',
@@ -354,11 +354,18 @@ try {
   card.on('pageerror', (e) => errors.push(e.message))
   await card.route('https://jjwilkin-microduck-wipeout-arena.hf.space/**', (route) => route.abort())
   await card.goto(url + 'challenge.html?play=1')
-  const island = await card.locator('#ocean').elementHandle()
   // The card opens on a race, and choosing a ranked duck stays on that course.
   await card.locator('body[data-mode=follow] #swapDuck').tap()
-  await card.getByRole('button', { name: 'Watch #2 Dodger v2', exact: true }).tap()
+  await card.getByRole('button', { name: 'Race #2 Dodger v2', exact: true }).tap()
   await card.locator('#picker').waitFor({ state: 'hidden', timeout: 60000 })
+  await card.locator('#back').tap()
+  await card.waitForSelector('body[data-mode=map]')
+  assert.deepEqual(
+    await card.locator('#mission button:visible').evaluateAll((buttons) => buttons.map((b) => b.id)),
+    ['prev', 'next', 'go'],
+  )
+  await card.getByRole('button', { name: 'Race duck', exact: true }).tap()
+  await card.waitForSelector('body[data-mode=follow]')
   assert.deepEqual(
     await card.evaluate(() => [
       document.body.dataset.mode,
@@ -367,7 +374,9 @@ try {
     ]),
     ['follow', 'Dodger v2', '03 · The Sweeper'],
   )
-  await card.locator('#back').tap()
+  // Retain coverage of the opt-in driving controls while the public card focuses on racing.
+  await card.goto(url + 'challenge.html?play=1&manual=1&map=1')
+  const island = await card.locator('#ocean').elementHandle()
   const controls = card.locator('#driver')
   await card.locator('#drive').tap()
   await controls.waitFor({ timeout: 90000 })

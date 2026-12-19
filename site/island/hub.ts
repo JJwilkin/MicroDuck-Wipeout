@@ -1,7 +1,7 @@
 import type { Replay } from '../../render/types'
 import { playerBuild } from './builder'
 import { drive, prepareTrails, gates, leaveCourse, openBoard, selectedGate } from '../../render/island/island'
-import { $, copy } from '../shared'
+import { $, copy, manualPlay } from '../shared'
 import { entry, loadSeason, element } from '../season'
 import { bindEntry, isReplay } from '../arena'
 import prompt from '../../starter/PROMPT.md?raw'
@@ -17,7 +17,7 @@ if (challenge) {
   driveButton.textContent = 'Play'
 }
 const train = $<HTMLButtonElement>('train')
-$('go').firstChild!.textContent = challenge ? 'Watch' : 'Watch duck '
+driveButton.hidden = !manualPlay
 train.disabled = driveButton.disabled = false
 const copyButton = $<HTMLButtonElement>('copyPrompt')
 $('prompt').textContent = prompt
@@ -262,8 +262,8 @@ async function refresh() {
       actions.append(replay)
     }
     if (practice) {
-      const button = element('button', 'Watch live')
-      button.setAttribute('aria-label', 'Watch ' + duck.name + ' live')
+      const button = element('button', 'Race duck')
+      button.setAttribute('aria-label', 'Race ' + duck.name + ' on this course')
       button.onclick = () => {
         board.close()
         openPicker()
