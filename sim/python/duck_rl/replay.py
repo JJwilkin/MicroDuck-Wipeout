@@ -201,7 +201,9 @@ def record_replay(
         skill_frames.append(skill)
         duck_frames.append(_poses(data, duck_bodies))
         obstacle_frames.append(_poses(data, obstacles))
-        where = [round(pose.x, 4), round(pose.y, 4), round(pose.z, 4)]
+        # Event positions are in the world, where the renderer draws them.
+        world = sim.world_pose()
+        where = [round(world.x, 4), round(world.y, 4), round(world.z, 4)]
         events.extend(hits.step(pose.t, data.qvel[velocity_adr:velocity_adr + 3].copy()))
         grounded = any(
             is_duck[model.geom_bodyid[c.geom1]] != is_duck[model.geom_bodyid[c.geom2]]
@@ -225,7 +227,8 @@ def record_replay(
             events.append({"t": t, "type": "splash", "duck": 0,
                            "pos": [where[0], where[1], WATER_Z_M], "speed": round(speed, 3)})
         if decided_at is None:
-            sample = [round(pose.t, 2), where[0], where[1], where[2], round(pose.yaw, 3)]
+            sample = [round(pose.t, 2), round(pose.x, 4), round(pose.y, 4), round(pose.z, 4),
+                      round(pose.yaw, 3)]
             if step % every == 0:
                 path.append(sample)
             over_deck = abs(pose.y) <= 0.4

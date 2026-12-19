@@ -232,8 +232,10 @@ class Senses:
         return np.asarray(obs, dtype=np.float32)
 
     def terrain(self) -> np.ndarray:
-        pose = self.sim.pose()
-        ground = surface_under(self.course_dict, pose.x, pose.y)
+        course = self.sim.pose()
+        ground = surface_under(self.course_dict, course.x, course.y)
+        # Rays are cast in the world, around where the duck stands and faces.
+        pose = self.sim.world_pose()
         cy, sy = math.cos(pose.yaw), math.sin(pose.yaw)
         half = (TERRAIN_SIDE - 1) / 2
         heights = np.empty(TERRAIN_SIDE * TERRAIN_SIDE, dtype=np.float32)

@@ -13,6 +13,7 @@ import numpy as np
 from duck_rl import sim as duck_sim
 from duck_rl.course import DECK_TOP_M, Course, MovingObstacles, build_scene_xml
 from duck_rl.scoring import score_run, segment_starts, verdict
+from duck_rl.track import Track
 
 ROBOT_DIR = duck_sim.POLLEN_RL_DIR / "src/mjlab_microduck/robot/microduck"
 #: All collision geoms (head and body too), so sweepers and balls can hit the duck.
@@ -55,6 +56,9 @@ def make_sim(course: Course, seed: int = 0, skates: bool = False) -> duck_sim.Du
     if skates:
         from duck_rl.skates import Blades
         sim.blades = Blades(sim.model)
+    track = Track(course.to_dict())
+    if track.curved:
+        sim.track = track
     obstacles = MovingObstacles(course, sim.model)
     sim.on_physics_step = obstacles.update
     sim.reset()

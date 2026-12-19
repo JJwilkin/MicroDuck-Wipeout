@@ -5,6 +5,9 @@ obstacles (steps, ramp, rubble, slick and bouncy pads, a narrow beam) and
 moving ones (sweeper arms, swinging balls, turntables). Anything off the deck
 is water: a duck whose trunk drops below deck level has splashed.
 
+Courses can curve: a ``bend`` turns the deck, and every later segment is laid along the
+new heading (``duck_rl.track``). Course ``x`` is then the distance along the centreline.
+
 Segments can climb: a ``slope`` raises (or lowers) the deck for every segment
 after it, and a ``gap`` is open water between two deck ends, possibly at
 different heights. Any segment can carry a ``surface`` (its friction) and
@@ -33,10 +36,11 @@ import mujoco
 import numpy as np
 
 from duck_rl.scoring import segment_bases
+from duck_rl.track import Track
 
 SegmentType = Literal[
     "flat", "steps", "ramp", "rubble", "slick", "bouncy", "beam",
-    "sweeper", "swing_ball", "turntable", "pusher", "slope", "gap",
+    "sweeper", "swing_ball", "turntable", "pusher", "slope", "gap", "bend",
 ]
 STATIC_TYPES = ("steps", "ramp", "rubble", "slick", "bouncy", "beam")
 MOVING_TYPES = ("sweeper", "swing_ball", "turntable", "pusher")
@@ -57,12 +61,13 @@ class Segment:
     length: float
     #: Step rise, ramp rise/run, rubble height, friction, softness, beam
     #: half-width, sweeper/turntable rad/s, swing amplitude in metres, slope
-    #: signed grade (rise/run), or gap landing height change in metres.
+    #: signed grade (rise/run), gap landing height change in metres, or bend turn in
+    #: degrees (positive to the left).
     size: float = 0.0
     #: Steps: steps up (then down). Swing ball: balls. Bouncy: pads.
     count: int = 0
     #: Swing ball: cycles per second. Slick: sideways grade (the left edge is higher).
-    #: Others: phase offset in radians.
+    #: Bend: grade while turning (rise/run along the centreline). Others: phase offset in radians.
     rate: float = 0.0
     #: Optional surface of the segment's walkable geoms, e.g. ``{"friction": 0.05}``.
     surface: dict | None = None
@@ -268,6 +273,56 @@ def snow_peak_courses() -> list[Course]:
     return courses
 
 
+def peak_round_courses() -> list[Course]:
+    """The Snow Peak cup laid round the mountain: eight courses that curve along its contours.
+
+    Laid end to end they wind about two and a half times round the peak, from Base Camp on
+    the south foot to the summit (``tools/peak_layout.py`` places them). Bends turn left, the
+    way round the mountain, except the S of the Mogul Traverse and the Switchbacks' hairpins.
+    """
+    def snow(kind: str, length: float, **kw) -> Segment:
+        return Segment(kind, length, surface=kw.pop("surface", PACKED_SNOW), **kw)
+
+    def bend(length: float, turn: float, grade: float = 0.0, **kw) -> Segment:
+        return snow("bend", length, size=turn, rate=grade, **kw)
+
+    courses = [
+        Course("peak-camp-loop", 1, 0, [
+            snow("flat", 0.3), bend(0.9, 30), snow("slope", 0.8, size=0.08),
+            bend(1.0, 40, 0.06), snow("flat", 0.3)]),
+        Course("peak-mogul-traverse", 1, 7, [
+            snow("flat", 0.2), bend(0.8, 35), snow("rubble", 0.6, size=0.008),
+            bend(0.8, -20), snow("rubble", 0.6, size=0.012), bend(0.8, 45, 0.08),
+            snow("flat", 0.3)]),
+        Course("peak-switchbacks", 2, 0, [
+            snow("flat", 0.2), snow("steps", 0.6, size=0.01, count=2), bend(1.6, 180),
+            snow("slope", 0.6, size=0.12), bend(1.6, -180), snow("steps", 0.6, size=0.014, count=2),
+            bend(0.6, 60), snow("flat", 0.3)]),
+        Course("peak-ice-ring", 2, 0, [
+            snow("flat", 0.2), snow("slope", 0.6, size=0.12), snow("flat", 0.2),
+            bend(1.2, 60, surface={"friction": 0.25}, walls=0.03), snow("flat", 0.2),
+            bend(1.2, 60, surface={"friction": 0.3}, walls=0.03), snow("flat", 0.3)]),
+        Course("peak-spur-ridge", 2, 0, [
+            snow("flat", 0.2), snow("slope", 0.8, size=0.12), snow("beam", 0.6, size=0.12),
+            bend(0.8, 40), snow("beam", 0.6, size=0.09), snow("flat", 0.3)]),
+        Course("peak-bobsled", 2, 0, [
+            snow("flat", 0.2), snow("slope", 0.8, size=0.15),
+            bend(1.4, 90, -0.08, surface={"friction": 0.15}, walls=0.03), snow("flat", 0.4)]),
+        Course("peak-glacier", 2, 0, [
+            snow("flat", 0.2), bend(0.8, 40), Segment("gap", 0.05), snow("flat", 0.3),
+            bend(0.8, 40, 0.1), Segment("gap", 0.07, size=0.01), snow("flat", 0.3),
+            snow("slope", 0.5, size=0.1), snow("flat", 0.3)]),
+        Course("peak-summit-spiral", 3, 11, [
+            snow("flat", 0.2), bend(1.2, 90, 0.12), snow("rubble", 0.5, size=0.01),
+            bend(1.0, 80, 0.12), snow("beam", 0.6, size=0.09), bend(1.0, 80, surface={"friction": 0.4}),
+            Segment("gap", 0.06), bend(1.2, 90, 0.12), snow("flat", 0.3)]),
+    ]
+    for course in courses:
+        course.world = "snow-peak"
+        course.time_limit_s = _time_limit(course)
+    return courses
+
+
 def drill_courses(levels: tuple[int, ...] = (1, 2, 3)) -> list[Course]:
     """One single-obstacle course per obstacle type and level."""
     drills = []
@@ -286,6 +341,8 @@ def drill_courses(levels: tuple[int, ...] = (1, 2, 3)) -> list[Course]:
 _COLLIDES = 'contype="1" conaffinity="1" condim="3" '
 WALL_RGBA = "1 1 1 1"
 WALL_HALF_THICKNESS_M = 0.006
+#: Largest turn of one bend piece, in degrees.
+BEND_PIECE_DEG = 3.0
 
 
 def _friction(mu: float) -> str:
@@ -334,17 +391,22 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
     bodies: list[str] = []
     rng = random.Random(course.seed)
     bases, finish_base = segment_bases(course.to_dict())
+    track = Track(course.to_dict())
+    placed = [(0, 0)] * len(course.segments)
     for i, (seg, x, e) in enumerate(zip(course.segments, course.segment_starts(), bases)):
         p = f"s{i}"
         top = DECK_TOP_M + e
         surface = _friction(seg.surface["friction"]) if seg.surface else ""
-        if seg.type == "slope":
+        mark = (len(geoms), len(bodies))
+        if seg.type == "bend":
+            geoms.extend(_bend(p, seg, x, top, e, surface))
+        elif seg.type == "slope":
             rise = seg.size * seg.length
             geoms.append(_deck(f"{p}_deck", x, seg.length, base=e + min(rise, 0.0)))
             geoms.append(_slab(f"{p}_slope", x, seg.length, top, top + rise,
                                "0.85 0.35 0.3 1" if not seg.surface else "0.75 0.93 1 1",
                                surface))
-        elif seg.type not in ("beam", "turntable", "gap"):
+        elif seg.type not in ("beam", "turntable", "gap", "bend"):
             extra = surface
             rgba = DECK_RGBA
             if seg.type == "slick":
@@ -446,9 +508,11 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
                     f'<body name="{p}_ball{k}" mocap="true" pos="{bx:.4f} 0 {top + 0.13:.4f}">'
                     f'<geom type="sphere" size="0.07" rgba="0.9 0.15 0.15 1" contype="1" conaffinity="1"/>'
                     f'</body>')
+        _place(geoms, bodies, mark, track, i, x)
     for i, (seg, x, e) in enumerate(zip(course.segments, course.segment_starts(), bases)):
         if seg.type != "pusher":
             continue
+        mark = (len(geoms), len(bodies))
         for k in range(seg.count):
             side = 1 if k % 2 == 0 else -1
             px = x + seg.length * (k + 1) / (seg.count + 1)
@@ -457,11 +521,67 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
                 f'pos="{px:.4f} {side * (DECK_HALF_WIDTH_M + 0.03):.4f} {DECK_TOP_M + e + 0.07:.4f}">'
                 f'<geom type="box" size="0.05 0.02 0.07" rgba="0.15 0.35 0.95 1" '
                 f'contype="1" conaffinity="1"/></body>')
+        _place(geoms, bodies, mark, track, i, x)
+    mark = (len(geoms), len(bodies))
     geoms.append(_deck("deck_finish", course.finish_x, FINISH_RUNOUT_M, base=finish_base))
     geoms.append(_box("finish_line", (course.finish_x, 0, DECK_TOP_M + finish_base + 0.0005),
                       (0.008, DECK_HALF_WIDTH_M, 0.0005), "1 1 1 1",
                       'contype="0" conaffinity="0"'))
+    _place(geoms, bodies, mark, track, len(course.segments), course.finish_x)
     return geoms, bodies
+
+
+def _place(geoms: list[str], bodies: list[str], mark: tuple[int, int], track: Track,
+           i: int, x0: float) -> None:
+    """Lay the parts added since ``mark``, built along +x from ``x0``, at segment ``i``'s pose."""
+    X, Y, h = track.start(i)
+    if abs(X - x0) < 1e-9 and abs(Y) < 1e-9 and abs(h) < 1e-9:
+        return
+    frame = (f'<frame pos="{X - x0 * math.cos(h):.5f} {Y - x0 * math.sin(h):.5f} 0" '
+             f'euler="0 0 {h:.6f}">')
+    for parts, start in ((geoms, mark[0]), (bodies, mark[1])):
+        if len(parts) > start:
+            parts[start:] = [frame + "".join(parts[start:]) + "</frame>"]
+
+
+def _bend(p: str, seg: Segment, x0: float, top: float, base: float, surface: str) -> list[str]:
+    """Deck pieces that turn ``seg.size`` degrees over ``seg.length``, built from ``x0`` along +x.
+
+    Each piece is a short straight deck turned to the arc's heading at its middle and long
+    enough to cover the outer edge, so the walkable top has no gaps. With a grade ``rate``
+    each piece is a sloped slab on a support, like ``slope``.
+    """
+    turn = math.radians(seg.size)
+    n = max(1, math.ceil(abs(math.degrees(turn)) / BEND_PIECE_DEG))
+    radius = seg.length / abs(turn) if turn else math.inf
+    piece = seg.length / n * (1 + DECK_HALF_WIDTH_M / radius) + 0.002
+    k = turn / seg.length
+    rgba = "0.75 0.93 1 1" if seg.surface else DECK_RGBA
+    parts = []
+    for j in range(n):
+        u = seg.length * (j + 0.5) / n
+        h = k * u
+        if k:
+            cx, cy = x0 + math.sin(h) / k, (1 - math.cos(h)) / k
+        else:
+            cx, cy = x0 + u, 0.0
+        z0 = top + seg.rate * (u - piece / 2)
+        z1 = top + seg.rate * (u + piece / 2)
+        inner = [_deck(f"{p}_bend{j}", -piece / 2, piece, extra=surface if not seg.rate else "",
+                       rgba=rgba, base=base + seg.rate * u + min(0.0, -abs(seg.rate) * piece / 2)
+                       if seg.rate else base)]
+        if seg.rate:
+            inner.append(_slab(f"{p}_bend{j}_top", -piece / 2, piece, z0, z1, rgba, surface))
+        if seg.walls:
+            for side in (-1, 1):
+                inner.append(_slab(
+                    f"{p}_bend{j}_wall{'l' if side > 0 else 'r'}", -piece / 2, piece, z0, z1,
+                    WALL_RGBA, surface, half_width=WALL_HALF_THICKNESS_M,
+                    y=side * (DECK_HALF_WIDTH_M - WALL_HALF_THICKNESS_M),
+                    thickness=seg.walls, lift=seg.walls))
+        parts.append(f'<frame pos="{cx:.5f} {cy:.5f} 0" euler="0 0 {h:.6f}">'
+                     + "".join(inner) + "</frame>")
+    return parts
 
 
 def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
@@ -476,7 +596,14 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
     if skates:
         from duck_rl.skates import skate_pairs
         contact = skate_pairs(geoms)
-    water_x = course.deck_length / 2
+    # Water under the whole course, wherever its bends take it.
+    track = Track(course.to_dict())
+    ends = [track.at(x)[:2] for x in np.linspace(-0.2, course.deck_length, 64)]
+    lo, hi = np.min(ends, axis=0), np.max(ends, axis=0)
+    water_x, water_y = (lo + hi) / 2
+    half_x, half_y = (hi - lo) / 2 + np.array([1.0, 1.5])
+    if not track.curved:
+        water_x, water_y, half_x, half_y = course.deck_length / 2, 0.0, course.deck_length / 2 + 1, 1.5
     out_path.write_text(f"""<mujoco model="{course.name}">
     <include file="{robot_xml}" />
     <visual>
@@ -491,7 +618,7 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
     </asset>
     <worldbody>
         <light pos="0 0 3.5" dir="0 0 -1" directional="true" castshadow="false" />
-        <geom name="water" size="{water_x + 1:.2f} 1.5 0.01" pos="{water_x:.3f} 0 -0.01" type="box"
+        <geom name="water" size="{half_x:.2f} {half_y:.2f} 0.01" pos="{water_x:.3f} {water_y:.3f} -0.01" type="box"
             rgba="{WATER_RGBA}" contype="0" conaffinity="0" />
         {chr(10).join("        " + g for g in geoms)}
         {chr(10).join("        " + b for b in bodies)}
@@ -506,7 +633,8 @@ class MovingObstacles:
     """Moves the course's mocap bodies, and spins its turntables, to their pose at time ``t``."""
 
     def __init__(self, course: Course, model: mujoco.MjModel):
-        self.parts: list[tuple[str, Segment, int, int, np.ndarray]] = []
+        self.parts: list[tuple[str, Segment, int, int, np.ndarray, float]] = []
+        track = Track(course.to_dict())
         #: (segment, qpos address, dof address) of each turntable's hinge.
         self.spinners: list[tuple[Segment, int, int]] = []
         for i, seg in enumerate(course.segments):
@@ -524,7 +652,8 @@ class MovingObstacles:
                     self.spinners.append((seg, int(model.jnt_qposadr[joint]), int(model.jnt_dofadr[joint])))
                     break
                 mocap = int(model.body_mocapid[body])
-                self.parts.append((seg.type, seg, k, mocap, model.body_pos[body].copy()))
+                self.parts.append((seg.type, seg, k, mocap, model.body_pos[body].copy(),
+                                   track.start(i)[2]))
                 if seg.type not in ("swing_ball", "pusher"):
                     break
                 k += 1
@@ -533,17 +662,19 @@ class MovingObstacles:
         for seg, qpos, dof in self.spinners:
             data.qpos[qpos] = seg.size * t + seg.rate
             data.qvel[dof] = seg.size
-        for kind, seg, k, mocap, home in self.parts:
+        for kind, seg, k, mocap, home, heading in self.parts:
+            # Sideways moves follow the segment's own y axis, which a bend may have turned.
+            across = np.array([-math.sin(heading), math.cos(heading), 0.0])
             if kind == "sweeper":
-                angle = seg.size * t + seg.rate
+                angle = seg.size * t + seg.rate + heading
                 data.mocap_quat[mocap] = [math.cos(angle / 2), 0, 0, math.sin(angle / 2)]
             elif kind == "pusher":
                 # Punch in over the first 15% of each cycle, pull back over the rest.
                 cycle = (seg.rate * t + k * 0.37) % 1.0
                 reach = seg.size * (cycle / 0.15 if cycle < 0.15 else (1 - cycle) / 0.85)
-                side = 1 if home[1] > 0 else -1
-                data.mocap_pos[mocap] = [home[0], home[1] - side * reach, home[2]]
+                side = 1 if k % 2 == 0 else -1
+                data.mocap_pos[mocap] = home - side * reach * across
             else:
                 phase = k * math.pi * 0.7
                 y = seg.size * math.sin(2 * math.pi * seg.rate * t + phase)
-                data.mocap_pos[mocap] = [home[0], y, home[2]]
+                data.mocap_pos[mocap] = home + y * across
