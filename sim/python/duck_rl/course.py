@@ -464,9 +464,18 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
     return geoms, bodies
 
 
-def build_scene_xml(course: Course, robot_xml: Path, out_path: Path) -> Path:
-    """Write a scene with Pollen's robot, the deck, the water and the obstacles."""
+def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
+                    skates: bool = False) -> Path:
+    """Write a scene with Pollen's robot, the deck, the water and the obstacles.
+
+    With ``skates`` the robot must be a skates model (``duck_rl.skates``); the scene then adds
+    the contact pairs between its blade wheels and the course.
+    """
     geoms, bodies = course_xml(course)
+    contact = ""
+    if skates:
+        from duck_rl.skates import skate_pairs
+        contact = skate_pairs(geoms)
     water_x = course.deck_length / 2
     out_path.write_text(f"""<mujoco model="{course.name}">
     <include file="{robot_xml}" />
@@ -487,6 +496,7 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path) -> Path:
         {chr(10).join("        " + g for g in geoms)}
         {chr(10).join("        " + b for b in bodies)}
     </worldbody>
+    {contact}
 </mujoco>
 """)
     return out_path

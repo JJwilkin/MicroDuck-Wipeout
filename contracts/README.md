@@ -127,6 +127,7 @@ Event types:
 | `splash` | The trunk reaches the water surface | `pos`, `speed` |
 | `finish` | The trunk crosses `finish_x` | `pos` |
 | `timeout` | The time limit ran out | |
+| `blades` | A duck on skates lowered (`down` true) or raised (`down` false) its blades | `down` |
 
 Bodies are rigid. The renderer places each mesh at its recorded pose and interpolates between
 frames (lerp position, slerp rotation) when the display rate differs from `hz`.
@@ -135,6 +136,12 @@ The stock duck's bodies, in order: `trunk_base`, `yaw2roll`, `hip_l`, `upper_leg
 `leg_left`, `ankle_left`, `cable_guide`, `neck_pitch`, `yaw_bearing_surface`,
 `bottom_head_shell`, `jaw`, `yaw2roll_2`, `hip_l_2`, `upper_leg_right`, `leg_right`,
 `ankle_right`. Gear variants add bodies; always read the list from the replay.
+
+Skates (`build.body` `skates`) add `skate_l` and `skate_r`, the blade holders that slide 15 mm
+out of the feet, and `skate_l_w0`..`skate_l_w2`, `skate_r_w0`..`skate_r_w2`, the 12 mm wheels
+that stand in for each blade in the physics. Each wheel touches the course through a contact
+pair whose grip and rolling drag depend on the surface: long glides on ice, short ones on
+packed snow, almost none on the deck (`sim/python/duck_rl/skates.py`).
 
 The simulation has no water. A duck that leaves the deck falls freely through `water_z`, and
 recording stops when its trunk is 12 cm under the surface, or 2 s after the run is decided.

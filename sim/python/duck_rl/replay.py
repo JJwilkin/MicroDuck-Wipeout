@@ -134,6 +134,7 @@ def record_replay(
     kind: Optional[str] = None,
     title: Optional[str] = None,
     skills: Optional[dict[str, Path]] = None,
+    skates: bool = False,
 ) -> dict:
     """Run ``pilot`` through ``course`` and return the run as a Replay dict.
 
@@ -144,9 +145,13 @@ def record_replay(
     policy for the sim (``duck_rl.entry`` uses one for ducks that drive their own joints). A pilot picks one by
     returning ``(vx, vy, wz, skill)``; ``"walk"`` is the sim's own walker. The
     pilot can read ``sim.flight`` (a ``Flight``) to know when a jump has landed.
+
+    With ``skates`` the duck wears skates (body ``skates``); the pilot lowers and raises the
+    blades with ``sim.blades.set(down)``, and each change is a ``blades`` event.
     """
     pilot = pilot or centerline_pilot()
-    sim = make_sim(course, seed)
+    sim = make_sim(course, seed, skates=skates)
+    blades_down = False
     model, data = sim.model, sim.data
     trunk = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "trunk_base")
     root = int(model.body_rootid[trunk])
@@ -184,6 +189,9 @@ def record_replay(
         else:
             skill, command = "walk", (0.0, 0.0, 0.0)
         sim.set_command(*command[:3])
+        if sim.blades is not None and sim.blades.down != blades_down:
+            blades_down = sim.blades.down
+            events.append({"t": round(sim.t, 3), "type": "blades", "duck": 0, "down": blades_down})
         command_frames.append([round(float(v), 3) for v in command[:3]])
         hand_over(sim, policies[skill])
         sim.step()
@@ -248,7 +256,7 @@ def record_replay(
         "course": spec,
         "ducks": [{
             "id": duck_id, "label": label or duck_id, "color": color, "ghost": False,
-            "build": {"body": "stock", "pilot": pilot_name,
+            "build": {"body": "skates" if skates else "stock", "pilot": pilot_name,
                       "skills": {"walk": "velstand"} | {k: (k if callable(v) else Path(v).stem) for k, v in (skills or {}).items()}},
             "bodies": [model.body(b).name for b in duck_bodies],
         }],
@@ -314,5 +322,24 @@ def scripted_pilot(speed: float, walker: str = "walk", jump_at: tuple[float, ...
             return 0.0, 0.0, 0.0, jump_skill
         turn = float(np.clip(-3.0 * pose.y - 1.5 * pose.yaw, -1.0, 1.0))
         return speed, 0.0, turn, walker
+
+    return pilot
+
+
+def skate_pilot(speed: float, walker: str = "trail", blades_at: tuple[float, ...] = (),
+                glide_speed: float = 0.15) -> Pilot:
+    """Walk the centre line with blades up; past each x in ``blades_at`` lower them and glide.
+
+    Gliding is the stock walker asked for a slow ``glide_speed``: on blades its small steps
+    keep it balanced while the wheels roll. Needs a duck with skates (``skates=True``).
+    """
+
+    def pilot(sim: duck_sim.DuckSim, course: Course):
+        pose = sim.pose()
+        down = any(pose.x >= x for x in blades_at)
+        if sim.blades.down != down:
+            sim.blades.set(down)
+        turn = float(np.clip(-3.0 * pose.y - 2.0 * pose.yaw, -0.8, 0.8))
+        return (glide_speed, 0.0, turn, "walk") if down else (speed, 0.0, turn, walker)
 
     return pilot

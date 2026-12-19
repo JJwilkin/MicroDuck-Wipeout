@@ -15,7 +15,7 @@ from referencing import Registry, Resource
 
 from duck_rl.course import Course, Segment, hill_courses, snow_peak_courses
 from duck_rl.pilots import load_pilot
-from duck_rl.replay import merge_replays, record_replay, scripted_pilot
+from duck_rl.replay import merge_replays, record_replay, scripted_pilot, skate_pilot
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "astra" / "fixtures"
@@ -76,6 +76,14 @@ SNOW_FIXTURES = {
 }
 
 
+#: Fixture name -> (course, seed, colour) for ducks on skates: walk up with blades raised,
+#: lower them where the ice descent starts (segment 3 on both courses) and glide down.
+SKATE_FIXTURES = {
+    "skates-glacier-slide": ("ice-slide", 0, "yellow"),
+    "skates-frozen-chute": ("peak-frozen-chute", 1, "blue"),
+}
+
+
 def write(name: str, replay: dict, validator) -> None:
     replay["id"] = name
     validator.validate(replay)
@@ -104,6 +112,8 @@ def main() -> None:
         del HILL_FIXTURES[name]
     for name in [n for n in SNOW_FIXTURES if only and n not in only]:
         del SNOW_FIXTURES[name]
+    for name in [n for n in SKATE_FIXTURES if only and n not in only]:
+        del SKATE_FIXTURES[name]
     for name, fixture in FIXTURES.items():
         replays = []
         for course_name, pilot, seed, color in fixture["runs"]:
@@ -124,6 +134,14 @@ def main() -> None:
                                   duck_id=f"scripted-s{seed}", label="scripted",
                                   pilot_name="scripted", color=color, kind="custom",
                                   title=courses[course_name]["title"], skills=SKILLS), validator)
+
+    for name, (course_name, seed, color) in SKATE_FIXTURES.items():
+        course = hills[course_name]
+        pilot = skate_pilot(0.4, blades_at=(course.segment_starts()[3] - 0.05,))
+        write(name, record_replay(course, pilot, seed, duck_id=f"skates-s{seed}",
+                                  label="skates", pilot_name="scripted", color=color,
+                                  kind="custom", title=courses[course_name]["title"],
+                                  skills=SKILLS, skates=True), validator)
 
 
 if __name__ == "__main__":

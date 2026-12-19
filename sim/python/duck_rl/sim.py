@@ -91,6 +91,8 @@ class DuckSim:
     """
 
     FALL_HEIGHT_M = 0.07
+    #: The skate blades (``duck_rl.skates.Blades``) when the duck wears skates.
+    blades = None
 
     def __init__(
         self,

@@ -34,6 +34,8 @@ again. `idle-timeout` comes from the browser game's own recorder.
 | `peak-crevasse` | Snow Peak, Crevasse Crossing: steps over two crevasses, finished | jump, land, finish |
 | `peak-crevasse-drop` | Snow Peak, Crevasse Crossing: drops into a crevasse | jump, land, splash |
 | `peak-summit-run` | Snow Peak, Summit Run (6 m, climbs 0.28 m): goes off the mountain partway | jump, land, splash |
+| `skates-glacier-slide` | Glacier Slide on skates: walks up blades raised, lowers them at the ice chute and glides down, finished | blades, finish |
+| `skates-frozen-chute` | Frozen Chute on skates: the same on Snow Peak, finished | blades, finish |
 | `idle-timeout` | Recorded by the browser game: the duck stands at the start until time runs out, 41 s | timeout |
 
 Notes:

@@ -41,11 +41,20 @@ class CourseRun:
     score: dict
 
 
-def make_sim(course: Course, seed: int = 0) -> duck_sim.DuckSim:
+def make_sim(course: Course, seed: int = 0, skates: bool = False) -> duck_sim.DuckSim:
+    """A duck on ``course``; with ``skates`` it wears skates, blades raised (``sim.blades``)."""
+    robot = ROBOT_XML
+    if skates:
+        from duck_rl.skates import skates_robot_xml
+        robot = skates_robot_xml(ROBOT_DIR, ROBOT_XML, "_robot_skates.xml")
     scene = build_scene_xml(
-        course, Path(ROBOT_XML), ROBOT_DIR / f"_course_{course.name}.xml"
+        course, Path(robot),
+        ROBOT_DIR / f"_course_{course.name}{'_skates' if skates else ''}.xml", skates=skates,
     )
     sim = duck_sim.DuckSim(scene_xml=str(scene), seed=seed, ground_z=DECK_TOP_M)
+    if skates:
+        from duck_rl.skates import Blades
+        sim.blades = Blades(sim.model)
     obstacles = MovingObstacles(course, sim.model)
     sim.on_physics_step = obstacles.update
     sim.reset()

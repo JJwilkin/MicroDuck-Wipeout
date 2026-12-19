@@ -71,14 +71,18 @@ apart at a glance, because the grip is the challenge.
 Off the course is a drop to a snowfield far below, not water. A duck whose trunk falls 12 cm
 below the surface is out.
 
-## Skates
+## Skates (built)
 
-Gear the duck can lower and raise during a run. Each foot has a blade assembly that slides
-15 mm down out of the foot (blades down: glide) or up into it (blades up: walk). In the physics
-a blade is three thin wheels, 12 mm radius, in a line along the foot; draw one continuous steel
-blade on a holder around them, and the holder retracting into the foot. Body names will be
-`skate_l`, `skate_r` (the sliding holder) and `skate_l_w0`..`skate_l_w2`, `skate_r_w0`..`skate_r_w2`
-(the wheels; draw them hidden inside the blade, or not at all). Read the list from the replay.
+Gear the duck wears on both feet (`build.body` is `skates`). Each foot has a blade holder that
+slides 15 mm down out of the foot (blades down: glide) or up into it (blades up: walk); a
+`blades` event with `down` true or false marks each change. Bodies, in the replay's list:
+`skate_l`, `skate_r` (the holder, which moves) and `skate_l_w0`..`skate_l_w2`,
+`skate_r_w0`..`skate_r_w2` (wheels). In the physics each wheel is a 12 mm sphere on a hinge, a
+stand-in for a thin blade: draw one thin steel blade on the holder, about 55 mm long, its lower
+edge 3 mm above the holder body's origin (so 12 mm below the sole when the blades are down and
+3 mm above it when they are up), and do not draw the wheels. Fixtures:
+`skates-glacier-slide` and `skates-frozen-chute` (walk up with blades raised, lower them at the
+top of the ice and glide down).
 
 ## Events (proposed)
 
