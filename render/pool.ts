@@ -169,7 +169,7 @@ export function pool(
         if (x < 0) {
           gate.visible = startOpacity > 0
           for (const mesh of gate.children) if (mesh instanceof T.Mesh) mesh.material.opacity = startOpacity
-        }
+        } else gate.visible = focus < x // Hide the finish arch when looking back through it at the duck.
       } else gate.visible = mode === 'chase' ? x > focus + 0.1 : Math.abs(focus - x) > 0.32
     }
 

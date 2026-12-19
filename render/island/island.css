@@ -528,8 +528,7 @@ dialog p {
 body:not([data-mode='map']) #roam,
 body:not([data-mode='free']):not([data-mode='follow']) #spectate,
 body:is([data-mode='free'], [data-mode='follow']) :is(#status, #controls),
-body:not([data-mode='free']) #instructions,
-#flightPad {
+body:not([data-mode='free']) #instructions {
   display: none;
 }
 #instructions {
@@ -607,49 +606,6 @@ body:is([data-mode='map'], [data-mode='free'], [data-mode='follow']) #sound {
     letter-spacing: 0.3px;
   }
 }
-@media (pointer: coarse), (max-width: 760px) {
-  body[data-mode='free'] #flightPad {
-    display: grid;
-    position: fixed;
-    left: 5%;
-    right: 5%;
-    bottom: calc(var(--bottom) + 90px);
-    grid-template-columns: 1fr 50px;
-    gap: 8px;
-    align-items: center;
-    pointer-events: none;
-  }
-  #flightPad > * {
-    pointer-events: auto;
-    touch-action: none;
-    user-select: none;
-  }
-  #flightPad button {
-    background: #103955dc;
-    color: white;
-    font-size: 22px;
-  }
-  #stick {
-    display: grid;
-    place-items: center;
-    grid-row: span 2;
-    width: 98px;
-    height: 98px;
-    border-radius: 50%;
-    border: 2px solid #ffffffe0;
-    background: #10395582;
-  }
-  #stick i {
-    width: 38px;
-    height: 38px;
-    background: var(--yellow);
-    border-radius: 50%;
-  }
-  #instructions {
-    display: none;
-  }
-}
-
 body[data-mode='flight'] :is(#status, #sound) {
   display: none;
 }
