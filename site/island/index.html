@@ -130,26 +130,47 @@
         ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5" /></svg>Live tracker</a
       >
     </div>
-    <h2 id="seasonTitle">Duck standings</h2>
-    <p id="seasonNote" role="status">Loading scores…</p>
-    <details id="rules" hidden>
-      <summary>Scoring and duck capabilities</summary>
-      <p>
-        Green tags show what a duck senses. Course data reveals the path and upcoming obstacles. A blind duck
-        gets only body feedback. Purple tags show available controls and gear. “Used in races” lists commands
-        recorded during the season.
-      </p>
-      <p>
-        Each course awards 70 points for finishing, up to 20 for the fraction of time left at the finish, and
-        10 for avoiding a fall or splash. A timeout earns only those last 10 points. The overall score
-        averages all courses. Ties share a rank.
-      </p>
-      <p>
-        Each duck gets one run per course. Averages include finish times only. Falls exclude splashes. Season
-        points use the original scoring system.
-      </p>
-    </details>
-    <div id="entries"></div>
+    <div id="rankTabs" role="group" aria-label="Compare ducks" hidden>
+      <button id="overallTab" aria-pressed="true">Overall</button>
+      <button id="worldRanks" aria-pressed="false">World</button>
+      <button id="courseRanks" aria-pressed="false">Course</button>
+    </div>
+    <section id="mapStandings" hidden>
+      <select id="raceScope" aria-label="Choose standings"></select>
+      <p id="raceNote"></p>
+      <div id="raceList"></div>
+      <details id="mapRules">
+        <summary>How map races work</summary>
+        <p>
+          The arena races each submitted duck once per track. A finish earns 100 points plus the seconds left.
+          Otherwise, points reflect how far the duck got. Each world ranks ducks by average points after all
+          eight runs. Ties share a rank.
+        </p>
+        <p>Live practice and map races are separate from the hidden courses used for the overall ranking.</p>
+      </details>
+    </section>
+    <div id="overallStandings">
+      <h2 id="seasonTitle">Duck standings</h2>
+      <p id="seasonNote" role="status">Loading scores…</p>
+      <details id="rules" hidden>
+        <summary>Scoring and duck capabilities</summary>
+        <p>
+          Green tags show what a duck senses. Course data reveals the path and upcoming obstacles. A blind
+          duck gets only body feedback. Purple tags show available controls and gear. “Used in races” lists
+          commands recorded during the season.
+        </p>
+        <p>
+          Each course awards 70 points for finishing, up to 20 for the fraction of time left at the finish,
+          and 10 for avoiding a fall or splash. A timeout earns only those last 10 points. The overall score
+          averages all courses. Ties share a rank.
+        </p>
+        <p>
+          Each duck gets one run per course. Averages include finish times only. Falls exclude splashes.
+          Season points use the original scoring system.
+        </p>
+      </details>
+      <div id="entries"></div>
+    </div>
   </div>
 </section>
 <script type="module" src="./hub.ts"></script>

@@ -32,3 +32,20 @@ The simulator records one terminal outcome per attempt. Falls and splashes are s
 Duck records can include `gear`, `camera` and `used`. The first two describe available
 hardware. The last lists controls actually selected during races, including `skates` when
 the blades were lowered. Missing replay data can leave usage unknown for older entries.
+
+## World and course standings
+
+`GET /api/overall` also returns `worlds`. Each world lists its eight public courses in map
+order, with rankings per course and for the world. After season scoring, the arena runs
+that same duck revision on the map tracks. Existing scored ducks get any missing trials
+when the server starts. Season jobs take priority over queued map trials.
+
+Each course uses simulator points. A finish earns 100 plus the seconds remaining.
+Otherwise, points reflect progress and `time_s` is null. A world score is the mean of all
+eight course scores, rounded to two decimals. The world clock averages only finishes.
+Equal points share a rank. A duck appears on individual courses as results arrive and
+qualifies for the world board once all eight are complete. Replacing its model clears its
+map results. These runs never contribute to season totals or change the season replays.
+
+The separate hidden-course rows in `overall.rankings[].results` now include the score
+out of 100 used for the overall average. Live browser practice remains unranked.

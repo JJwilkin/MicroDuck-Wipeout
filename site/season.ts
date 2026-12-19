@@ -39,10 +39,20 @@ export type Ranking = Stats & {
   id: string
   rank: number
   score: number
-  results: { outcome: string; time_s: number }[]
+  results: { outcome: string; time_s: number; score?: number }[]
 }
 export type CourseStats = Stats & { title: string }
+type Place = { id: string; rank: number; points: number }
+type CoursePlace = Place & { time_s: number | null; outcome: string }
+type WorldPlace = Place & { finished: number; avg_finish_s: number | null }
+type WorldScores = {
+  id: string
+  name: string
+  rankings: WorldPlace[]
+  courses: { id: string; title: string; rankings: CoursePlace[] }[]
+}
 export type Season = {
+  worlds?: WorldScores[]
   season: { name: string; baseline: string; courses: number }
   ducks: Duck[]
   overall?: { rankings: Ranking[]; courses: CourseStats[] }

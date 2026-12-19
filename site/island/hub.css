@@ -981,6 +981,8 @@ dialog #moreTools #drive {
 }
 #rankLabel {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--yellow);
   margin-bottom: 6px;
   font-size: 10px;
@@ -988,6 +990,7 @@ dialog #moreTools #drive {
 }
 #podium {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -1184,6 +1187,188 @@ dialog #moreTools #drive {
 }
 @media (max-height: 540px) {
   #leaders {
+    display: none;
+  }
+}
+
+/* Course records use the same space as the practice details. */
+#brief .courseRecord {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0 10px;
+  color: var(--teal);
+  border-radius: 10px;
+  background: #d9f7ef;
+  min-height: 31px;
+  max-width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.courseRecord strong {
+  max-width: 13ch;
+  color: var(--navy);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.courseRecord span:first-child {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+#rankTabs {
+  display: flex;
+  gap: 4px;
+  background: #eaf4f7;
+  padding: 4px;
+  border-radius: 15px;
+  margin-bottom: 12px;
+}
+#rankTabs button {
+  flex: 1;
+  padding: 0 5px;
+}
+#rankTabs [aria-pressed='true'] {
+  color: white;
+  background: var(--navy);
+}
+#mapStandings select {
+  width: 100%;
+  color: var(--navy);
+  font:
+    19px Lilita,
+    system-ui;
+  padding-right: 30px;
+}
+#competition #raceNote {
+  font-size: 13px;
+  color: #41627a;
+}
+#raceList table {
+  width: 100%;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#raceList :is(th, td) {
+  padding: 12px 9px;
+  border-bottom: 1px solid #d4e7eb;
+}
+#raceList th {
+  color: #41627a;
+  font-size: 13px;
+}
+#raceList :is(th, td):first-child {
+  text-align: left;
+}
+#raceList td:first-child {
+  overflow-wrap: anywhere;
+}
+#raceList td:last-child {
+  font:
+    21px Lilita,
+    system-ui;
+}
+#raceList b {
+  margin-right: 8px;
+  display: inline-grid;
+  place-items: center;
+  background: #e6f5f6;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+}
+#raceList tbody tr:first-child b {
+  background: var(--yellow);
+}
+#competition #raceList a {
+  color: var(--navy);
+  font:
+    18px Lilita,
+    system-ui;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#competition #raceList a:hover {
+  text-decoration: underline;
+}
+#raceList small {
+  color: #41627a;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#raceList .finish {
+  color: var(--teal);
+}
+#raceList .miss {
+  font-size: 13px;
+  color: #a23818;
+}
+@media (max-width: 800px), (max-height: 540px) {
+  #brief .courseRecord {
+    margin: 2px auto 0;
+    font-size: 12px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  #mission {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  }
+}
+@media (max-width: 540px) {
+  #raceList :is(th, td) {
+    padding-inline: 4px;
+  }
+  #raceList b {
+    margin-right: 5px;
+  }
+  #raceList td:last-child {
+    font-size: 17px;
+  }
+  #competition #raceList a {
+    font-size: 16px;
+  }
+  #raceList td {
+    font-size: 14px;
+  }
+}
+
+#mapRules summary {
+  color: var(--teal);
+  font-weight: 800;
+}
+.comparison td small {
+  font-size: 10px;
+  letter-spacing: 0;
+  color: var(--navy);
+  white-space: nowrap;
+}
+@media (max-width: 389px) {
+  #rankLabel {
+    letter-spacing: 0.25px;
+    font-size: 9px;
+  }
+  #podium > span {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .courseRecord span:first-child {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  #brief .courseRecord {
+    min-height: 24px;
+    margin: 0 auto;
+  }
+  #mission #brief h1 {
+    margin: 0;
+  }
+  #mission #number {
+    display: none;
+  }
+  #board:has(#mapStandings:not([hidden])) .shortcuts {
     display: none;
   }
 }

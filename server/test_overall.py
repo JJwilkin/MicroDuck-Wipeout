@@ -14,13 +14,13 @@ class OverallTests(unittest.TestCase):
         runs = {"a": pair, "b": pair, "slow": [dict(timeout, n=0), dict(splash, n=1)], "incomplete": pair[:1]}
         tied = {"rank": 1, "score": 45, "attempts": 2, "completion_pct": 50,
                 "avg_finish_s": 5, "total_finish_s": 5, "falls": 1, "falls_per_run": 0.5,
-                "results": [finish, fall]}
+                "results": [dict(finish, score=90), dict(fall, score=0)]}
         self.assertEqual(overall(ducks, runs, [10, 20]), {
             "rankings": [
                 dict(tied, id="a"), dict(tied, id="b"),
                 {"id": "slow", "rank": 3, "score": 5, "attempts": 2, "completion_pct": 0,
                  "avg_finish_s": None, "total_finish_s": None, "falls": 0, "falls_per_run": 0,
-                 "results": [timeout, splash]},
+                 "results": [dict(timeout, score=10), dict(splash, score=0)]},
             ],
             "courses": [
                 {"title": "Hidden course", "attempts": 3, "completion_pct": 66.7,

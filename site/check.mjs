@@ -206,10 +206,35 @@ try {
         ],
         overall: {
           rankings: [
-            { ...stats, id: duck.id, rank: 1, score: 92, results: [{ outcome: 'finished', time_s: 12 }] },
+            {
+              ...stats,
+              id: duck.id,
+              rank: 1,
+              score: 92,
+              results: [{ outcome: 'finished', time_s: 12, score: 92 }],
+            },
           ],
           courses: [{ ...stats, title: 'Season course 1' }],
         },
+        worlds: [
+          {
+            id: 'pool-party',
+            name: 'Pool Party',
+            rankings: [{ id: duck.id, rank: 1, points: 87.25, finished: 1, avg_finish_s: 3.5 }],
+            courses: [
+              {
+                id: 'drill-turntable-d1',
+                title: 'Spin Pier',
+                rankings: [{ id: duck.id, rank: 1, points: 135.7, outcome: 'finished', time_s: 3.5 }],
+              },
+              {
+                id: 'drill-steps-d1',
+                title: 'Coral Steps',
+                rankings: [{ id: duck.id, rank: 1, points: 38.8, outcome: 'fell', time_s: null }],
+              },
+            ],
+          },
+        ],
       },
     }),
   )
@@ -223,14 +248,29 @@ try {
       courses: await page.locator('.comparison tbody tr > *').allTextContents(),
     },
     {
-      podium: ['1', 'Glider', '92.00'],
-      controls: ['Depth camera', 'Surface grip', 'Walk · Trail · Jump', 'Skates', 'Used in races · blades down, walk'],
+      podium: ['1', 'Glider', '87.25'],
+      controls: [
+        'Depth camera',
+        'Surface grip',
+        'Walk · Trail · Jump',
+        'Skates',
+        'Used in races · blades down, walk',
+      ],
       metrics: ['100%', '12.00 s', '0', '0'],
-      courses: ['#1', '12.00 s', '100%', '12.00 s', '0'],
+      courses: ['#1', '12.00 s92.00 / 100', '100%', '12.00 s', '0'],
     },
   )
   await page.click('#worldTab')
+  await page.click('#leaders')
+  const standings = () => page.locator('#raceList tbody tr > td').allInnerTexts()
+  assert.deepEqual(await standings(), ['1Glider', '1 / 2\n3.50 s avg', '87.25'])
+  await page.click('#worldTab')
   await page.getByRole('button', { name: 'Course 1 · Spin Pier' }).click()
+  await page.getByRole('button', { name: 'Spin Pier standings · Glider finished in 3.50 s' }).click()
+  assert.deepEqual(await standings(), ['1Glider', '3.50 s', '135.70'])
+  await page.selectOption('#raceScope', 'drill-steps-d1')
+  assert.deepEqual(await standings(), ['1Glider', 'fell', '38.80'])
+  await page.click('#worldTab')
   assert.deepEqual(
     await page.locator('#dock > button:visible').evaluateAll((buttons) => buttons.map((b) => b.id)),
     ['worldTab', 'scores', 'replays', 'more'],

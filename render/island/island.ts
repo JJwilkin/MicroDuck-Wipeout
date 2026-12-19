@@ -481,6 +481,7 @@ function choose(i: number) {
   $('watching').textContent = number(index) + ' · ' + active.name
   seek.max = String(active.end)
   tracks.forEach((t, j) => t.pin.setAttribute('aria-current', String(index === j)))
+  liveEvents.dispatchEvent(new Event('course'))
   params.set('course', String(index + 1))
   history.replaceState(null, '', '?' + params + location.hash)
   if (mode === 'map') {

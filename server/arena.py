@@ -39,6 +39,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+import map_races
 from overall import controls_used, overall
 from season import season_courses
 
@@ -60,6 +61,7 @@ HOUSE = {
 COURSES = season_courses(os.environ["SEASON_SECRET"])[: int(os.environ.get("ARENA_COURSES", "1000"))]
 lock = threading.RLock()
 queue: deque[str] = deque()
+map_queue: deque[str] = deque()
 state: dict = {"version": 1, "ducks": {}, "runs": {}, "events": []}
 MAX_EVENTS = 200
 
@@ -115,7 +117,10 @@ def load() -> None:
     if path.exists():
         state = json.loads(path.read_text())
         state.setdefault("events", [])
+    results = state.setdefault("map_runs", {})
     for duck in state["ducks"].values():
+        if duck["status"] == "scored" and map_races.TRACKS.keys() - results.get(duck["id"], {}).keys():
+            map_queue.append(duck["id"])
         if duck["status"] == "scored" and "used" not in duck:
             restore_controls(duck)
         if duck["status"] in ("found", "checking", "racing"):
@@ -166,6 +171,7 @@ def enter(duck_id: str, sha: str, author: str, card: dict) -> dict:
             "rank": None, "points": None, "finished": None, "fell": None, "splashed": None, "timed_out": None,
             "weak_spots": [], "best_run": None, "worst_run": None, "raced_at": None, "entered_at": now(),
         }
+        state.setdefault("map_runs", {}).pop(duck_id, None)
         state["ducks"][duck_id] = duck
         event("entered", duck)
         if duck_id not in queue:
@@ -197,8 +203,8 @@ def poll_hub() -> None:
 
 
 # ---------- racing ----------
-def race_one(job: tuple[str, dict, int, str, Optional[str]]) -> dict:
-    """In a worker process: race one course and write its replay."""
+def race_one(job: tuple[str, dict, int, Optional[str], Optional[str]]) -> dict:
+    """Race one course. Only season runs need a replay file."""
     folder, course_dict, n, out, house_pilot = job
     from duck_rl.course import Course
 
@@ -213,11 +219,13 @@ def race_one(job: tuple[str, dict, int, str, Optional[str]]) -> dict:
         from duck_rl.entry import load_duck, race
 
         replay = race(load_duck(folder), course, 0, kind="season")
+    r = replay["results"][0]
+    if out is None:
+        return {"outcome": r["outcome"], "points": r["points"], "time_s": r["finish_time_s"]}
     replay["course"]["title"] = f"Season course {n + 1}"
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(out, "wt") as f:
         json.dump(replay, f, separators=(",", ":"))
-    r = replay["results"][0]
     return {"n": n, "used": controls_used(replay), "course": course.name, "title": f"Season course {n + 1}", "outcome": r["outcome"],
             "points": round(r["points"], 1), "stuck_on": r.get("stuck_on"),
             "types": sorted({s.type for s in course.segments if s.type != "flat"}),
@@ -251,6 +259,40 @@ def rerank() -> None:
         d["rank"] = i + 1
 
 
+def download(duck: dict) -> Path:
+    from huggingface_hub import snapshot_download
+
+    target = DIR / "ducks" / key(duck["id"]) / duck["sha"]
+    snapshot_download(duck["id"], revision=duck["sha"], local_dir=target,
+                      allow_patterns=["manifest.json", "*.onnx", "README.md"])
+    return target
+
+
+def race_map(pool: ProcessPoolExecutor, duck_id: str) -> None:
+    """Backfill old entries and race new commits after season scoring, without touching their season runs."""
+    with lock:
+        duck = state["ducks"][duck_id]
+        if duck["status"] != "scored":
+            return
+        rows = state["map_runs"].setdefault(duck_id, {})
+    pilot = HOUSE[duck_id][1] if duck_id in HOUSE else None
+    folder = duck_id if pilot else str(download(duck))
+    jobs = {pool.submit(race_one, (folder, c.to_dict(), i, None, pilot)): name
+            for i, (name, c) in enumerate(map_races.TRACKS.items()) if name not in rows}
+    for job in as_completed(jobs):
+        try:
+            result = job.result()
+        except Exception:
+            traceback.print_exc()
+            continue
+        with lock:
+            # enter() drops the old record when a newer commit is submitted.
+            if state["ducks"][duck_id] is not duck:
+                return
+            rows[jobs[job]] = result
+    save()
+
+
 def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
     with lock:
         duck = state["ducks"][duck_id]
@@ -258,14 +300,10 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
     house_pilot = HOUSE[duck_id][1] if duck_id in HOUSE else None
     folder = duck_id
     if not house_pilot:
-        from huggingface_hub import snapshot_download
-
         from duck_rl.entry import DuckError, check_duck
 
-        target = DIR / "ducks" / key(duck_id) / duck["sha"]
         try:
-            snapshot_download(duck_id, revision=duck["sha"], local_dir=target,
-                              allow_patterns=["manifest.json", "*.onnx", "README.md"])
+            target = download(duck)
             checked, _ = check_duck(target)
         except DuckError as e:
             with lock:
@@ -311,6 +349,7 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
     with lock:
         summarize(duck, state["runs"][duck_id])
         rerank()
+        map_queue.append(duck_id)
         event("scored", duck, rank=duck["rank"], points=duck["points"], finished=duck["finished"])
     save(duck_id)
 
@@ -326,12 +365,13 @@ def worker() -> None:
                 except Exception:
                     traceback.print_exc()
             with lock:
-                duck_id = queue.popleft() if queue else None
+                pending, run = (queue, race_duck) if queue else (map_queue, race_map)
+                duck_id = pending.popleft() if pending else None
             if duck_id is None:
                 time.sleep(2)
                 continue
             try:
-                race_duck(pool, duck_id)
+                run(pool, duck_id)
             except Exception:
                 traceback.print_exc()
 
@@ -383,6 +423,7 @@ def overall_board() -> dict:
     with lock:
         snapshot = board()
         snapshot["overall"] = overall(snapshot["ducks"], state["runs"], [c.time_limit_s for c in COURSES])
+        snapshot["worlds"] = map_races.standings(snapshot["ducks"], state.get("map_runs", {}))
         return snapshot
 
 
