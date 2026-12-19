@@ -1,8 +1,8 @@
-"""Add the hand-built courses (``hill_courses`` and ``snow_peak_courses``) to the browser game.
+"""Add the hand-built courses (hills and both Snow Peak cups) to the browser game.
 
 Usage, from the repository root, with MICRODUCK_RL_DIR set (see sim/python/README.md):
 
-    PYTHONPATH=sim/python python tools/add_courses.py
+    PYTHONPATH=sim/python python tools/add_courses.py [course names...]
 
 Writes each course into sim/web/courses.json (kind ``custom``, title from
 tools/name_courses.py, and dodge-v2's result as the rival) and its MuJoCo scene into
@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from duck_rl.course import build_scene_xml, hill_courses, snow_peak_courses
+from duck_rl.course import build_scene_xml, hill_courses, peak_round_courses, snow_peak_courses
 from duck_rl.pilots import load_pilot
 from duck_rl.run import run_course
 
@@ -29,7 +29,10 @@ def main() -> None:
     courses = json.loads((WEB / "courses.json").read_text())
     scenes = json.loads((WEB / "scenes.json").read_text())
     scene = Path(tempfile.mkdtemp()) / "scene.xml"
-    for course in hill_courses() + snow_peak_courses():
+    only = set(sys.argv[1:])
+    for course in hill_courses() + snow_peak_courses() + peak_round_courses():
+        if only and course.name not in only:
+            continue
         score = run_course(course, load_pilot(RIVAL)).score
         row = course.to_dict() | {
             "kind": "custom",

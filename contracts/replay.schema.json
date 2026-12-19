@@ -195,7 +195,8 @@
               "fall",
               "splash",
               "finish",
-              "timeout"
+              "timeout",
+              "blades"
             ]
           },
           "duck": {
@@ -219,6 +220,10 @@
           "segment": {
             "type": "integer",
             "minimum": 0
+          },
+          "down": {
+            "type": "boolean",
+            "description": "On a `blades` event: true when the skate blades went down, false when they went up."
           }
         }
       }

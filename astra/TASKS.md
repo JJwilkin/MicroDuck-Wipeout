@@ -31,5 +31,6 @@ You may edit only the Status and PR columns of this file.
 | MAP | World map and the gondola trip between worlds | `prompts/MAP-worlds.md` | W2 is `in review` or `done` | todo | |
 | C1 | Hills, gaps and ice: draw `slope`, `gap`, `surface` and `walls`; island courses 7 and 8 become the hill courses | `prompts/C1-hills.md` | `astra/fixtures/gap-splash.replay.json` exists on `main` | in review | [#37](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/37) |
 | PG | Playground page design: builder panel, piece palette, run controls, agent prompt card | `prompts/PG-playground.md` | `site/playground.html` exists on `main` | todo | |
+| W3 | Snow Peak round the mountain: draw `bend`, one central peak with the eight curved courses on its contours, orbit camera | `prompts/W3-round-the-mountain.md` | `astra/fixtures/round-switchbacks.replay.json` exists on `main` | todo | |
 
 More worlds are added as rows that use `prompts/world-template.md`.

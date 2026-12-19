@@ -15,7 +15,8 @@ FALL_CLEARANCE_M = 0.07
 def segment_bases(course):
     """Height of each segment's start above the deck top, and the finish's.
 
-    A ``slope`` climbs ``size * length`` (``size`` is its signed grade) and a ``gap`` lands
+    A ``slope`` climbs ``size * length`` (``size`` is its signed grade), a ``bend`` climbs
+    ``rate * length`` while it turns, and a ``gap`` lands
     ``size`` higher than it took off; every later segment starts at that new height.
     """
     bases, z = [], 0.0
@@ -23,6 +24,8 @@ def segment_bases(course):
         bases.append(z)
         if seg["type"] == "slope":
             z += seg["size"] * seg["length"]
+        elif seg["type"] == "bend":
+            z += seg.get("rate", 0.0) * seg["length"]
         elif seg["type"] == "gap":
             z += seg["size"]
     return bases, z
@@ -39,6 +42,8 @@ def _surface(course, starts, x, y=0.0):
         if start <= x < start + seg["length"]:
             if seg["type"] == "slope":
                 return DECK_TOP_M + base + seg["size"] * (x - start), False
+            if seg["type"] == "bend":
+                return DECK_TOP_M + base + seg.get("rate", 0.0) * (x - start), False
             if seg["type"] == "gap":
                 return DECK_TOP_M + base + min(seg["size"], 0.0), True
             if seg["type"] == "slick":

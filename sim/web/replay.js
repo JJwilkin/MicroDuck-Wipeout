@@ -57,6 +57,7 @@ export class ReplayRecorder {
     this.takeoff = null
     this.splashed = false
     this.decided = false
+    this.bladesDown = false
   }
 
   poses(bodies) {
@@ -118,8 +119,15 @@ export class ReplayRecorder {
    */
   step(command, decided = false) {
     const { sim } = this, { data } = sim, pose = sim.pose()
-    const t = round(pose.t, 3), where = [round(pose.x, 4), round(pose.y, 4), round(pose.z, 4)]
+    // Event positions are in the world, where the renderer draws them; decisions read the course.
+    const world = sim.worldPose()
+    const t = round(pose.t, 3), where = [round(world.x, 4), round(world.y, 4), round(world.z, 4)]
     const trunkVelocity = Array.from(data.qvel.subarray(this.velocity, this.velocity + 3))
+    if (sim.blades && sim.blades.down !== this.bladesDown) {
+      // Set before this step ran, so it happened at the previous frame's time.
+      this.bladesDown = sim.blades.down
+      this.events.push({ t: this.t[this.t.length - 1], type: 'blades', duck: 0, down: this.bladesDown })
+    }
     this.t.push(t)
     this.ducks.push(this.poses(this.duck))
     this.obstacleFrames.push(this.poses(this.obstacles))
@@ -161,7 +169,11 @@ export class ReplayRecorder {
     return {
       version: 1, sim: 'mujoco-wasm-4.2.0', seed: this.seed, verified: false, hz: CONTROL_HZ,
       course: courseSpec(this.sim.course),
-      ducks: [{ ghost: false, ...duck, bodies: this.duckNames }],
+      ducks: [{
+        ghost: false, ...duck,
+        ...(this.sim.blades ? { build: { ...duck.build, body: 'skates' } } : {}),
+        bodies: this.duckNames,
+      }],
       obstacles: this.obstacleNames,
       frames: { t: this.t, ducks: [this.ducks], obstacles: this.obstacleFrames, skill: [this.skill], command: [this.command] },
       events: [...this.events].sort((a, b) => a.t - b.t),

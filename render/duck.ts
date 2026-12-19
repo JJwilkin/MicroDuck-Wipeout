@@ -47,7 +47,18 @@ export async function loadDuck(lowDetail = false) {
       .mul(smoothstep(0.1, 3, fwidth(layers)).oneMinus())
     mat.roughnessNode = finish.x.add(grain.mul(finish.z))
     mat.metalnessNode = finish.y
+    // Stand-ins until the skates art lands (task SK): a plain steel blade on each holder, lower
+    // edge 3 mm above the holder origin; the wheels are physics only and stay hidden.
+    const steel = new T.MeshStandardNodeMaterial({ color: 0xc4ccd6, metalness: 0.9, roughness: 0.3 })
+    const blade = new T.BoxGeometry(0.055, 0.002, 0.018).translate(0.008, 0, 0.012)
     return duck.bodies.map((name) => {
+      if (/^skate_[lr]$/.test(name) || /^skate_[lr]_w\d$/.test(name)) {
+        const part = new T.Mesh(blade, steel)
+        part.name = name
+        part.visible = !name.includes('_w')
+        part.castShadow = !duck.ghost
+        return part
+      }
       const mesh = scene.getObjectByName(name) as T.Mesh
       if (!mesh?.isMesh) throw Error('No mount for ' + name)
       const g = mesh.geometry.clone()

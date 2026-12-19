@@ -120,6 +120,10 @@ class DuckSim:
     """
 
     FALL_HEIGHT_M = 0.07
+    #: The skate blades (``duck_rl.skates.Blades``) when the duck wears skates.
+    blades = None
+    #: ``duck_rl.track.Track`` of a course that curves; ``pose()`` then reads along it.
+    track = None
 
     def __init__(
         self,
@@ -221,15 +225,33 @@ class DuckSim:
         self.set_command(0.0, 0.0, 0.0)
 
     def set_command(self, vx: float, vy: float, wz: float) -> None:
+        """Velocity command in course coordinates.
+
+        On a curved ``track`` a yaw rate of 0 means following the centreline, so the turn of
+        the course under the duck is added: ``vx`` metres a second along a bend of curvature
+        ``k`` turns the duck at ``vx * k`` on top of ``wz``.
+        """
+        if self.track is not None:
+            wz += vx * self.track.curvature(self.pose().x)
         with contextlib.redirect_stdout(io.StringIO()):
             self.policy.set_vel_cmd(vx, vy, wz)
 
-    def pose(self) -> Pose:
+    def world_pose(self) -> Pose:
+        """Trunk pose in world coordinates."""
         adr = self.qpos_adr
         x, y, z = self.data.qpos[adr : adr + 3]
         w, qx, qy, qz = self.data.qpos[adr + 3 : adr + 7]
         yaw = math.atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
         return Pose(self.t, float(x), float(y), yaw, float(z))
+
+    def pose(self) -> Pose:
+        """Trunk pose in course coordinates: x along the centreline, y to its left, yaw
+        relative to it. Without a curved ``track`` this is the world pose."""
+        pose = self.world_pose()
+        if self.track is None:
+            return pose
+        x, y, yaw = self.track.to_course(pose.x, pose.y, pose.z, pose.yaw)
+        return Pose(pose.t, x, y, yaw, pose.z)
 
     def fallen(self) -> bool:
         return self.data.qpos[self.qpos_adr + 2] < self.ground_z + self.FALL_HEIGHT_M

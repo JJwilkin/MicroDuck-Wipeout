@@ -35,6 +35,14 @@ HAND = {
     "peak-frozen-chute": "Frozen Chute",
     "peak-crevasse": "Crevasse Crossing",
     "peak-summit-run": "Summit Run",
+    "peak-camp-loop": "Base Camp Loop",
+    "peak-mogul-traverse": "Mogul Traverse",
+    "peak-switchbacks": "Switchback Stairs",
+    "peak-ice-ring": "Ice Shelf Ring",
+    "peak-spur-ridge": "Spur Ridge",
+    "peak-bobsled": "Bobsled Bend",
+    "peak-glacier": "Glacier Crossing",
+    "peak-summit-spiral": "Summit Spiral",
 }
 
 OBSTACLE = {
