@@ -11,7 +11,7 @@ const server = await preview({
   build: { outDir: 'dist/site' },
   preview: { host: '127.0.0.1', port: 0 },
 })
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--enable-unsafe-swiftshader'] } : { channel: 'chrome' })
 try {
   const url = server.resolvedUrls.local[0]
   const page = await browser.newPage({

@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "id": "island-pilot-20261219-013310",
+ "name": "Island Pilot",
+ "method": "ppo-pilot",
+ "senses": [
+  "course"
+ ],
+ "drives": "skills",
+ "status": "done",
+ "started_at": "2026-12-19T01:33:10Z",
+ "updated_at": "2026-12-19T01:55:59Z",
+ "host": "sample",
+ "pid": null,
+ "hub": null,
+ "job": null,
+ "levels": [
+  {
+   "id": "drill-turntable-d1",
+   "title": "Spin Pier",
+   "obstacles": [
+    "turntable"
+   ],
+   "time_limit_s": 39.2,
+   "reference_points": 133.4
+  },
+  {
+   "id": "drill-steps-d1",
+   "title": "Coral Steps",
+   "obstacles": [
+    "steps"
+   ],
+   "time_limit_s": 40.8,
+   "reference_points": 133.1
+  },
+  {
+   "id": "drill-sweeper-d3",
+   "title": "The Sweeper",
+   "obstacles": [
+    "sweeper"
+   ],
+   "time_limit_s": 40.8,
+   "reference_points": 134.5
+  },
+  {
+   "id": "drill-swing_ball-d2",
+   "title": "Pendulum Point",
+   "obstacles": [
+    "swing_ball"
+   ],
+   "time_limit_s": 40.8,
+   "reference_points": 133.8
+  },
+  {
+   "id": "course-d1-s100",
+   "title": "Spring Run",
+   "obstacles": [
+    "bouncy",
+    "slick",
+    "beam",
+    "pusher"
+   ],
+   "time_limit_s": 85.8,
+   "reference_points": 164.8
+  },
+  {
+   "id": "drill-pusher-d3",
+   "title": "Paddle Alley",
+   "obstacles": [
+    "pusher"
+   ],
+   "time_limit_s": 42.5,
+   "reference_points": 135.2
+  },
+  {
+   "id": "hill-gap",
+   "title": "Hilltop Leap",
+   "obstacles": [
+    "slope",
+    "gap",
+    "slope"
+   ],
+   "time_limit_s": 64.5,
+   "reference_points": null
+  },
+  {
+   "id": "ice-slide",
+   "title": "Glacier Slide",
+   "obstacles": [
+    "slope",
+    "slope"
+   ],
+   "time_limit_s": 69.2,
+   "reference_points": null
+  }
+ ],
+ "config": {
+  "senses": "course",
+  "iterations": 100,
+  "steps": 4096,
+  "eval_every": 10,
+  "eval_seeds": 3,
+  "hidden": 64,
+  "repeat": 5,
+  "lr": 0.0003,
+  "gamma": 0.995,
+  "lam": 0.95,
+  "clip": 0.2,
+  "epochs": 6,
+  "minibatch": 512,
+  "entropy": 0.003,
+  "seed": 0
+ },
+ "checkpoints": 11,
+ "best": {
+  "checkpoint": 10,
+  "mean_points": 125.06,
+  "finished": 5
+ }
+}
