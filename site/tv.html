@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Duck TV · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./pool.css" />
+    <link rel="stylesheet" href="./tv.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="bolt" viewBox="0 0 24 24">
+        <path d="M13 2 4 14h7l-1 8 10-13h-8z" fill="currentColor" />
+      </symbol>
+      <symbol id="splash" viewBox="0 0 24 24">
+        <path
+          d="M5 16C4 13 1 10 3 9s5 3 6 5C8 9 7 3 10 3s2 7 3 10c2-4 5-9 7-7s-2 6-2 9m-16 4q2-2 5 0t5 0 5 0 5 0"
+        />
+      </symbol>
+      <symbol id="skip" viewBox="0 0 24 24">
+        <path d="m5 5 10 7-10 7z" fill="currentColor" />
+        <path d="M19 5v14" />
+      </symbol>
+    </svg>
+    <main>
+      <section id="player" aria-label="Highlight reel">
+        <div id="screen">
+          <canvas aria-label="Recorded duck race"></canvas>
+          <div id="badge">
+            <svg aria-hidden="true"><use href="#splash" /></svg><span></span>
+          </div>
+          <button id="audio" aria-label="Sound" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path id="waves" d="m16 10 5 5m-5 0 5-5" />
+            </svg>
+          </button>
+          <div id="caption" aria-live="polite">
+            <h1 id="pilot">Loading highlights…</h1>
+            <p id="course"></p>
+          </div>
+          <div id="track"><div id="progress"></div></div>
+        </div>
+        <div id="transport">
+          <button id="prev" aria-label="Previous clip">
+            <svg aria-hidden="true"><use href="#skip" /></svg>
+          </button>
+          <button id="toggle" class="gold" aria-label="Pause" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path id="state" fill="currentColor" d="M6 5h3v14H6zm9 0h3v14h-3z" />
+            </svg>
+          </button>
+          <button id="next" aria-label="Next clip">
+            <svg aria-hidden="true"><use href="#skip" /></svg>
+          </button>
+          <a id="full" class="button" hidden
+            >Full run <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg
+          ></a>
+        </div>
+      </section>
+      <aside>
+        <div id="filters" role="group" aria-label="Highlights">
+          <button data-kind="all" aria-pressed="true">Mix</button>
+          <button data-kind="finish" aria-pressed="false">
+            <svg aria-hidden="true"><use href="#bolt" /></svg>Fast finishes
+          </button>
+          <button data-kind="wipeout" aria-pressed="false">
+            <svg aria-hidden="true"><use href="#splash" /></svg>Wipeouts
+          </button>
+        </div>
+        <h2>Up next</h2>
+        <div id="queue"></div>
+      </aside>
+    </main>
+    <script type="module" src="./tv.ts"></script>
+  </body>
+</html>

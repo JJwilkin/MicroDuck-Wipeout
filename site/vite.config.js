@@ -73,6 +73,7 @@ export default {
     rollupOptions: {
       input: {
         watch: 'index.html',
+        tv: 'tv.html',
         challenge: 'challenge.html',
         train: 'train.html',
         duck: 'duck.html',
