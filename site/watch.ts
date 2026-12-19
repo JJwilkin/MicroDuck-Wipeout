@@ -1,4 +1,4 @@
-import { $, copy } from './shared'
+import { $, copy, manualPlay } from './shared'
 import { standings } from './season'
 import { isReplay } from './arena'
 import gold from '../render/design/pilot-0.webp'
@@ -49,8 +49,7 @@ const board: Board = await fetch('data/leaderboard.json')
   .then((r) => r.json())
   .catch(() => {
     $('now').textContent = 'The Cup is unavailable'
-    $('notice').textContent =
-      'Reload the page to try again. You can still visit the live island or play a course.'
+    $('notice').textContent = 'Reload the page to try again. You can still watch live races on the island.'
     return { cup: { name: 'Pool Party Cup', about: '', courses: [] }, builds: [], highlights: [] }
   })
 
@@ -80,6 +79,7 @@ function describe(replay: Replay, title?: string) {
   const obstacles = course.segments.filter((s) => s.type !== 'flat').map((s) => s.type.replaceAll('_', ' '))
   $('obstacles').textContent = obstacles.join(' · ') || 'Flat sprint'
   const link = $<HTMLAnchorElement>('try')
+  link.hidden = !manualPlay
   const playable =
     board.cup.courses.includes(course.name) ||
     course.world === 'snow-peak' ||
@@ -207,7 +207,8 @@ function renderBoard() {
         play.href = drive(run.course)
         play.textContent = 'Play'
         play.setAttribute('aria-label', 'Play ' + name)
-        row.append(watch, play)
+        row.append(watch)
+        if (manualPlay) row.append(play)
         list.append(row)
       }
     }
@@ -260,7 +261,7 @@ function renderYou() {
   if (!rows.length) {
     const p = document.createElement('p')
     p.className = 'note'
-    p.innerHTML = 'No runs yet. Drive a course and your best on each one shows up here.'
+    p.textContent = 'No saved runs on this device.'
     root.append(p)
   } else {
     const table = document.createElement('table')
@@ -296,13 +297,14 @@ function renderYou() {
   }
   const p = document.createElement('p')
   p.className = 'note'
-  p.textContent =
-    'Your runs stay in this browser for now. To share one, use "Download last replay" after a run; anyone can open the file here. A shared human leaderboard comes with sign-in.'
+  p.textContent = 'Saved runs stay in this browser.'
+  root.append(p)
+  if (!manualPlay) return
   const cta = document.createElement('a')
   cta.className = 'button'
   cta.href = 'play/'
   cta.textContent = 'Drive a duck'
-  root.append(p, cta)
+  root.append(cta)
 }
 
 // ---------- tabs, controls ----------

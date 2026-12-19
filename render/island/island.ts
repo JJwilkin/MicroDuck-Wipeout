@@ -429,7 +429,12 @@ function roam() {
 function watch(i = index) {
   resetAt = -Infinity
   view.value = 'Chase'
-  if (mode === 'map') rememberMap()
+  if (mode === 'map') {
+    rememberMap()
+    // Start the selected duck at the gate without interrupting the other courses.
+    if (!races) localRaces()
+    else if (startup === undefined) races.postMessage({ restart: i })
+  }
   const transfer = mode === 'follow' || mode === 'free'
   choose(i)
   tour = false

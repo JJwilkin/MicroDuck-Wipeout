@@ -29,8 +29,8 @@ function lane(sim, index, model, network, send) {
     sent = recorder.events.length
   }
   reset()
-  return async () => {
-    if (sim.t >= end) return reset()
+  return async (restart) => {
+    if (restart || sim.t >= end) return reset()
     const done = Number.isFinite(end)
     if (done) sim.use('walk')
     const command = done ? [0, 0, 0] : await drive(sim)
@@ -54,12 +54,18 @@ function lane(sim, index, model, network, send) {
 // Keep MuJoCo and the robot in one worker. Switch between ticks so no inference
 // can still be using a session or a scene when it is released.
 let pending,
+  restart,
   paused = false
 self.onmessage = ({ data }) => {
   if (typeof data === 'string') {
     paused = data === 'pause'
     return
   }
+  if (data.restart !== undefined) {
+    restart = data.restart
+    return
+  }
+  restart = undefined
   pending = data
   paused = false
 }
@@ -98,7 +104,9 @@ async function run() {
       await new Promise((resolve) => setTimeout(resolve, 100))
       continue
     }
-    for (const step of steps) await step()
+    const start = restart
+    restart = undefined
+    for (const [i, step] of steps.entries()) await step(i === start)
     next = Math.max(next + period, performance.now() - period)
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, next - performance.now())))
   }

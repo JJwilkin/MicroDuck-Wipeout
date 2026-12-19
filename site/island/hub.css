@@ -24,8 +24,7 @@ body[data-mode='flight'] header {
 #train span {
   font-size: 18px;
 }
-#roam,
-#go {
+#roam {
   background: #113953ed;
   color: white;
 }
@@ -406,6 +405,9 @@ body[data-mode='flight'] header {
     min-width: 0;
   }
   #go {
+    grid-column: 1 / -1;
+  }
+  #mission:has(#drive:not([hidden])) #go {
     grid-column: 1/3;
   }
   #drive {
@@ -1209,7 +1211,6 @@ body:has(#loading:not([hidden])) #dock {
   }
 }
 
-/* Keep Play beside Watch, even in a square card. */
 #mission #drive {
   background: var(--navy);
   color: white;

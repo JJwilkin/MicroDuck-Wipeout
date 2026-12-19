@@ -31,7 +31,7 @@
   </div>
   <section id="motorBuilder" hidden>
     <h3>1 &nbsp; Pilot <small>Who decides?</small></h3>
-    <div id="who"><button id="humanPilot">You</button><button id="autoPilot"></button></div>
+    <div id="who"><button id="humanPilot" hidden>You</button><button id="autoPilot"></button></div>
     <p id="decision"></p>
     <div id="motorOptions">
       <h3>2 &nbsp; Motor skills <small>How it moves</small></h3>
@@ -39,7 +39,7 @@
       <p>Choose stock, lab or community skills. Skate adds blades. Leap is experimental.</p>
       <label class="addMotor">+ Load a skill file<input id="addMotor" type="file" accept=".json" /></label>
     </div>
-    <div id="pilotActions"><button class="gold" id="applyBuild">Play as pilot</button></div>
+    <div id="pilotActions"><button class="gold" id="applyBuild">Race duck</button></div>
   </section>
   <div id="myDuck" hidden>
     <form id="tryModel">
@@ -63,7 +63,7 @@
 </dialog>
 <div id="driver" hidden></div>
 <button id="train" class="onMap" disabled>Train your duck <span>→</span></button>
-<button id="drive" class="gold" disabled>Play course</button>
+<button id="drive" class="gold" disabled hidden>Play course</button>
 <nav id="dock" aria-label="World navigation">
   <button id="worldTab" aria-current="page">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -121,9 +121,7 @@
       <a href="../training.html">Training progress</a>
     </div>
     <h3>Train a pilot</h3>
-    <p>
-      The pilot reads the course and decides when to steer, run or jump. In Play, you make those decisions.
-    </p>
+    <p>The pilot reads the course and decides when to steer, run or jump.</p>
     <details id="training">
       <summary>Train with a coding agent</summary>
       <p>Copy this prompt to train locally and publish your model on Hugging Face.</p>
@@ -131,10 +129,7 @@
       <button id="copyPrompt">Copy prompt</button>
     </details>
     <h3>Train a motor skill</h3>
-    <p>
-      A skill turns a command into joint movements. Train one gait, then try it with your own pilot or drive
-      it yourself.
-    </p>
+    <p>A skill turns a command into joint movements. Train one gait, then race with it on the island.</p>
     <div class="shortcuts">
       <a href="https://github.com/JJwilkin/MicroDuck-Wipeout/tree/main/training">Skill training ↗</a
       ><button id="openBuild">Build your duck</button>
