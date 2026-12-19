@@ -11,6 +11,9 @@ export type Duck = {
   commit: string
   senses: string[]
   drives: string
+  camera?: 'rgb' | 'depth' | null
+  gear?: string[]
+  used?: string[]
   status: 'found' | 'checking' | 'racing' | 'rejected' | 'scored'
   progress: { done: number; total: number }
   rejected_reason: string | null
@@ -24,11 +27,33 @@ export type Duck = {
   best_run: Highlight | null
   worst_run: Highlight | null
 }
-type Season = { season: { name: string; baseline: string; courses: number }; ducks: Duck[]; _note?: string }
+type Stats = {
+  attempts: number
+  completion_pct: number
+  avg_finish_s: number | null
+  total_finish_s: number | null
+  falls: number
+  falls_per_run: number
+}
+export type Ranking = Stats & {
+  id: string
+  rank: number
+  score: number
+  results: { outcome: string; time_s: number }[]
+}
+export type CourseStats = Stats & { title: string }
+export type Season = {
+  season: { name: string; baseline: string; courses: number }
+  ducks: Duck[]
+  overall?: { rankings: Ranking[]; courses: CourseStats[] }
+  _note?: string
+}
 
-export async function loadSeason(): Promise<Season | null> {
+export async function loadSeason(overall = false): Promise<Season | null> {
   // The live board comes from the race server; the bundled sample covers it being unreachable.
-  const live = await arena<Season>('api/board').catch(() => null)
+  const live =
+    (overall && (await arena<Season>('api/overall').catch(() => null))) ||
+    (await arena<Season>('api/board').catch(() => null))
   if (live) {
     for (const d of live.ducks)
       for (const run of [d.best_run, d.worst_run]) if (run) run.replay = arenaReplay(run.replay)
@@ -47,10 +72,26 @@ export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = ''
   return node
 }
 
-export function badges(d: Duck) {
+export type Capabilities = Pick<Duck, 'senses' | 'drives' | 'gear' | 'camera' | 'used'> & { house?: boolean }
+export function badges(d: Capabilities) {
   const group = element('span', '', 'badges')
-  for (const sense of d.senses) group.append(element('span', sense))
-  group.append(element('strong', d.drives))
+  const labels: Record<string, string> = {
+    body: d.senses.length === 1 ? 'Blind · body only' : 'Body sensors',
+    camera: d.camera === 'depth' ? 'Depth camera' : d.camera === 'rgb' ? 'RGB camera' : 'Camera',
+    course: 'Course data',
+    surface: 'Surface grip',
+    terrain: 'Height map',
+  }
+  for (const sense of d.senses) group.append(element('span', labels[sense] ?? sense))
+  if (d.drives === 'joints') group.append(element('strong', 'Direct joints'))
+  if (d.drives === 'skills') group.append(element('strong', d.house ? 'Walk' : 'Walk · Trail · Jump'))
+  if (d.gear?.includes('skates')) group.append(element('strong', 'Skates'))
+  if (d.used?.length) {
+    const used = d.used.map((skill) =>
+      skill === 'duck' ? 'joint control' : skill === 'skates' ? 'blades down' : skill,
+    )
+    group.append(element('span', 'Used in races · ' + used.join(', '), 'observed'))
+  }
   return group
 }
 
@@ -79,19 +120,25 @@ export function progress(d: Duck) {
   return d.status === 'racing' ? 'Racing · ' + d.progress.done + '/' + d.progress.total : d.status
 }
 
-export function entry(d: Duck, sample: boolean, base = '') {
+export function entry(d: Duck, sample: boolean, base = '', overall?: Ranking) {
   const link = element('a', '', 'entry')
   link.href = base + profile(d.id)
   const name = element('span')
   name.append(element('strong', d.name), element('small', (d.house ? 'Reference · ' : '') + '@' + d.author))
   const score = element('span', '', 'points')
   if (d.status === 'scored') {
-    const rank = element('b', String(d.rank))
-    rank.dataset.rank = String(d.rank)
+    const place = String(overall?.rank ?? d.rank)
+    const rank = element('b', place)
+    rank.dataset.rank = place
     link.append(rank)
     score.append(
-      element('strong', d.points + ' pts'),
-      element('small', d.finished + '/' + d.progress.total + ' finished'),
+      element('strong', overall ? overall.score.toFixed(2) + ' / 100' : d.points + ' pts'),
+      element(
+        'small',
+        overall
+          ? 'Season #' + d.rank + ' · ' + d.points + ' pts'
+          : d.finished + '/' + d.progress.total + ' finished',
+      ),
     )
   } else {
     link.classList.add('pending')

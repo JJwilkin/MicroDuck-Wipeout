@@ -19,7 +19,7 @@
 .mast .wrap{min-height:68px}
 .brand img{height:50px}
 .gamedesk{display:flex;align-items:center;gap:7px}
-#course{max-width:min(330px,23vw);font-size:16px}
+.gamedesk select{max-width:min(330px,30vw);font-size:16px}
 .hud,.meter,.runs,.pad,.card{position:fixed}
 .hud,.meter{background:#103654f5;color:white;border-radius:18px;box-shadow:0 3px 12px #06224133;pointer-events:none}
 .hud{bottom:18px;left:50%;transform:translateX(-50%);width:min(540px,94vw);padding:10px 20px 4px}
@@ -36,11 +36,14 @@
 .meter{left:16px;bottom:18px;width:170px;padding:10px 16px;font-weight:750}
 .meter div{background:#a6c5d9;height:8px;border-radius:9px;margin-top:5px;overflow:hidden}
 #wobble{display:block;height:100%;background:#ff8666}
-.runs{right:16px;bottom:18px;padding:10px 14px;background:var(--paper);border-radius:18px;max-width:calc(100vw - 220px)}
+.runs{right:16px;bottom:18px;padding:10px 14px;background:var(--paper);border-radius:14px;box-shadow:var(--shade);max-width:calc(100vw - 220px)}
 summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:800}
 .runs button{display:flex;width:100%;margin:6px auto}
 .card{left:50%;top:54%;transform:translate(-50%,-50%);width:min(425px,94vw);max-height:calc(100dvh - 245px);overflow:auto;padding:23px;text-align:center}
 .card p{margin:10px 0;color:var(--quiet)}
+#result .row>*{flex:1;padding:0 9px}
+#result .row a{flex-basis:100%}
+#result .stats span{flex:1}
 .card h2{font-size:34px}
 .keys{display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:6px 14px;margin:15px auto;text-align:left}
 kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius:6px;text-align:center;border-bottom:2px solid #acdadd}
@@ -66,7 +69,7 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 @media(max-width:960px){
 .mast .wrap{flex-wrap:wrap;justify-content:space-between;padding:6px 0}
 .gamedesk{order:3;width:100%}
-#course{flex:1;min-width:0;max-width:none}
+.gamedesk select{flex:1;min-width:0;max-width:none;padding-left:8px}
 .hud{top:122px;bottom:auto}
 .card{top:auto;bottom:12px;transform:translateX(-50%);padding:14px;max-height:calc(100dvh - 244px)}
 .card h2{font-size:25px}

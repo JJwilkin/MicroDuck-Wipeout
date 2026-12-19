@@ -39,6 +39,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+from overall import controls_used, overall
 from season import season_courses
 
 TAG = "microduck-wipeout"
@@ -85,6 +86,22 @@ def api():
     return HfApi()
 
 
+def restore_controls(duck: dict) -> None:
+    """Recover pre-upgrade gear and actions from archived runs without reracing."""
+    used = set()
+    for row in state["runs"].get(duck["id"], []):
+        path = DIR / "replays" / key(duck["id"]) / f"{row['n']}.json.gz"
+        try:
+            with gzip.open(path, "rt") as file:
+                replay = json.load(file)
+            duck["gear"] = ["skates"] if replay["ducks"][0]["build"]["body"] == "skates" else []
+            used.update(controls_used(replay))
+        except (OSError, EOFError, ValueError, KeyError, IndexError, TypeError):
+            return  # No complete record. Leave usage unknown.
+    if used:
+        duck["used"] = sorted(used)
+
+
 def load() -> None:
     global state
     if RESULTS_REPO:
@@ -99,6 +116,8 @@ def load() -> None:
         state = json.loads(path.read_text())
         state.setdefault("events", [])
     for duck in state["ducks"].values():
+        if duck["status"] == "scored" and "used" not in duck:
+            restore_controls(duck)
         if duck["status"] in ("found", "checking", "racing"):
             duck.update(status="found", progress={"done": 0, "total": len(COURSES)})
             queue.append(duck["id"])
@@ -199,7 +218,7 @@ def race_one(job: tuple[str, dict, int, str, Optional[str]]) -> dict:
     with gzip.open(out, "wt") as f:
         json.dump(replay, f, separators=(",", ":"))
     r = replay["results"][0]
-    return {"n": n, "course": course.name, "title": f"Season course {n + 1}", "outcome": r["outcome"],
+    return {"n": n, "used": controls_used(replay), "course": course.name, "title": f"Season course {n + 1}", "outcome": r["outcome"],
             "points": round(r["points"], 1), "stuck_on": r.get("stuck_on"),
             "types": sorted({s.type for s in course.segments if s.type != "flat"}),
             "time_s": round(r.get("finish_time_s") or r["duration_s"], 2)}
@@ -262,9 +281,10 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
             return
         folder = str(target)
         with lock:
-            duck.update(name=checked.name, about=checked.about[:200], senses=checked.senses, drives=checked.drives)
+            duck.update(name=checked.name, about=checked.about[:200], senses=checked.senses,
+                        drives=checked.drives, gear=checked.gear, camera=checked.camera)
     with lock:
-        duck.update(status="racing", progress={"done": 0, "total": len(COURSES)})
+        duck.update(status="racing", used=[], gear=duck.get("gear", []), progress={"done": 0, "total": len(COURSES)})
         event("racing", duck, courses=len(COURSES))
         state["runs"][duck_id] = []
     out = DIR / "replays" / key(duck_id)
@@ -283,6 +303,7 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
             save()
             return
         with lock:
+            duck["used"] = sorted(set(duck["used"]) | row.pop("used"))
             state["runs"][duck_id].append(row)
             duck["progress"]["done"] += 1
             event("run", duck, n=row["n"], title=row["title"], outcome=row["outcome"], points=row["points"],
@@ -355,6 +376,14 @@ def board() -> dict:
                 "season": {"name": "Season 1", "courses": len(COURSES), "ends": None,
                            "baseline": "house/dodger-v2"},
                 "queue": list(queue), "ducks": [public(d) for d in ducks]}
+
+
+@app.get("/api/overall")
+def overall_board() -> dict:
+    with lock:
+        snapshot = board()
+        snapshot["overall"] = overall(snapshot["ducks"], state["runs"], [c.time_limit_s for c in COURSES])
+        return snapshot
 
 
 @app.get("/api/duck/{owner}/{name}")

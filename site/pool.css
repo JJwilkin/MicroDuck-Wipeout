@@ -3,7 +3,8 @@
   src: url('../render/design/lilita-one.woff2');
   font-display: swap;
 }
-:root, :host {
+:root,
+:host {
   --ink: #103654;
   --teal: #056469;
   --foam: #e6f5f6;
@@ -12,7 +13,7 @@
   --sun: #ffdb5c;
   --line: #cfe4e8;
   --display: Lilita, system-ui;
-  --shade: 0 3px 0 #b5dae1, 0 8px 20px #09586e12;
+  --shade: 0 2px 3px #1036540b, 0 6px 18px #09586e10;
 }
 * {
   box-sizing: border-box;
@@ -68,7 +69,7 @@ nav a,
   text-decoration: none;
   color: var(--ink);
   border: none;
-  border-radius: 13px;
+  border-radius: 11px;
   padding: 0 14px;
   cursor: pointer;
   white-space: nowrap;
@@ -95,7 +96,7 @@ button:disabled {
 }
 .gold {
   background: var(--sun);
-  box-shadow: inset 0 -3px #d7a938;
+  box-shadow: inset 0 -2px #daa832;
 }
 .gold:hover {
   background: #ffcb32;
@@ -125,7 +126,7 @@ footer,
   gap: 8px;
 }
 .mast .wrap {
-  min-height: 78px;
+  min-height: 70px;
   justify-content: space-between;
 }
 .brand {
@@ -138,7 +139,7 @@ footer,
   letter-spacing: -0.5px;
 }
 .brand img {
-  height: 58px;
+  height: 52px;
   filter: drop-shadow(1px 3px 1px #1233542f);
 }
 .brand b {
@@ -170,6 +171,44 @@ nav a[aria-current],
   letter-spacing: 1.65px;
   text-transform: uppercase;
   margin-bottom: 6px;
+}
+.embedded :is(.mast, .studioIntro, .intro h1, .scoreboard h1, .builder > .eyebrow, .competition > .line) {
+  display: none;
+}
+.embedded .wrap {
+  width: min(1360px, 100% - 32px);
+}
+.embedded #profile,
+.embedded #layout {
+  padding-top: 16px;
+}
+.watch input:not([type]),
+.watch input[type='text'],
+textarea {
+  min-height: 44px;
+  border: 1px solid #96c6ce;
+  border-radius: 11px;
+  padding: 10px 12px;
+  font: 550 14px/1.4 system-ui;
+  color: var(--ink);
+  background: white;
+}
+@media (forced-colors: none) {
+  .watch select,
+  .game select {
+    appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%23103654' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+}
+#enter input {
+  flex: 1 1 175px;
+  min-width: 0;
+}
+input[type='range'] {
+  accent-color: var(--teal);
 }
 .watch {
   background-image:
@@ -237,10 +276,10 @@ nav a[aria-current],
 }
 .card {
   background: var(--paper);
-  border-radius: 23px;
+  border-radius: 18px;
   box-shadow: var(--shade);
   overflow: hidden;
-  border: 1px solid #bddfe3;
+  border: 1px solid var(--line);
 }
 .line {
   justify-content: space-between;
@@ -353,16 +392,18 @@ footer,
 }
 #events button:hover,
 #camera button:hover {
-  background: var(--foam);
+  background: #c9ebed;
 }
 .toolbar {
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
 #camera {
-  flex-wrap: wrap;
   gap: 2px;
   margin-right: auto;
+  padding: 3px;
+  background: var(--foam);
+  border-radius: 13px;
 }
 #camera button[aria-pressed='true'] {
   background: var(--ink);
@@ -549,7 +590,7 @@ pre {
     max-height: none;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .wrap {
     width: 94%;
   }
@@ -569,10 +610,6 @@ pre {
   }
   nav {
     gap: 0;
-  }
-  /* The Playground is built for a keyboard and a wide screen; keep the phone nav on one line. */
-  nav .wide {
-    display: none;
   }
   nav a {
     padding: 0 8px;
@@ -624,14 +661,7 @@ pre {
   #controls {
     padding: 10px;
   }
-  #camera {
-    width: 100%;
-    gap: 1px;
-  }
-  #camera button {
-    padding: 0 6px;
-    flex: auto;
-  }
+
   #events span {
     min-width: 100%;
     padding-top: 8px;
@@ -640,14 +670,32 @@ pre {
     margin-bottom: 6px;
   }
   .watch .mast .wrap {
+    flex-direction: column;
+    padding: 8px 0;
+    gap: 6px;
+  }
+  .watch nav {
+    max-width: 100%;
     flex-wrap: wrap;
+    justify-content: center;
+  }
+  .watch nav a {
+    font-size: clamp(11px, 3vw, 13px);
+    padding: 0 clamp(3px, 1.4vw, 8px);
+  }
+  .embedded .wrap {
+    width: calc(100% - 20px);
+  }
+  .embedded #profile,
+  .embedded #layout {
+    padding-top: 10px;
   }
   #time {
     font-size: 12px;
     min-width: 48px;
   }
   #speed {
-    padding: 0 5px;
+    padding-left: 8px;
   }
   .build {
     gap: 6px;
@@ -658,6 +706,53 @@ pre {
   }
 }
 
+@media (max-width: 1310px) {
+  .toolbar > button {
+    flex: 1;
+  }
+  #camera {
+    width: 100%;
+  }
+  #camera button {
+    flex: 1;
+    padding: 0 3px;
+  }
+}
+@media (max-width: 540px) {
+  .toolbar {
+    gap: 6px;
+  }
+  .toolbar > button,
+  .tabs button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  #camera {
+    flex-wrap: wrap;
+  }
+  #camera button {
+    flex: 1 0 22%;
+    font-size: 12px;
+  }
+  .watch input:not([type]),
+  .watch input[type='text'],
+  textarea {
+    font-size: 16px;
+  }
+  #sense {
+    flex: 1;
+    min-width: 0;
+  }
+  .pad .actions > :is(button, .button) {
+    flex: 1 0 auto;
+  }
+  .bio .actions .gold {
+    flex-basis: 100%;
+  }
+  .watch #enter input {
+    flex-basis: 100%;
+  }
+}
 /* Competition */
 .studioIntro {
   display: flex;
@@ -677,11 +772,6 @@ pre {
 @media (max-width: 420px) {
   .studioIntro {
     flex-wrap: wrap;
-  }
-  .mast .wrap {
-    flex-wrap: wrap;
-    justify-content: center;
-    padding-top: 6px;
   }
 }
 .entry:hover,
@@ -773,7 +863,6 @@ pre {
   color: #06565a;
   font: 750 11px system-ui;
   border-radius: 8px;
-  text-transform: capitalize;
 }
 .badges strong {
   color: #453579;
@@ -826,7 +915,7 @@ pre {
   gap: 20px;
 }
 .pad {
-  padding: clamp(16px, 2vw, 32px);
+  padding: clamp(16px, 1.6vw, 24px);
   font-size: 16px;
   line-height: 1.55;
 }
@@ -890,9 +979,43 @@ pre {
 }
 #owner {
   font-size: 14px;
+  margin: 10px 0 6px;
 }
 #owner a {
-  padding: 10px 0;
+  padding: 8px 0;
+  word-break: break-word;
+}
+#owner .avatar {
+  flex: none;
+}
+#owner code {
+  font-size: 12px;
+  color: var(--quiet);
+}
+@media (max-width: 700px) {
+  #owner a {
+    order: 1;
+    flex-basis: 100%;
+    padding: 10px 0;
+  }
+  #owner code {
+    margin-left: auto;
+  }
+  .bio .badges :is(span, strong) {
+    font-size: 12px;
+  }
+  #links .button {
+    flex: auto;
+  }
+}
+.badges .observed {
+  flex-basis: 100%;
+  color: var(--quiet);
+  background: transparent;
+  padding-left: 0;
+}
+.bio .badges .observed {
+  background: transparent;
 }
 #status {
   display: flex;
@@ -1047,7 +1170,8 @@ pre {
     gap: 4px;
   }
   #counts div {
-    padding: 6px;
+    flex: 1 1 40%;
+    padding: 8px;
   }
   #links {
     padding: 0 10px 12px;

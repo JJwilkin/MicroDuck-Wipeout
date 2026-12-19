@@ -9,16 +9,22 @@
     <style>
       .playground {
         display: grid;
-        grid-template-columns: minmax(300px, 380px) 1fr;
+        grid-template-columns: minmax(330px, 390px) minmax(0, 1fr);
         gap: 16px;
         padding: 16px 0 40px;
       }
       .builder {
         display: flex;
         flex-direction: column;
-        gap: 12px;
-        max-height: calc(100dvh - 110px);
+        padding: 16px;
+        gap: 14px;
+        max-height: calc(100dvh - 104px);
         overflow: auto;
+      }
+      @media (min-width: 901px) {
+        .embedded .builder {
+          max-height: calc(100dvh - 32px);
+        }
       }
       .builder h2 {
         font-size: 22px;
@@ -26,13 +32,16 @@
       }
       .builder label {
         display: grid;
-        grid-template-columns: 9.5em 1fr 4em;
+        grid-template-columns: minmax(96px, 1fr) minmax(50px, 1.3fr) 3em;
         align-items: center;
         gap: 6px;
         font-size: 13px;
       }
       .builder input[type='range'] {
         width: 100%;
+        min-width: 0;
+        margin: 0;
+        height: 30px;
       }
       .builder output {
         font-variant-numeric: tabular-nums;
@@ -44,19 +53,55 @@
         flex-wrap: wrap;
         align-items: center;
       }
-      .row input[type='text'] {
+      .builder .row > * {
         flex: 1;
         min-width: 0;
       }
       #pieces {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(102px, 1fr));
         gap: 5px;
       }
       #pieces button {
-        padding: 0 10px;
-        min-height: 34px;
+        border-radius: 10px;
+        padding: 4px 6px;
+        font-size: 12px;
+        white-space: normal;
+        gap: 5px;
+        justify-content: flex-start;
+        text-align: left;
+      }
+      #pieces button::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        flex: none;
+        background: var(--seg);
+        border-radius: 50%;
+      }
+      .stage .card .row {
+        gap: 8px;
+      }
+      .stage textarea {
+        margin: 12px 0 6px;
+        display: block;
+      }
+      .stage > .row {
+        border-radius: 14px;
+        padding: 8px;
+        background: var(--paper);
+        box-shadow: var(--shade);
         font-size: 13px;
+      }
+      .stage > .row label {
+        margin-left: auto;
+      }
+      #result:empty {
+        display: none;
+      }
+      #runStatus {
+        font-size: 13px;
+        color: var(--quiet);
       }
       #segments {
         list-style: none;
@@ -70,23 +115,24 @@
         border-radius: 12px;
         padding: 8px 10px;
         background: var(--foam);
-        border-left: 6px solid var(--seg);
+        border-left: 4px solid var(--seg);
       }
       #segments li[aria-current='true'] {
-        outline: 2px solid var(--ink);
+        outline: 2px solid var(--teal);
       }
       #segments .head {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 2px;
+        font-size: 14px;
         font-weight: 800;
       }
       #segments .head span {
         flex: 1;
       }
       #segments .head button {
-        min-height: 30px;
-        padding: 0 8px;
+        padding: 0;
+        font-size: 18px;
       }
       .stage {
         position: relative;
@@ -127,10 +173,31 @@
       }
       @media (max-width: 900px) {
         .playground {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 10px;
+        }
+        .stage {
+          display: contents;
+        }
+        .stage .card {
+          order: 2;
+        }
+        .stage .row > * {
+          flex: auto;
+        }
+        .stage .row button {
+          padding: 0 8px;
+          font-size: 13px;
         }
         .builder {
+          order: 1;
           max-height: none;
+        }
+        #pieces {
+          grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
+        }
+        .builder input[type='range'] {
+          height: 44px;
         }
       }
     </style>
@@ -164,7 +231,7 @@
               <option value="0.8">Sprint</option>
             </select></label
           >
-          <button id="drive">Drive it yourself</button>
+          <button id="drive">Drive course</button>
           <button id="stop" hidden>Stop</button>
           <button class="soft" id="saveReplay" hidden>Download replay</button>
         </div>
