@@ -4,7 +4,7 @@ import { isReplay } from './arena'
 import gold from '../render/design/pilot-0.webp'
 import silver from '../render/design/pilot-1.webp'
 import bronze from '../render/design/pilot-2.webp'
-// Watch page: plays recorded replays with Astra's renderer, lists the autopilot leaderboard,
+// Replay Studio: plays recorded replays with Astra's renderer, lists the autopilot leaderboard,
 // the highlight reel and the visitor's own runs from the Play page.
 import { createRenderer, cameras, type Camera } from '../render/renderer'
 import { soundtrack } from '../render/sound'
@@ -163,7 +163,7 @@ function renderBoard() {
   info.className = 'note'
   info.textContent = board.cup.courses.length + ' courses · Ranked by average points'
   root.append(heading, info)
-  void standings(board.builds[0])
+  void standings()
   const list = document.createElement('div')
   list.className = 'breakdown'
   const buttons = board.builds.map((build, i) => {

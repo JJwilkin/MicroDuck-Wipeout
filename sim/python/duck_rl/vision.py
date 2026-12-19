@@ -32,7 +32,6 @@ from duck_rl.entry import BODY_LEN, CAMERA_EVERY, CAMERA_PX, SKILL_FILES, SKILLS
 from duck_rl.pilots import load_pilot
 from duck_rl.replay import record_replay
 
-FEATURES = 64
 TEACHER = "dodge-v2"
 #: Command limits the race applies (entry.skills_pilot); the student predicts within them.
 COMMAND_LOW = np.array([-0.5, -0.3, -1.5], dtype=np.float32)
@@ -40,21 +39,28 @@ COMMAND_HIGH = np.array([0.8, 0.3, 1.5], dtype=np.float32)
 
 
 class CameraStudent(nn.Module):
-    """Head camera + body sense -> walking command, with two frames of memory."""
+    """Head camera + body sense -> walking command, with two frames of memory.
 
-    def __init__(self) -> None:
+    ``width`` scales every layer; ``features`` is the size of one frame's summary, so
+    the duck's memory holds ``2 * features`` numbers.
+    """
+
+    def __init__(self, width: int = 1, features: int = 64) -> None:
         super().__init__()
+        self.config = {"width": width, "features": features}
+        self.features = features
+        c1, c2, c3 = 16 * width, 32 * width, 32 * width
         self.eye = nn.Sequential(
-            nn.Conv2d(3, 16, 5, stride=2, padding=2), nn.ELU(),  # 32
-            nn.Conv2d(16, 32, 3, stride=2, padding=1), nn.ELU(),  # 16
-            nn.Conv2d(32, 32, 3, stride=2, padding=1), nn.ELU(),  # 8
-            nn.Conv2d(32, 32, 3, stride=2, padding=1), nn.ELU(),  # 4
-            nn.Flatten(), nn.Linear(32 * 16, FEATURES), nn.Tanh(),
+            nn.Conv2d(3, c1, 5, stride=2, padding=2), nn.ELU(),  # 32
+            nn.Conv2d(c1, c2, 3, stride=2, padding=1), nn.ELU(),  # 16
+            nn.Conv2d(c2, c3, 3, stride=2, padding=1), nn.ELU(),  # 8
+            nn.Conv2d(c3, c3, 3, stride=2, padding=1), nn.ELU(),  # 4
+            nn.Flatten(), nn.Linear(c3 * 16, features), nn.Tanh(),
         )
         self.head = nn.Sequential(
-            nn.Linear(2 * FEATURES + BODY_LEN, 256), nn.ELU(),
-            nn.Linear(256, 128), nn.ELU(),
-            nn.Linear(128, 3),
+            nn.Linear(2 * features + BODY_LEN, 256 * width), nn.ELU(),
+            nn.Linear(256 * width, 128 * width), nn.ELU(),
+            nn.Linear(128 * width, 3),
         )
         self.register_buffer("low", torch.from_numpy(COMMAND_LOW))
         self.register_buffer("high", torch.from_numpy(COMMAND_HIGH))
@@ -69,7 +75,7 @@ class CameraStudent(nn.Module):
     def forward(self, body: torch.Tensor, camera: torch.Tensor, memory: torch.Tensor):
         """The duck file's graph: inputs and outputs as contracts/duck-file.md names them."""
         now = self.eye(camera)
-        last, before = memory[:, :FEATURES], memory[:, FEATURES:]
+        last, before = memory[:, :self.features], memory[:, self.features:]
         changed = ((now - last).abs().sum(dim=-1, keepdim=True) > 1e-6)
         before = torch.where(changed, last, before)
         command = self.command(now, before, body)
@@ -167,9 +173,11 @@ class Dataset:
                        np.concatenate([self.teacher] + [e.teacher for e in episodes]))
 
 
-def fit(student: CameraStudent, data: Dataset, epochs: int, batch: int = 256, lr: float = 1e-3) -> float:
-    """Fit the student to the teacher's commands. Returns the last epoch's mean loss."""
-    scale = torch.from_numpy(1.0 / (COMMAND_HIGH - COMMAND_LOW))
+def fit(student: CameraStudent, data: Dataset, epochs: int, batch: int = 256, lr: float = 1e-3,
+        device: str = "cpu") -> float:
+    """Fit the student to the teacher's commands on ``device``. Returns the last epoch's mean loss."""
+    student.to(device)
+    scale = torch.from_numpy(1.0 / (COMMAND_HIGH - COMMAND_LOW)).to(device)
     opt = torch.optim.Adam(student.parameters(), lr=lr)
     n = len(data.teacher)
     loss_sum = 0.0
@@ -178,16 +186,18 @@ def fit(student: CameraStudent, data: Dataset, epochs: int, batch: int = 256, lr
         loss_sum = 0.0
         for i in range(0, n, batch):
             idx = order[i:i + batch]
-            frames = torch.from_numpy(data.frames[np.concatenate([idx, data.before[idx]])]).permute(0, 3, 1, 2).float() / 255.0
+            pixels = torch.from_numpy(data.frames[np.concatenate([idx, data.before[idx]])]).to(device)
+            frames = pixels.permute(0, 3, 1, 2).float() / 255.0
             frames = frames + 0.03 * torch.randn_like(frames)  # camera noise
             feats = student.eye(frames)
             f_now, f_before = feats[:len(idx)], feats[len(idx):]
-            pred = student.command(f_now, f_before, torch.from_numpy(data.body[idx]))
-            loss = (((pred - torch.from_numpy(data.teacher[idx])) * scale) ** 2).mean()
+            pred = student.command(f_now, f_before, torch.from_numpy(data.body[idx]).to(device))
+            loss = (((pred - torch.from_numpy(data.teacher[idx]).to(device)) * scale) ** 2).mean()
             opt.zero_grad()
             loss.backward()
             opt.step()
             loss_sum += float(loss.detach()) * len(idx)
+    student.to("cpu")
     return loss_sum / n
 
 
@@ -196,12 +206,12 @@ def export(student: CameraStudent, folder: Path | str, name: str, description: s
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     student.eval()
-    args = (torch.zeros(1, BODY_LEN), torch.zeros(1, 3, CAMERA_PX, CAMERA_PX), torch.zeros(1, 2 * FEATURES))
+    args = (torch.zeros(1, BODY_LEN), torch.zeros(1, 3, CAMERA_PX, CAMERA_PX), torch.zeros(1, 2 * student.features))
     torch.onnx.export(student, args, str(folder / "duck.onnx"), input_names=["body", "camera", "memory"],
                       output_names=["command", "skill", "memory_next"], opset_version=17, dynamo=False)
     template = json.loads((Path(__file__).resolve().parents[3] / "starter/examples/camera-template/manifest.json").read_text())
     template.update(name=name, description=description)
     template["wipeout"] = {"version": 1, "senses": ["body", "camera"], "drives": "skills", "camera": "rgb",
-                           "memory": 2 * FEATURES}
+                           "memory": 2 * student.features}
     (folder / "manifest.json").write_text(json.dumps(template, indent=2) + "\n")
     return folder

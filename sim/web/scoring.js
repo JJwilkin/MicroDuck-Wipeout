@@ -28,7 +28,7 @@ function halfWidth(segs, x) {
  * Height of the walkable surface at (x, y), and whether only water is under it (a gap's lower
  * lip). A banked slick sheet is level with the deck on the centre line.
  */
-function surface(course, segs, x, y) {
+export function surface(course, segs, x, y) {
   for (const s of segs)
     if (x >= s.x0 && x < s.x1) {
       if (s.type === 'slope') return { z: DECK_TOP + s.base + s.size * (x - s.x0), gap: false }

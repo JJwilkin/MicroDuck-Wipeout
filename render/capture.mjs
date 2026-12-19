@@ -136,9 +136,13 @@ try {
       [height(0.6), height(0.6, 0.214), height(0.98), height(1.3, 0.15), height(1.3, -0.15), height(1.75)],
       [80, 111, 0, 182, 158, 170],
     )
+    const dock = { cm: [-675, -2533, 113], up: [0, 0, 1] }
     assert.deepEqual(
-      await page.evaluate(async () => (await import('/island/peak.test.ts')).blockedTrails()),
-      [],
+      await page.evaluate(async () => (await import('/island/peak.test.ts')).checkMountain()),
+      {
+        blocked: [],
+        ride: [dock, { cm: [5, -1547, 429], up: [0, 0, 1] }, { cm: [685, -561, 885], up: [0, 0, 1] }, dock],
+      },
     )
     const mismatches = await page.evaluate(async () => {
       const { app, paths, open } = studio,

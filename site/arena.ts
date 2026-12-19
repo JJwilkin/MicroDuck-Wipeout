@@ -62,7 +62,25 @@ export async function enterDuck(repo: string) {
   return duck.id
 }
 
-export function bindEntry(page: string) {
+// Public model references only. Never persist local weights or credentials.
+export function savedDucks(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem('island-ducks') ?? '[]')
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+export function rememberDuck(id: string) {
+  try {
+    localStorage.setItem(
+      'island-ducks',
+      JSON.stringify([id, ...savedDucks().filter((x) => x !== id)].slice(0, 20)),
+    )
+  } catch {}
+}
+
+export function bindEntry(page: string, navigate = (path: string) => location.assign(path)) {
   const form = $<HTMLFormElement>('enter')
   form.onsubmit = async (e) => {
     e.preventDefault()
@@ -72,7 +90,10 @@ export function bindEntry(page: string) {
     $('enterStatus').textContent = 'Checking ' + repo + ' on Hugging Face…'
     try {
       const id = await enterDuck(repo)
-      location.href = page + '?id=' + encodeURIComponent(id) + location.search.replace(/^\?/, '&')
+      rememberDuck(id)
+      submit.disabled = false
+      $('enterStatus').textContent = 'Entered ' + id + '.'
+      navigate(page + '?id=' + encodeURIComponent(id) + location.search.replace(/^\?/, '&'))
     } catch (err) {
       $('enterStatus').textContent = (err as Error).message
       submit.disabled = false

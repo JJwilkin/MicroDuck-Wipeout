@@ -7,6 +7,9 @@
   and hopes for the best.
 - course-pilot: drives the stock skills from the course sense with one linear layer. It
   holds the centre line at walking pace. `starter/train_pilot.py` tunes these weights.
+- skater: wears skates. Reads the course and surface senses; on ice (friction under 0.3
+  just ahead) it lowers its blades and walks slowly, elsewhere it raises them and uses the
+  trail walker. Glacier Slide needs this.
 - camera-template: shows the wiring for the camera sense plus a memory. It walks like
   blind-walker and ignores what it sees; replace the network with one you trained.
 """
@@ -120,6 +123,49 @@ def course_pilot(folder: str = "course-pilot", params: list[np.ndarray] | None =
         {"senses": ["course"], "drives": "skills"}))
 
 
+def skater() -> None:
+    """Blades down and a slow walk on ice, blades up and the trail walker elsewhere."""
+    steer = np.zeros((COURSE_LEN, 3), dtype=np.float32)
+    steer[0, 2], steer[1, 2] = -3.0, -1.5  # back to the centre line, straighten up
+    f = lambda value, name: numpy_helper.from_array(np.asarray(value, np.float32), name)
+    g = helper.make_graph(
+        [
+            # ice is 1 when the surface 0.10 m ahead is slicker than 0.3, else 0: shape [1, 1]
+            helper.make_node("Slice", ["surface", "zero", "one", "one"], ["near"]),
+            helper.make_node("Less", ["near", "icy"], ["is_ice"]),
+            helper.make_node("Cast", ["is_ice"], ["ice"], to=TensorProto.FLOAT),
+            helper.make_node("MatMul", ["course", "steer"], ["cs"]),
+            helper.make_node("MatMul", ["ice", "slow"], ["slowed"]),
+            helper.make_node("Add", ["cs", "slowed"], ["cs_slowed"]),
+            helper.make_node("Add", ["cs_slowed", "pace"], ["raw"]),
+            helper.make_node("Max", ["raw", "lo"], ["above"]),
+            helper.make_node("Min", ["above", "hi"], ["command"]),
+            helper.make_node("MatMul", ["ice", "pick"], ["picked"]),
+            helper.make_node("Add", ["picked", "trail"], ["skill"]),
+            helper.make_node("Mul", ["ice", "two"], ["twice"]),
+            helper.make_node("Sub", ["twice", "one_f"], ["blades"]),
+        ],
+        "skater",
+        [helper.make_tensor_value_info("course", TensorProto.FLOAT, [1, COURSE_LEN]),
+         helper.make_tensor_value_info("surface", TensorProto.FLOAT, [1, 3])],
+        [helper.make_tensor_value_info("command", TensorProto.FLOAT, [1, 3]),
+         helper.make_tensor_value_info("skill", TensorProto.FLOAT, [1, 3]),
+         helper.make_tensor_value_info("blades", TensorProto.FLOAT, [1, 1])],
+        [numpy_helper.from_array(np.array([0], np.int64), "zero"),
+         numpy_helper.from_array(np.array([1], np.int64), "one"),
+         f(0.3, "icy"), f(steer, "steer"),
+         f([[-0.25, 0.0, 0.0]], "slow"), f([0.4, 0.0, 0.0], "pace"),  # 0.4 m/s, 0.15 on ice
+         f([-0.5, -0.3, -1.5], "lo"), f([0.8, 0.3, 1.5], "hi"),
+         f([[1.0, -1.0, 0.0]], "pick"), f([0.0, 1.0, 0.0], "trail"),  # walk on ice, else trail
+         f(2.0, "two"), f(1.0, "one_f")],
+    )
+    model = helper.make_model(g, opset_imports=[helper.make_opsetid("", 18)], producer_name="microduck-wipeout")
+    model.ir_version = 9
+    write("skater", model, manifest(
+        "Skater", "Lowers its skate blades and walks slowly on ice; trail walker elsewhere.",
+        {"senses": ["course", "surface"], "drives": "skills", "gear": ["skates"]}))
+
+
 def camera_template() -> None:
     memory = 16
     extra_inputs = [helper.make_tensor_value_info("camera", TensorProto.FLOAT, [1, 3, 64, 64]),
@@ -143,4 +189,5 @@ def camera_template() -> None:
 if __name__ == "__main__":
     blind_walker()
     course_pilot()
+    skater()
     camera_template()
