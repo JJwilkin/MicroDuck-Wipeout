@@ -3,6 +3,8 @@
 // scripts/infer_policy.py and Rhoban's BAM actuator model that it uses, so
 // the browser duck walks the way the Python one does: 200 Hz physics, BAM
 // servo model with battery sag and command delay, 50 Hz policy.
+import { Blades, skatesRobotXml, skatesScene } from './skates.js'
+
 export const DECK_TOP = 0.03
 export const CONTROL_HZ = 50
 const PHYSICS_PER_CONTROL = 4
@@ -107,13 +109,21 @@ export class DuckSim {
    *     duck.json. `walk` drives the duck unless `use` hands it to another.
    * @param course The course data.
    * @param sceneXml The course's MuJoCo scene, which includes robot.xml.
+   * @param options `skates`: the duck wears skates (see skates.js), blades raised; `this.blades`
+   *     lowers and raises them.
    */
-  constructor(mujoco, duck, policies, course, sceneXml) {
+  constructor(mujoco, duck, policies, course, sceneXml, { skates = false } = {}) {
     this.mujoco = mujoco
     this.course = course
+    if (skates) {
+      mujoco.FS.writeFile('/duck/robot_skates.xml', (duck.skatesXml ??= skatesRobotXml(duck.robot_xml)))
+      sceneXml = skatesScene(sceneXml)
+    }
     mujoco.FS.writeFile('/duck/scene.xml', sceneXml)
     const model = (this.model = mujoco.MjModel.from_xml_path('/duck/scene.xml'))
     const data = (this.data = new mujoco.MjData(model))
+    /** The skate blades when the duck wears skates, else null. */
+    this.blades = skates ? new Blades(mujoco, model) : null
     const id = (type, name) => mujoco.mj_name2id(model, mujoco.mjtObj[type].value, name)
     const jointAdr = (name) => {
       const j = id('mjOBJ_JOINT', name)
@@ -203,6 +213,7 @@ export class DuckSim {
       return ((r ^ (r >>> 14)) >>> 0) / 4294967296
     }
     mujoco.mj_resetData(model, data)
+    this.blades?.set(false)
     this.obstacles.update(data, 0)
     const qpos = data.qpos
     qpos.set([x, y, DECK_TOP + 0.125, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2)], this.base)
