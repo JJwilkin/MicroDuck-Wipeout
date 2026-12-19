@@ -429,7 +429,7 @@ function changed(rebuild = true) {
     `${draft.segments.length} pieces, ${course.finish_x.toFixed(2)} m to the finish, ${course.time_limit_s} s limit.`
   $<HTMLInputElement>('title').value = draft.title
   $('trainCommand').textContent =
-    `python starter/wipeout.py train --courses ${course.name}.course.json,island --name my-duck`
+    `python starter/wipeout.py train --courses ${course.name}.course.json,island --name my-duck --hub <your-hf-user>/wipeout-training`
   try {
     localStorage.setItem(STORE, JSON.stringify(draft))
   } catch {}
