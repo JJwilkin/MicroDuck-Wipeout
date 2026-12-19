@@ -119,7 +119,9 @@ export class ReplayRecorder {
    */
   step(command, decided = false) {
     const { sim } = this, { data } = sim, pose = sim.pose()
-    const t = round(pose.t, 3), where = [round(pose.x, 4), round(pose.y, 4), round(pose.z, 4)]
+    // Event positions are in the world, where the renderer draws them; decisions read the course.
+    const world = sim.worldPose()
+    const t = round(pose.t, 3), where = [round(world.x, 4), round(world.y, 4), round(world.z, 4)]
     const trunkVelocity = Array.from(data.qvel.subarray(this.velocity, this.velocity + 3))
     if (sim.blades && sim.blades.down !== this.bladesDown) {
       // Set before this step ran, so it happened at the previous frame's time.

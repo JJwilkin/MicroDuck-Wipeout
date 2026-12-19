@@ -36,6 +36,16 @@ again. `idle-timeout` comes from the browser game's own recorder.
 | `peak-summit-run` | Snow Peak, Summit Run (6 m, climbs 0.28 m): goes off the mountain partway | jump, land, splash |
 | `skates-glacier-slide` | Glacier Slide on skates: walks up blades raised, lowers them at the ice chute and glides down, finished | blades, finish |
 | `skates-frozen-chute` | Frozen Chute on skates: the same on Snow Peak, finished | blades, finish |
+| `round-camp-loop` | Snow Peak round the mountain, Base Camp Loop: two gentle left bends, finished | finish |
+| `round-mogul-traverse` | Mogul Traverse: an S-bend over moguls, finished | finish |
+| `round-switchbacks` | Switchback Stairs: steps and two 180-degree hairpins, finished | finish |
+| `round-ice-ring` | Ice Shelf Ring: two icy walled bends, finished | jump, land, finish |
+| `round-ice-ring-drop` | Ice Shelf Ring, faster: slides out on the ice bend and goes off the mountain | fall, splash |
+| `round-spur-ridge` | Spur Ridge: beams joined by a bend, finished | finish |
+| `round-bobsled` | Bobsled Bend: downhill icy 90-degree turn, finished | jump, land, finish |
+| `round-glacier` | Glacier Crossing: gaps between climbing bends, finished | finish |
+| `round-glacier-drop` | Glacier Crossing: drops into the first crevasse | fall, splash |
+| `round-summit-spiral` | Summit Spiral: climbing loop round the summit, falls off the beam | fall, splash |
 | `idle-timeout` | Recorded by the browser game: the duck stands at the start until time runs out, 41 s | timeout |
 
 Notes:

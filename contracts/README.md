@@ -15,7 +15,8 @@ copying a quaternion into three.js use `quaternion.set(x, y, z, w)`.
 
 ## CourseSpec
 
-A course is a straight deck over water: a run-up, then segments in order, then a run-out.
+A course is a deck over water: a run-up, then segments in order, then a run-out. It runs
+straight along +x unless it has a `bend` (see Bends).
 
 - `name` is the course id (`course-d1-s100`); runs, scores and replays key on it.
   `title` (optional) is a display name for people ("Bounce House"). Show `name` when it is
@@ -49,11 +50,13 @@ Each segment has `type`, `length`, and three numbers whose meaning depends on th
 | `pusher` | `count` paddles on alternating sides punch across the deck | reach (m) | paddles | cycles per second |
 | `slope` | The deck climbs (or drops) at a steady grade; later segments start at the new height | signed grade (rise over run) | unused | unused |
 | `gap` | Open water across the full width: no deck at all | signed landing height change (m) | unused | unused |
+| `bend` | The deck turns along a circular arc; `length` is the arc length on the centre line, and every later segment follows the new heading | turn (degrees, positive is to the left) | unused | grade while turning (rise over run, signed) |
 
 ### Height
 
 A course can climb. Each segment starts at a base height above `deck.top_z`: 0 for the
-first, then each `slope` adds `size * length` and each `gap` adds `size`. A segment's deck
+first, then each `slope` adds `size * length`, each `bend` adds `rate * length` and each
+`gap` adds `size`. A segment's deck
 is solid from the water up to `top_z + base`, and every shape above is placed relative to
 that surface (a sweeper's arm heights, a ball's centre, a step's rise). The run-out sits at
 the height the last segment ends at. A `slope` is a 1 cm slab over a deck at its lower
@@ -66,12 +69,40 @@ end's height; a `gap` has nothing under it, so a duck that drops in lands in the
   surface's own friction is what the duck's feet get (MuJoCo would otherwise use the larger
   of the two).
 - `walls`: height (m) of low walls, 12 mm thick, standing on the deck surface along both
-  edges (inner face 0.208 m from the centre line), on `flat`, `slope` and `slick` segments.
-  They follow a slope's grade.
+  edges (inner face 0.208 m from the centre line), on `flat`, `slope`, `slick` and `bend`
+  segments. They follow a slope's grade and a bend's curve.
 
 A duck is down (`fell`) when its trunk is less than 0.07 m above the surface under it, and
 in the water (`splashed`) when it is off the deck edge, below `top_z`, or over a gap and
 below the gap's lower lip.
+
+### Bends
+
+A `bend` makes a course curve. Course coordinates are then measured along its centre line:
+`x` is the distance along it and `y` the offset to its left, so `x0`, `finish_x`, base
+heights, segment sizes and the down and out rules above all read as before. Only where the
+deck sits in the world changes.
+
+The run-up starts at the world origin facing +x. A segment's start pose `(X, Y, heading)` is
+the previous segment's end pose; straight segments keep the heading, and a bend of turn `θ`
+(radians, `size` in degrees times π/180) over arc length `L` has curvature `k = θ / L`.
+After `s` metres of a bend that starts at `(X, Y, h)`:
+
+```
+X(s) = X + (sin(h + k s) - sin h) / k
+Y(s) = Y - (cos(h + k s) - cos h) / k
+heading(s) = h + k s
+```
+
+Every segment's shapes are drawn exactly as on a straight course, in a frame whose origin is
+its start pose: rotate its local x along the heading. A bend's deck is a curved strip of width
+`2 * half_width`, at the base height plus `rate` times the distance along it. The physics
+builds each bend from 3-degree straight pieces, so a smooth curve within 1 mm of them is
+correct. Moving obstacles after a bend move along that segment's turned y axis, and their
+poses in the Replay are already in the world.
+
+Replay frames and event `pos` values are world coordinates, as always. Scoring and pilots use
+course coordinates. A `segment` event still fires when the duck passes a segment's start `x0`.
 
 Moving obstacles are named bodies, and a `Replay` carries their poses, so the renderer never
 computes motion. Body names: `s<i>_sweeper`, `s<i>_turntable`, `s<i>_ball<k>`,

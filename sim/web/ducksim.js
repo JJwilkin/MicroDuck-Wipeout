@@ -4,6 +4,7 @@
 // the browser duck walks the way the Python one does: 200 Hz physics, BAM
 // servo model with battery sag and command delay, 50 Hz policy.
 import { Blades, skatesRobotXml, skatesScene } from './skates.js'
+import { Track } from './track.js'
 
 export const DECK_TOP = 0.03
 export const CONTROL_HZ = 50
@@ -62,7 +63,10 @@ class MovingObstacles {
     // Turntables are real hinged bodies, so that friction carries the duck round.
     this.spinners = []
     const body = (name) => mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY.value, name)
+    const track = new Track(course)
     course.segments.forEach((seg, i) => {
+      // Sideways moves follow the segment's own y axis, which a bend may have turned.
+      const heading = track.start(i)[2], across = [-Math.sin(heading), Math.cos(heading)]
       const suffix = { sweeper: () => 'sweeper', turntable: () => 'turntable', pusher: (k) => 'paddle' + k, swing_ball: (k) => 'ball' + k }[seg.type]
       if (!suffix) return
       if (seg.type === 'turntable') {
@@ -73,7 +77,7 @@ class MovingObstacles {
       for (let k = 0; ; k++) {
         const id = body(`s${i}_${suffix(k)}`)
         if (id < 0) break
-        this.parts.push({ seg, k, mocap: model.body_mocapid[id], home: Array.from(model.body_pos.subarray(3 * id, 3 * id + 3)) })
+        this.parts.push({ seg, k, heading, across, mocap: model.body_mocapid[id], home: Array.from(model.body_pos.subarray(3 * id, 3 * id + 3)) })
         if (seg.type === 'sweeper') break
       }
     })
@@ -85,17 +89,18 @@ class MovingObstacles {
       data.qpos[qpos] = seg.size * t + seg.rate
       data.qvel[dof] = seg.size
     }
-    for (const { seg, k, mocap, home } of this.parts) {
+    for (const { seg, k, heading, across, mocap, home } of this.parts) {
       if (seg.type === 'sweeper') {
-        const angle = seg.size * t + seg.rate
+        const angle = seg.size * t + seg.rate + heading
         quat.set([Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)], 4 * mocap)
       } else if (seg.type === 'pusher') {
         const cycle = (seg.rate * t + k * 0.37) % 1
         const reach = seg.size * (cycle < 0.15 ? cycle / 0.15 : (1 - cycle) / 0.85)
-        pos.set([home[0], home[1] - Math.sign(home[1]) * reach, home[2]], 3 * mocap)
+        const side = k % 2 === 0 ? 1 : -1
+        pos.set([home[0] - side * reach * across[0], home[1] - side * reach * across[1], home[2]], 3 * mocap)
       } else {
         const y = seg.size * Math.sin(2 * Math.PI * seg.rate * t + k * Math.PI * 0.7)
-        pos.set([home[0], y, home[2]], 3 * mocap)
+        pos.set([home[0] + y * across[0], home[1] + y * across[1], home[2]], 3 * mocap)
       }
     }
   }
@@ -115,6 +120,9 @@ export class DuckSim {
   constructor(mujoco, duck, policies, course, sceneXml, { skates = false } = {}) {
     this.mujoco = mujoco
     this.course = course
+    const track = new Track(course)
+    /** The course's centreline when it curves; `pose()` and `setCommand` then read along it. */
+    this.track = track.curved ? track : null
     if (skates) {
       mujoco.FS.writeFile('/duck/robot_skates.xml', (duck.skatesXml ??= skatesRobotXml(duck.robot_xml)))
       sceneXml = skatesScene(sceneXml)
@@ -229,7 +237,12 @@ export class DuckSim {
     this.command.fill(0)
   }
 
+  /**
+   * Velocity command in course coordinates. On a curved course a yaw rate of 0 follows the
+   * centreline: the turn of the course under the duck, `vx` times its curvature, is added.
+   */
   setCommand(vx, vy, wz) {
+    if (this.track) wz += vx * this.track.curvature(this.pose().x)
     this.command[0] = vx
     this.command[1] = vy
     this.command[2] = wz
@@ -312,9 +325,19 @@ export class DuckSim {
     this.t += 1 / CONTROL_HZ
   }
 
-  pose() {
+  /** Trunk pose in world coordinates. */
+  worldPose() {
     const q = this.data.qpos, b = this.base
     const w = q[b + 3], x = q[b + 4], y = q[b + 5], z = q[b + 6]
     return { t: this.t, x: q[b], y: q[b + 1], z: q[b + 2], yaw: Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) }
+  }
+
+  /**
+   * Trunk pose in course coordinates: x along the centreline, y to its left, yaw relative to it.
+   * Without bends this is the world pose.
+   */
+  pose() {
+    const pose = this.worldPose()
+    return this.track ? { ...pose, ...this.track.toCourse(pose.x, pose.y, pose.z, pose.yaw) } : pose
   }
 }

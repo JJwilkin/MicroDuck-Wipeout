@@ -1,5 +1,18 @@
-"""Mock-up: the eight curved courses placed round a mountain, rendered in MuJoCo."""
-import math, re, sys, numpy as np, mujoco
+"""A suggested layout of the Snow Peak cup round its mountain, and MuJoCo mock-up renders.
+
+Usage, from the repository root, with MICRODUCK_RL_DIR set and ``MUJOCO_GL=egl``:
+
+    PYTHONPATH=sim/python python tools/peak_mockup.py [out_dir]
+
+Places each course of ``peak_round_courses`` on a cone so its centre line follows a contour
+that shrinks as the trail winds up, writes the placements to
+``astra/context/peak-round-layout.json`` and renders four views of a rough mountain with the
+courses on it into ``out_dir`` (default ``/tmp/peak-mockup``). The layout is a suggestion for
+the world; only the course shapes are fixed.
+"""
+import json, math, re, sys
+from pathlib import Path
+import numpy as np, mujoco
 from PIL import Image, ImageDraw, ImageFont
 from duck_rl.course import peak_round_courses, course_xml, DECK_TOP_M
 from duck_rl.track import Track
@@ -43,6 +56,17 @@ for c in courses:
     bearing = nb
     print(c.name, "r", r, "start bearing", round(math.degrees(math.atan2(placements[-1][1], placements[-1][0]))), "Z", round(Z0,2), "fit", round(best[0]**.5,2))
 
+ROOT = Path(__file__).resolve().parent.parent
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/peak-mockup")
+OUT.mkdir(parents=True, exist_ok=True)
+(ROOT / "astra/context/peak-round-layout.json").write_text(json.dumps({
+    "note": "Suggested placement of each course's start (world x, y in metres, heading in radians, "
+            "base height z of the course origin) on a mountain of base radius "
+            f"{R_BASE} m and height {H} m centred on the origin. Free to change.",
+    "courses": [{"name": c.name, "x": round(p[0], 3), "y": round(p[1], 3),
+                 "heading": round(p[2], 4), "z": round(p[3], 3)}
+                for c, p in zip(courses, placements)]}, indent=1) + "\n")
+
 # heightfield: the cone with a bench cut for every course
 N, SPAN = 520, 11.0
 g = np.linspace(-SPAN/2, SPAN/2, N); GX, GY = np.meshgrid(g, g)
@@ -83,5 +107,5 @@ for name, az, el, dist, look in (("orbit-south", -90, -22, 13.5, 1.4), ("orbit-e
     cam.lookat[:] = [0, 0, look]; cam.distance = dist; cam.azimuth = az; cam.elevation = el
     r.update_scene(d, cam); img = Image.fromarray(r.render())
     ImageDraw.Draw(img).text((24, 18), "Snow Peak mock-up: the eight curved courses on one mountain (sim geometry, not final art)", fill=(20, 40, 70), font=font)
-    img.save(f"/tmp/mock/{name}.jpg", quality=88)
+    img.save(OUT / f"{name}.jpg", quality=88)
 print("done")

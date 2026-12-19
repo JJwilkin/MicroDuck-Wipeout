@@ -27,6 +27,27 @@ The fixtures `peak-ridge-drop`, `peak-crevasse-drop` and `peak-summit-run` show 
 
 Full design: <https://claude.ai/artifact/SLtVPeLXZmLh3VU2TgP4jG>
 
+## Round the mountain (2026-12-19)
+
+Josh asked for Snow Peak to be one real 3D mountain with the courses wrapping round its
+contours, not a forward-facing stack. A `bend` segment now curves the deck (see
+`contracts/README.md`, "Bends"), and a second cup of eight curved courses winds about two and
+a half times round the peak:
+
+| # | Course | Title | Shape |
+| --- | --- | --- | --- |
+| 1 | `peak-camp-loop` | Base Camp Loop | Two gentle left curves on packed snow |
+| 2 | `peak-mogul-traverse` | Mogul Traverse | S-bend over moguls along the contour |
+| 3 | `peak-switchbacks` | Switchback Stairs | Snow steps and two 180-degree hairpins |
+| 4 | `peak-ice-ring` | Ice Shelf Ring | Two long icy bends with low walls |
+| 5 | `peak-spur-ridge` | Spur Ridge | Narrow beams along a spur, joined by a bend |
+| 6 | `peak-bobsled` | Bobsled Bend | Downhill icy 90-degree turn with walls |
+| 7 | `peak-glacier` | Glacier Crossing | Gaps between climbing bends |
+| 8 | `peak-summit-spiral` | Summit Spiral | Three-quarter climbing loop round the summit, beam and ice patch |
+
+`peak-round-layout.json` suggests where each sits on a 4.6 m mountain; the orientation may
+change. `snow-peak-round/` holds rough renders of the shapes from the simulator, not looks.
+
 ## The idea
 
 A miniature mountain at duck scale. The course climbs, tilts and narrows; snow and ice change

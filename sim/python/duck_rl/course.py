@@ -314,8 +314,8 @@ def peak_round_courses() -> list[Course]:
             snow("slope", 0.5, size=0.1), snow("flat", 0.3)]),
         Course("peak-summit-spiral", 3, 11, [
             snow("flat", 0.2), bend(1.2, 90, 0.12), snow("rubble", 0.5, size=0.01),
-            bend(1.0, 80, 0.12), snow("beam", 0.6, size=0.09), bend(1.0, 80, surface={"friction": 0.4}),
-            Segment("gap", 0.06), bend(1.2, 90, 0.12), snow("flat", 0.3)]),
+            bend(0.9, 60, 0.12), snow("beam", 0.6, size=0.09), bend(0.9, 60, surface={"friction": 0.4}),
+            Segment("gap", 0.06), bend(0.9, 60, 0.12), snow("flat", 0.3)]),
     ]
     for course in courses:
         course.world = "snow-peak"
@@ -552,7 +552,7 @@ def _bend(p: str, seg: Segment, x0: float, top: float, base: float, surface: str
     each piece is a sloped slab on a support, like ``slope``.
     """
     turn = math.radians(seg.size)
-    n = max(1, math.ceil(abs(math.degrees(turn)) / BEND_PIECE_DEG))
+    n = max(1, math.ceil(abs(seg.size) / BEND_PIECE_DEG - 1e-9))
     radius = seg.length / abs(turn) if turn else math.inf
     piece = seg.length / n * (1 + DECK_HALF_WIDTH_M / radius) + 0.002
     k = turn / seg.length
@@ -602,8 +602,10 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
     lo, hi = np.min(ends, axis=0), np.max(ends, axis=0)
     water_x, water_y = (lo + hi) / 2
     half_x, half_y = (hi - lo) / 2 + np.array([1.0, 1.5])
+    water = (f'size="{half_x:.2f} {half_y:.2f} 0.01" pos="{water_x:.3f} {water_y:.3f} -0.01"')
     if not track.curved:
-        water_x, water_y, half_x, half_y = course.deck_length / 2, 0.0, course.deck_length / 2 + 1, 1.5
+        water_x = course.deck_length / 2
+        water = f'size="{water_x + 1:.2f} 1.5 0.01" pos="{water_x:.3f} 0 -0.01"'
     out_path.write_text(f"""<mujoco model="{course.name}">
     <include file="{robot_xml}" />
     <visual>
@@ -618,7 +620,7 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
     </asset>
     <worldbody>
         <light pos="0 0 3.5" dir="0 0 -1" directional="true" castshadow="false" />
-        <geom name="water" size="{half_x:.2f} {half_y:.2f} 0.01" pos="{water_x:.3f} {water_y:.3f} -0.01" type="box"
+        <geom name="water" {water} type="box"
             rgba="{WATER_RGBA}" contype="0" conaffinity="0" />
         {chr(10).join("        " + g for g in geoms)}
         {chr(10).join("        " + b for b in bodies)}
