@@ -1,0 +1,295 @@
+import { liveDuck, liveEvents, localRaces, trail, type LiveDuck } from '../../render/island/island'
+import { $ } from '../shared'
+import { element, loadSeason, profile, type Duck } from '../season'
+import { rememberDuck, savedDucks } from '../arena'
+import yellow from '../../render/design/pilot-0.webp'
+import blue from '../../render/design/pilot-1.webp'
+import purple from '../../render/design/pilot-2.webp'
+import course from '../../starter/examples/course-pilot/manifest.json'
+import walker from '../../starter/examples/blind-walker/manifest.json'
+import courseFile from '../../starter/examples/course-pilot/duck.onnx?url&no-inline'
+import walkerFile from '../../starter/examples/blind-walker/duck.onnx?url&no-inline'
+
+const dialog = $<HTMLDialogElement>('picker')
+const swap = $<HTMLButtonElement>('swapDuck')
+const status = $('pickStatus')
+const list = $('duckList')
+const tabs = document.querySelectorAll<HTMLButtonElement>('#duckTabs button')
+const files = $<HTMLInputElement>('modelFiles')
+const portrait = (color: string) => (color === 'blue' ? blue : color === 'purple' ? purple : yellow)
+const straight: LiveDuck = {
+  kind: 'straight',
+  name: 'Straight Line',
+  color: 'purple',
+}
+const dodger: LiveDuck = { kind: 'dodger', name: 'Dodger v2', color: 'blue' }
+const house = (id: string) =>
+  id === 'house/dodger-v2' ? dodger : id === 'house/straight-line' ? straight : null
+const local: LiveDuck[] = []
+let tab = 'pilots'
+let pending: AbortController | undefined
+let trying: { model: LiveDuck; file: boolean } | undefined
+let version = 0
+
+function badge(name: string) {
+  $('activeDuck').textContent = name
+  swap.querySelector('img')!.src = portrait(liveDuck.color)
+}
+badge(liveDuck.name)
+swap.disabled = false
+swap.onclick = () => {
+  dialog.showModal()
+  show(tab)
+}
+dialog.onclose = () => {
+  trying = undefined
+  pending?.abort()
+  version++
+}
+dialog.onclick = (e) => {
+  if (e.target === dialog && !dialog.matches(':hover')) dialog.close()
+}
+for (const button of tabs) button.onclick = () => show(button.dataset.list!)
+
+liveEvents.addEventListener('loading', () => badge('Starting…'))
+liveEvents.addEventListener('ready', () => {
+  badge(liveDuck.name)
+  if (trying?.model === liveDuck) {
+    if (liveDuck.repo) rememberDuck(liveDuck.repo)
+    if (trying.file) {
+      local.unshift(liveDuck)
+      local.length = Math.min(local.length, 4)
+    }
+    trying = undefined
+    status.textContent = ''
+    dialog.close()
+  }
+})
+liveEvents.addEventListener('failed', (e) => {
+  trying = undefined
+  status.textContent = 'Could not start ' + liveDuck.name + '. ' + (e as CustomEvent).detail
+  badge('Recorded demo')
+})
+const recent = $('recent')
+const results = new Map<string, HTMLElement>()
+liveEvents.addEventListener('outcome', (e) => {
+  const { course, event } = (e as CustomEvent).detail
+  if (!recent.childElementCount) recent.textContent = ''
+  const key = JSON.stringify([course, liveDuck.repo ?? liveDuck.name])
+  const row = results.get(key) ?? element('div')
+  results.delete(key)
+  results.set(key, row)
+  row.replaceChildren(
+    element('span', liveDuck.name + ' · ' + course),
+    element('b', event.type + ' · ' + event.t.toFixed(2) + ' s'),
+  )
+  recent.prepend(row)
+  if (results.size > 48) {
+    results.delete(results.keys().next().value!)
+    recent.lastElementChild!.remove()
+  }
+})
+
+async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck, file = false) {
+  trying = undefined
+  pending?.abort()
+  const request = (pending = new AbortController())
+  status.textContent = 'Loading duck…'
+  try {
+    const model = await load(request.signal)
+    if (request.signal.aborted) return
+    trying = { model, file }
+    status.textContent = 'Starting ' + model.name + ' on all lanes…'
+    localRaces(model)
+  } catch (error) {
+    if (request.signal.aborted) return
+    status.textContent =
+      error instanceof SyntaxError ? 'Could not read the model manifest.' : (error as Error).message
+  }
+}
+
+function modelInfo(
+  manifest: { name?: string; wipeout?: { senses?: string[]; file?: string } },
+  fallback = 'Local duck',
+) {
+  if (!Array.isArray(manifest?.wipeout?.senses)) throw Error('Choose a Wipeout manifest.')
+  if (manifest.wipeout.senses.includes('camera'))
+    throw Error('Camera ducks need the race server. Watch their races from Top ducks.')
+  const file = manifest.wipeout.file ?? 'duck.onnx'
+  if (typeof file !== 'string' || !/^[\w.-]+\.onnx$/i.test(file))
+    throw Error('Choose a duck with one ONNX file at the top of its repo.')
+  return { file, name: (typeof manifest.name === 'string' && manifest.name.trim().slice(0, 60)) || fallback }
+}
+
+async function download(url: string, signal: AbortSignal, max = 25 * 1024 * 1024) {
+  const r = await fetch(url, { signal, credentials: 'omit' })
+  if (!r.ok || !r.body) throw Error('Cannot read this public model. Check the repo ID and duck files.')
+  const reader = r.body.getReader(),
+    parts: Uint8Array<ArrayBuffer>[] = []
+  let size = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > max) {
+      await reader.cancel()
+      throw Error('Model files are too large. Choose a duck under 25 MB.')
+    }
+    parts.push(value)
+  }
+  return new Blob(parts).arrayBuffer()
+}
+function fromHub(id: string, entry?: Duck) {
+  pick(async (signal) => {
+    if (!/^[\w-]+\/[\w-][\w.-]*$/.test(id)) throw Error('Enter a public model as owner/duck-name.')
+    const json = async (url: string) =>
+      JSON.parse(new TextDecoder().decode(await download(url, signal, 512 * 1024)))
+    const { sha } = await json('https://huggingface.co/api/models/' + id)
+    if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha))
+      throw Error('Could not resolve the model version.')
+    if (entry && sha.slice(0, 7) !== entry.commit)
+      throw Error('This repo changed since it raced. Try the latest version in My ducks.')
+    const root = 'https://huggingface.co/' + id + '/resolve/' + sha + '/'
+    const manifest = await json(root + 'manifest.json')
+    const { file, name } = modelInfo(manifest, id)
+    return {
+      kind: 'network',
+      repo: id,
+      name: entry?.name || name,
+      color: 'purple',
+      manifest,
+      weights: await download(root + file, signal),
+    }
+  })
+}
+$('tryModel').onsubmit = (e) => {
+  e.preventDefault()
+  fromHub(
+    $<HTMLInputElement>('modelRepo')
+      .value.trim()
+      .replace(/^https:\/\/huggingface\.co\//, '')
+      .replace(/\/$/, ''),
+  )
+}
+$('pickFiles').onclick = () => files.click()
+files.onchange = () => {
+  const chosen = Array.from(files.files ?? [])
+  files.value = ''
+  if (!chosen.length) return
+  pick(async () => {
+    const card = chosen.find((f) => f.name === 'manifest.json')
+    if (!card || chosen.length !== 2 || card.size > 512 * 1024)
+      throw Error('Select manifest.json and the ONNX file together.')
+    const manifest = JSON.parse(await card.text())
+    const { file, name } = modelInfo(manifest)
+    const model = chosen.find((f) => f.name === file)
+    if (!model || model.size > 25 * 1024 * 1024) throw Error('Choose ' + file + ' (up to 25 MB).')
+    return {
+      kind: 'network',
+      name,
+      color: 'blue',
+      manifest,
+      weights: await model.arrayBuffer(),
+    }
+  }, true)
+}
+
+function row(name: string, note: string, color: string, action?: () => void, entry?: Duck, current = false) {
+  const line = element('div', '', 'duckChoice')
+  const button = element('button')
+  const pic = element('img')
+  pic.src = portrait(color)
+  pic.alt = ''
+  const info = element('span')
+  info.append(element('strong', name), element('small', note))
+  button.append(pic, info)
+  if (action) {
+    button.onclick = action
+    if (current) button.setAttribute('aria-current', 'true')
+    button.append(element('b', current ? '✓' : '▶'))
+  } else button.disabled = true
+  line.append(button)
+  if (entry) {
+    const link = element('a', 'Races ↗')
+    link.href =
+      '../' +
+      profile(entry.id) +
+      (new URLSearchParams(location.search).has('arena')
+        ? '&arena=' + encodeURIComponent(new URLSearchParams(location.search).get('arena')!)
+        : '')
+    line.append(link)
+  }
+  list.append(line)
+}
+async function show(page: string) {
+  tab = page
+  trying = undefined
+  const request = ++version
+  pending?.abort()
+  for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.list === page))
+  $('myDuck').hidden = page !== 'mine'
+  list.replaceChildren()
+  status.textContent = ''
+  if (page === 'pilots') {
+    for (const [pilot, note] of [
+      [trail, 'Varies its running speed each heat'],
+      [dodger, 'Times obstacles and changes lanes'],
+      [straight, 'Walks down the center'],
+    ] as const)
+      row(pilot.name, note, pilot.color, () => pick(() => pilot), undefined, liveDuck === pilot)
+    for (const [manifest, url, color, note] of [
+      [course, courseFile, 'blue', 'Reads the course · ONNX'],
+      [walker, walkerFile, 'yellow', 'Uses body sensors · ONNX'],
+    ] as const)
+      row(
+        manifest.name,
+        note,
+        color,
+        () =>
+          pick(async (signal) => ({
+            kind: 'network',
+            name: manifest.name,
+            color,
+            manifest,
+            weights: await download(url, signal),
+          })),
+        undefined,
+        liveDuck.manifest === manifest,
+      )
+  } else if (page === 'mine') {
+    for (const model of local)
+      row(model.name, 'Local · this tab', model.color, () => pick(() => model), undefined, model === liveDuck)
+    for (const id of savedDucks())
+      row(id, 'Hugging Face · latest version', 'purple', () => fromHub(id), undefined, id === liveDuck.repo)
+  } else {
+    status.textContent = 'Loading standings…'
+    const season = await loadSeason().catch(() => null)
+    if (request !== version) return
+    const ranked =
+      season?.ducks
+        .filter((d) => d.status === 'scored' && d.rank !== null)
+        .sort((a, b) => a.rank! - b.rank!)
+        .slice(0, 10) ?? []
+    status.textContent = !ranked.length
+      ? 'No standings available. Try Pilots or My ducks.'
+      : season?._note
+        ? 'Sample standings · Only house pilots run live.'
+        : 'Choose a model to practice or open its official races.'
+    for (const d of ranked) {
+      const ref = house(d.id)
+      const action = ref
+        ? () => pick(() => ref)
+        : !season?._note && !d.house && !d.senses.includes('camera')
+          ? () => fromHub(d.id, d)
+          : undefined
+      row(
+        '#' + d.rank + '  ' + d.name,
+        d.points + ' pts · ' + (d.house ? 'House' : '@' + d.author) + (action ? '' : ' · Replay only'),
+        ref?.color ?? 'purple',
+        action,
+        d,
+        liveDuck === ref || liveDuck.repo === d.id,
+      )
+    }
+  }
+}

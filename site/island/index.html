@@ -1,5 +1,47 @@
 <!-- Added to the shared island scene by site-pages. -->
 <link rel="stylesheet" href="./hub.css" />
+<button id="swapDuck" aria-haspopup="dialog" disabled>
+  <img alt="" /><span><small>Swap duck</small><strong id="activeDuck">Trail</strong></span>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 7h16l-4-4M20 17H4l4 4" />
+  </svg>
+</button>
+<dialog id="picker" aria-labelledby="pickerTitle">
+  <div class="pickerHead">
+    <div>
+      <small>Live practice</small>
+      <h2 id="pickerTitle">Choose a duck</h2>
+    </div>
+    <form method="dialog">
+      <button aria-label="Close duck picker">×</button>
+    </form>
+  </div>
+  <p>Switch all eight lanes and follow your duck across worlds. Practice runs are unranked.</p>
+  <div id="duckTabs" role="group" aria-label="Duck source">
+    <button data-list="pilots" aria-pressed="true">Pilots</button>
+    <button data-list="top" aria-pressed="false">Top ducks</button>
+    <button data-list="mine" aria-pressed="false">My ducks</button>
+  </div>
+  <div id="myDuck" hidden>
+    <form id="tryModel">
+      <input id="modelRepo" required aria-label="Public Hugging Face model" placeholder="you/your-duck" />
+      <button class="gold">Try model</button>
+    </form>
+    <button id="pickFiles">Choose local files</button>
+    <input type="file" id="modelFiles" multiple accept=".json,.onnx" hidden />
+    <p>
+      Paste a public Hugging Face model ID or choose manifest.json and duck.onnx together (up to 25 MB).
+      Camera ducks are replay only. Files stay in this tab. This browser remembers public IDs you try or
+      submit.
+    </p>
+  </div>
+  <p id="pickStatus" role="status"></p>
+  <div id="duckList"></div>
+  <details id="attempts">
+    <summary>Recent practice runs</summary>
+    <div id="recent">No completed runs yet.</div>
+  </details>
+</dialog>
 <div id="driver" hidden></div>
 <button id="train" class="onMap" disabled>Train your duck <span>→</span></button>
 <button id="drive" class="gold" disabled>Drive yourself</button>
