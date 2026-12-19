@@ -5,18 +5,14 @@ export function freeCamera(camera: T.PerspectiveCamera, canvas: HTMLCanvasElemen
   const keys = new Set<string>()
   const speed = new T.Vector3(),
     motion = new T.Vector3()
-  const stick = document.getElementById('stick')!
-  const axes = new T.Vector2()
   let dragging: number | undefined,
     x = 0,
     y = 0
   camera.rotation.order = 'YXZ'
   function release() {
     keys.clear()
-    axes.set(0, 0)
     speed.setScalar(0)
     dragging = undefined
-    stick.firstElementChild!.removeAttribute('style')
   }
   window.addEventListener('blur', release)
   window.addEventListener('keydown', (e) => {
@@ -52,40 +48,11 @@ export function freeCamera(camera: T.PerspectiveCamera, canvas: HTMLCanvasElemen
     },
     { passive: false },
   )
-  function slide(e: PointerEvent) {
-    if (!stick.hasPointerCapture(e.pointerId)) return
-    const r = stick.getBoundingClientRect()
-    axes
-      .set(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2)
-      .divideScalar(r.width * 0.33)
-      .clampLength(0, 1)
-    ;(stick.firstElementChild as HTMLElement).style.transform =
-      'translate(' + axes.x * 28 + 'px,' + axes.y * 28 + 'px)'
-  }
-  stick.onpointerdown = (e) => {
-    stick.setPointerCapture(e.pointerId)
-    slide(e)
-  }
-  stick.onpointermove = slide
-  stick.onlostpointercapture = () => {
-    axes.set(0, 0)
-    stick.firstElementChild!.removeAttribute('style')
-  }
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-lift]')) {
-    const code = button.dataset.lift!
-    button.onpointerdown = (e) => {
-      button.setPointerCapture(e.pointerId)
-      keys.add(code)
-    }
-    button.onlostpointercapture = () => keys.delete(code)
-  }
   const held = (code: string) => Number(keys.has('Key' + code))
   return {
     release,
     update(dt: number, center: T.Vector3) {
-      motion
-        .set(held('D') - held('A') + axes.x, 0, held('S') - held('W') + axes.y)
-        .applyQuaternion(camera.quaternion)
+      motion.set(held('D') - held('A'), 0, held('S') - held('W')).applyQuaternion(camera.quaternion)
       motion.y += held('E') - held('Q')
       motion.clampLength(0, 1).multiplyScalar(keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5 : 1.65)
       speed.lerp(motion, 1 - Math.exp(-dt * 13))

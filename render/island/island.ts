@@ -83,7 +83,7 @@ const orbit = new OrbitControls(camera, canvas)
 orbit.minPolarAngle = 0.08
 orbit.maxPolarAngle = 1.39
 orbit.minDistance = 2.25
-orbit.maxDistance = 18
+let mapMaxDistance = 18
 orbit.enablePan = false
 orbit.zoomSpeed = 0.7
 orbit.rotateSpeed = 0.48
@@ -134,7 +134,13 @@ function buildLane(run: Replay, i: number, title: string) {
   return { group, obstacles, ducks, runner, look: duckLook(run.ducks[0]), built, fx: effects(group, pack) }
 }
 
-function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number, opacity: number) {
+function drawLane(
+  lane: ReturnType<typeof buildLane>,
+  run: Replay,
+  time: number,
+  opacity: number,
+  cameraX = 0,
+) {
   const f = run.frames,
     at = bracket(f.t, time)
   pose(lane.obstacles, f.obstacles, at)
@@ -147,7 +153,7 @@ function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number,
     lane.look = duckLook(run.ducks[0])
   }
   pose(lane.ducks, f.ducks[0], at)
-  lane.built.animate?.(time, 0, 'island', opacity)
+  lane.built.animate?.(time, cameraX, 'island', opacity)
   lane.fx([run], time, 1, opacity)
 }
 
@@ -318,9 +324,8 @@ export function localRaces(model = liveDuck) {
         JSON.stringify(run.obstacles) !== JSON.stringify(original.obstacles)
       )
         return fallback('Incompatible course ' + run.course.name)
-      if (t === active && (mode === 'follow' || flight?.to === 'follow') && !reduced.matches) {
-        resetEye.copy(camera.position)
-        resetFocus.copy(focus)
+      if (t === active && mode === 'follow' && !reduced.matches) {
+        resetFocus.copy(orbit.target)
         resetAt = performance.now()
       }
       t.feed = run
@@ -410,9 +415,11 @@ let index = 0,
   tour = false
 let mode = 'map'
 let resetAt = -Infinity
-const resetEye = new T.Vector3(),
-  resetFocus = new T.Vector3()
-const free = freeCamera(camera, canvas, () => mode === 'free' && !document.querySelector('dialog[open]'))
+const resetFocus = new T.Vector3()
+const free = matchMedia('(pointer: coarse)').matches
+  ? undefined
+  : freeCamera(camera, canvas, () => mode === 'free' && !document.querySelector('dialog[open]'))
+$('roam').hidden = $('lock').hidden = !free
 function rememberMap() {
   mapEye.copy(camera.position)
   mapCenter.copy(orbit.target)
@@ -427,7 +434,6 @@ function roam() {
   canvas.focus()
 }
 function watch(i = index) {
-  resetAt = -Infinity
   view.value = 'Chase'
   if (mode === 'map') {
     rememberMap()
@@ -442,15 +448,16 @@ function watch(i = index) {
 }
 // Open on the selected lane without flying from the map or restarting its race.
 export function followLive() {
+  if (mode === 'follow') return
   if (mode === 'map') rememberMap()
   tour = false
   flight = undefined
-  resetAt = -Infinity
   view.value = 'Chase'
   play(false)
   setMode('follow')
 }
 function toggleCamera() {
+  if (!free) return
   if (mode === 'free') watch()
   else roam()
 }
@@ -487,7 +494,8 @@ function overview() {
   const distance = snow
     ? Math.max(24.3, 28.4 / camera.aspect) * (card ? 1.22 : 1)
     : Math.max(12.4, 14 / camera.aspect)
-  orbit.maxDistance = Math.max(24, distance * 1.5)
+  mapMaxDistance = Math.max(24, distance * 1.5)
+  orbit.maxDistance = mapMaxDistance
   mapCenter.copy(mapFocus())
   destination.copy(mapCenter)
   mapEye.copy(direction.normalize().multiplyScalar(distance)).add(mapCenter)
@@ -597,7 +605,7 @@ export function leaveCourse() {
   home()
 }
 function setMode(next: string) {
-  free.release()
+  free?.release()
   mode = document.body.dataset.mode = next
   syncRaces()
   if (next === 'map') removePlayer()
@@ -606,9 +614,19 @@ function setMode(next: string) {
   $('lock').textContent = mode === 'free' ? 'Follow duck' : 'Free camera'
   camera.near = mode === 'free' ? 0.018 : 0.38
   camera.updateProjectionMatrix()
-  orbit.enabled = mode === 'map'
-  orbit.minDistance = snow ? 3.5 : 2.25
-  orbit.maxPolarAngle = snow ? 1.46 : 1.39
+  const watching = mode === 'follow'
+  orbit.enabled = mode === 'map' || watching
+  orbit.minDistance = watching ? 0.78 : snow ? 3.5 : 2.25
+  orbit.maxDistance = watching ? 2.4 : mapMaxDistance
+  orbit.maxPolarAngle = watching || snow ? 1.46 : 1.39
+  orbit.rotateSpeed = watching ? 0.85 : 0.48
+  if (watching) {
+    follow()
+    resetAt = -Infinity
+    camera.position.copy(eye)
+    orbit.target.copy(look)
+    orbit.update()
+  }
   $('skipTrip').hidden = !flight?.travel
   $('result').hidden = mode !== 'result'
 }
@@ -632,7 +650,8 @@ function follow() {
     // Keep the course straight ahead even when the duck sways or turns.
     const center = local.z * 0.65
     eye.set(local.x - (phone ? 1.16 : 0.92), rise + (phone ? 0.75 : 0.57), center)
-    look.set(local.x + (phone ? 0.19 : 0.36), rise + (phone ? 0.12 : 0.165), center)
+    if (spectator) look.set(local.x + 0.075, rise + 0.17, local.z)
+    else look.set(local.x + (phone ? 0.19 : 0.36), rise + (phone ? 0.12 : 0.165), center)
     for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
     return
   }
@@ -850,7 +869,7 @@ function next() {
 export function openBoard() {
   if (mode === 'flight') return
   play(false)
-  free.release()
+  free?.release()
   tour = false
   $('count').textContent =
     tracks.filter((t) => t.pin.classList.contains('visited')).length + ' of ' + tracks.length + ' runs viewed'
@@ -1104,18 +1123,23 @@ function tick(now: number) {
     camera.position.add(shift)
     orbit.update()
     pins()
+  } else if (mode === 'follow') {
+    follow()
+    // Translate the entire orbit, preserving the viewer's angle and zoom across heats.
+    const k = T.MathUtils.smoothstep(now - resetAt, 0, 880)
+    focus.lerpVectors(resetFocus, look, k)
+    focus.y += Math.sin(k * Math.PI) * 0.18
+    camera.position.add(shift.subVectors(focus, orbit.target))
+    orbit.target.copy(focus)
   } else if (mode === 'free') {
-    free.update(dt, snow ? summit : origin)
+    free?.update(dt, snow ? summit : origin)
     camera.getWorldDirection(focus).add(camera.position)
   } else {
     if (playing) elapsed = Math.min(active.end, elapsed + dt)
     if (mode !== 'flight') {
       follow()
-      // Ease back to the next start without taking the controls away between heats.
-      const k = mode === 'follow' ? T.MathUtils.smoothstep(now - resetAt, 0, 880) : 1
-      focus.lerpVectors(resetFocus, look, k)
-      camera.position.lerpVectors(resetEye, eye, k)
-      camera.position.y += Math.sin(k * Math.PI) * 0.54
+      focus.copy(look)
+      camera.position.copy(eye)
       camera.lookAt(focus)
     }
     if (mode === 'run' && elapsed >= active.end) finish(now)
@@ -1182,7 +1206,11 @@ function tick(now: number) {
       t.gateOpacity = 1 - T.MathUtils.smoothstep(progress, 0.1, 0.23)
     else if (!flight) t.gateOpacity = 1
     const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y - t.offset.y, 1.35, 2.1))
-    drawLane(t, shown, time, opacity)
+    const cameraX =
+      selected && mode === 'follow'
+        ? projected.copy(camera.position).sub(t.offset).applyAxisAngle(axis, -t.rotation).x
+        : 0
+    drawLane(t, shown, time, opacity, cameraX)
   }
   renderer.render(scene, camera)
   if (gl) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)

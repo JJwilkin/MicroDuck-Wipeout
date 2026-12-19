@@ -361,11 +361,19 @@ try {
   await card.locator('#back').tap()
   await card.waitForSelector('body[data-mode=map]')
   assert.deepEqual(
-    await card.locator('#mission button:visible').evaluateAll((buttons) => buttons.map((b) => b.id)),
+    await card
+      .locator('#roam:visible, #mission button:visible')
+      .evaluateAll((buttons) => buttons.map((b) => b.id)),
     ['prev', 'next', 'go'],
   )
   await card.getByRole('button', { name: 'Race duck', exact: true }).tap()
   await card.waitForSelector('body[data-mode=follow]')
+  // Touch spectators stay attached to the duck, even with a keyboard connected.
+  await card.keyboard.press('f')
+  assert.deepEqual(
+    await card.locator('#spectate button:visible').evaluateAll((buttons) => buttons.map((b) => b.id)),
+    ['previousDuck', 'nextDuck'],
+  )
   assert.deepEqual(
     await card.evaluate(() => [
       document.body.dataset.mode,
