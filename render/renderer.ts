@@ -1,3 +1,5 @@
+import winter from '../worlds/snow-peak/world.json'
+import { snowPeak, trails } from './island/peak'
 import { hud } from './hud'
 import { quality, type Quality } from './quality'
 import { alignStart, race } from './race'
@@ -116,7 +118,9 @@ export async function createRenderer(
   sun.shadow.bias = -0.00024
   Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 10 })
   scene.background = new T.Color(world.sky)
-  scene.add(root, sun, sun.target, new T.HemisphereLight(0xf8fbff, 0xffe3ca, world.lighting.fill))
+  const fill = new T.HemisphereLight(0xf8fbff, 0xffe3ca, world.lighting.fill)
+  scene.add(root, sun, sun.target, fill)
+  let mountain: ReturnType<typeof snowPeak> | undefined
   const orbit = new OrbitControls(camera, canvas)
   orbit.enabled = false
   orbit.minDistance = 0.13
@@ -191,6 +195,7 @@ export async function createRenderer(
     }
     const { x, z } = target
     built.animate?.(time, x, view)
+    mountain?.update(time)
     const bump = fx(runs, time, intensity)
     sun.target.position.copy(target)
     sun.position.set(x - 1.5, 3, 2)
@@ -200,7 +205,18 @@ export async function createRenderer(
         camera.position.set(x - 0.59, target.y + 0.295, 0.31 + z)
         target.x += 0.122
       }
-      if (view === 'side') camera.position.set(x - 0.08, target.y + 0.4625 * distance, distance + z)
+      if (view === 'side') {
+        // Pull wide enough to see the snowfield beneath a recorded drop.
+        const drop = mountain && runs[0].events.find((e) => e.type === 'splash')
+        const widen = drop ? T.MathUtils.smoothstep(time, drop.t - 0.95, drop.t) : 0
+        const side = mountain && mountain.mountain.rotation.z ? -1 : 1
+        camera.position.set(
+          x - 0.08,
+          target.y + 0.4625 * distance + 1.78 * widen,
+          (distance + 0.49 * widen) * side + z,
+        )
+        target.y -= widen * 0.54
+      }
       if (view === 'finish')
         camera.position.set(runs[0].course.finish_x + 0.39, 0.49 + elevation(runs[0].course), 0.48)
       if (view === 'obstacle') {
@@ -294,8 +310,20 @@ export async function createRenderer(
     clock = 0
     review = false
     duration = Math.max(...runs.map((r) => r.frames.t.at(-1)!))
-    fx = effects(root, world)
-    built = course(root, first.course, world)
+    const pack: World = first.course.world === 'snow-peak' ? winter : world
+    scene.background = new T.Color(pack.sky)
+    sun.intensity = pack.lighting.sun
+    fill.intensity = pack.lighting.fill
+    fx = effects(root, pack)
+    built = course(root, first.course, pack)
+    mountain = pack.snow ? snowPeak(root) : undefined
+    scene.fog = mountain ? new T.Fog(pack.sky, 5, 23) : null
+    if (mountain) {
+      mountain.dress()
+      const [, , x, y, rotation, z] = trails.find(([id]) => id === first.course.name) ?? trails[0]
+      mountain.mountain.rotation.z = -rotation
+      mountain.mountain.position.set(-x, -y, -z).applyAxisAngle(new T.Vector3(0, 0, 1), -rotation)
+    }
     obstacles = first.obstacles.map((name) => {
       const o = built.bodies.get(name)
       if (!o) throw Error('Unknown obstacle ' + name)

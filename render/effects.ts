@@ -1,8 +1,11 @@
 import * as T from 'three/webgpu'
+import { elevation } from './course'
+import { slidingFoot } from './snow'
 import type { Replay, World } from './types'
 
 export function effects(root: T.Group, world: World) {
-  const theme = world.pool ?? { splash: '#5cdfff', hit: '#ffc935', land: '#fff6cd', finish: '#ff5438' }
+  const theme = world.snow ??
+    world.pool ?? { splash: '#5cdfff', hit: '#ffc935', land: '#fff6cd', finish: '#ff5438' }
   const sprites = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshBasicMaterial(), 512)
   sprites.frustumCulled = false
   root.add(sprites)
@@ -47,11 +50,32 @@ export function effects(root: T.Group, world: World) {
     rings.forEach((r) => (r.visible = false))
     let shake = 0
     if (!intensity) return shake
-    for (const run of runs)
+    for (const run of runs) {
+      if (world.snow) {
+        let frame = run.frames.t.length - 1
+        while (frame > 0 && run.frames.t[frame] > time) frame--
+        for (let d = 0; d < run.ducks.length; d++) {
+          for (let i = 0; i < 8; i++) {
+            const foot = slidingFoot(run, d, frame - i)
+            if (!foot) continue
+            const { x, y, z } = foot
+            for (const sign of [-1, 1])
+              dot(
+                x - i * 0.004,
+                y + sign * (0.01 + i * 0.006),
+                z + 0.005 * i,
+                0.003 * intensity,
+                0.006,
+                white,
+              )
+          }
+        }
+      }
       for (const e of run.events) {
         const t = time - e.t
         if (t < 0 || t >= 0.85 || run.ducks[e.duck ?? 0]?.ghost) continue
         const [x, y, z] = e.pos ?? [0, 0, run.course.deck.top_z]
+        const level = world.snow ? elevation(run.course, x) : 0
         const power = Math.min(1.6, 0.65 + (e.speed ?? 0) * 0.45) * intensity
         const fade = 1 - t / 0.85
         if (e.type === 'start' || e.type === 'finish') {
@@ -61,7 +85,7 @@ export function effects(root: T.Group, world: World) {
               dot(
                 finish ? run.course.finish_x : -0.16,
                 sign * (run.course.deck.half_width + 0.047),
-                0.33 + j * 0.036,
+                level + 0.33 + j * 0.036,
                 0.015,
                 0.015,
                 finish ? theme.finish : j <= t * 5 ? '#5ae970' : '#e75134',
@@ -69,7 +93,7 @@ export function effects(root: T.Group, world: World) {
             }
           if (finish)
             for (let i = 0; i < 54; i++) {
-              const h = 0.44 + t * (0.28 + Math.sin(i * 5) * 0.35) - t * t
+              const h = level + 0.44 + t * (0.28 + Math.sin(i * 5) * 0.35) - t * t
               if (h > z)
                 dot(
                   x + Math.sin(i * 27) * t * 0.43,
@@ -81,7 +105,21 @@ export function effects(root: T.Group, world: World) {
                 )
             }
         }
-        if (e.type === 'splash') {
+        if (e.type === 'splash' && world.snow) {
+          // No extra duck poses after the recording ends. The plume is scenery.
+          for (let i = 0; i < 36; i++) {
+            const radius = (0.26 + t * 0.86) * (1 + (i % 7)) * 0.18
+            const height = 0.025 + Math.sin(i * 23) ** 2 * (0.38 + t * 0.54)
+            dot(
+              x + radius * Math.cos(i * 13),
+              y + radius * Math.sin(i * 13),
+              z - 1.51 + height,
+              fade * power * (0.032 + (i % 4) * 0.014),
+              fade * power * 0.071,
+              i % 2 ? white : theme.splash,
+            )
+          }
+        } else if (e.type === 'splash') {
           rings.forEach((r, i) => {
             const age = t - 0.1 * i
             r.visible = age >= 0
@@ -124,20 +162,20 @@ export function effects(root: T.Group, world: World) {
             )
           }
         }
-        if (e.type === 'land' && t < 0.3)
+        if ((e.type === 'land' || (world.snow && e.type === 'fall')) && t < 0.3)
           for (let i = 0; i < 14; i++) {
             const a = i * 2.4,
               r = 0.047 + t * 0.32
             dot(
               x + r * Math.cos(a),
               y + r * Math.sin(a),
-              run.course.deck.top_z + 0.012 + t * 0.07,
+              level + run.course.deck.top_z + 0.012 + t * 0.07,
               0.014 * power * (1 - t / 0.3),
               0.01,
               theme.land,
             )
           }
-        if (e.type === 'fall')
+        if (e.type === 'fall' && !world.snow)
           for (let i = 0; i < 5; i++) {
             const a = i * 1.257 + t * 7
             dot(
@@ -150,6 +188,7 @@ export function effects(root: T.Group, world: World) {
             )
           }
       }
+    }
     sprites.instanceMatrix.needsUpdate = true
     if (sprites.instanceColor) sprites.instanceColor.needsUpdate = true
     return shake

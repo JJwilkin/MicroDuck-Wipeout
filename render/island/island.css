@@ -693,22 +693,29 @@ body[data-mode='flight'] :is(#status, #sound) {
   font-size: 10px;
   letter-spacing: 1px;
 }
-body:not([data-mode='peak']) #preview,
-body[data-mode='peak'] :is(#tools, #status, #controls) {
+body:not([data-world='snow-peak']) #lighting,
+body[data-mode='flight'] #status {
   display: none;
 }
-#preview {
-  font-size: 13px;
-  padding: 16px 20px;
+#skipTrip {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
 }
 #lighting {
+  position: fixed;
+  top: calc(var(--top) + 65px);
+  left: 2%;
   display: flex;
   background: #eaf4f7;
   padding: 4px;
   border-radius: 15px;
+  box-shadow: var(--shadow);
 }
 #lighting button {
-  min-height: 54px;
+  font-size: 13px;
+  padding: 0 11px;
+  min-height: 46px;
 }
 #lighting [aria-pressed='true'] {
   background: var(--navy);
@@ -725,11 +732,14 @@ body[data-mode='peak'] :is(#tools, #status, #controls) {
     font-size: 19px;
     padding: 7px 12px;
   }
-  #preview {
-    flex-direction: column;
-    text-align: center;
-    gap: 10px;
-    padding: 14px;
+  #lighting {
+    top: auto;
+    bottom: calc(var(--bottom) + 152px);
+    left: 12px;
+  }
+  #lighting button {
+    font-size: 11px;
+    padding: 0 6px;
   }
 }
 @media (max-height: 540px) {
@@ -740,8 +750,8 @@ body[data-mode='peak'] :is(#tools, #status, #controls) {
     padding: 5px 10px;
     font-size: 17px;
   }
-  #preview {
-    flex-direction: row;
-    padding: 8px;
+  #lighting {
+    top: 72px;
+    bottom: auto;
   }
 }

@@ -1,0 +1,1 @@
+The mountain, buildings, gondolas, snow, course finishes and audio were generated for this repository. No external assets are included in this pack. The renderer credits the shared robot and fonts in `render/LICENSES.md`.

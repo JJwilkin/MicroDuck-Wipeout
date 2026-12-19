@@ -84,11 +84,12 @@ try {
   await driver.locator('#map').click()
   await page.getByText('World 01 · Live local races', { exact: true }).waitFor()
   const canvas = await page.locator('#ocean').elementHandle()
-  // The logo and the next-world preview must keep the live island mounted.
+  // Both cups share a canvas, with a different live race and driving route per world.
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'Reset Pool Party Island view' }).click()
   const islandURL = page.url()
   await page.click('#visitPeak')
+  await page.getByText('World 02 · Live local races', { exact: true }).waitFor({ timeout: 90000 })
   await page.click('#night')
   assert.deepEqual(
     await page
@@ -99,8 +100,20 @@ try {
       ['night', 'true'],
     ],
   )
+  await page.click('#prev')
+  await page.click('#go')
+  await page.waitForSelector('body[data-mode=follow]')
+  assert.equal(await page.locator('#watching').textContent(), '08 · Summit Run')
   await page.click('#back')
-  await page.waitForSelector('body[data-mode=map]')
+  await page.click('#drive')
+  assert.deepEqual(await course(), ['peak-summit-run', 'Summit Run'])
+  await driver.locator('#next').click()
+  await page.waitForFunction(() => window.splashGame.sim.course.name === 'peak-base-camp')
+  assert.deepEqual(await course(), ['peak-base-camp', 'Base Camp'])
+  assert.equal(await driver.locator('#mountainCourse').inputValue(), 'peak-base-camp')
+  await driver.locator('#map').click()
+  await page.click('#visitPeak')
+  await page.waitForSelector('body[data-world=pool-party][data-mode=map]')
   assert.equal(page.url(), islandURL)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Leaderboard' }).click()
@@ -127,9 +140,9 @@ try {
   await page.goto(url + 'tracker.html')
   await page.waitForSelector('#view.ready')
   const broadcast = () =>
-    page.locator('#showing, #profile, #course, #progress, #result').evaluateAll((nodes) =>
-      nodes.map((node) => node.textContent),
-    )
+    page
+      .locator('#showing, #profile, #course, #progress, #result')
+      .evaluateAll((nodes) => nodes.map((node) => node.textContent))
   assert.deepEqual(await broadcast(), [
     'Best so far',
     'Dodger v2',
