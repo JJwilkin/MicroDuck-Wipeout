@@ -1,8 +1,29 @@
 # World 2: Snow Peak
 
-Status: **proposed** (2026-12-18). The physics pieces below are being built by the platform;
-until a pull request adds them to `contracts/README.md`, treat names and sizes here as the
-design, not the contract. Where the two differ, `contracts/README.md` wins.
+Status: **approved, being built** (2026-12-19). The Snow Peak cup is real: eight courses with
+`"world": "snow-peak"` in `sim/web/courses.json`, built from the contract's segment types
+(`slope`, `gap`, `surface`, `walls`, `slick`, `beam`, `steps`, `rubble`), with fixtures
+`astra/fixtures/peak-*.replay.json`. The pieces in the "Pieces" table that are not contract
+types yet (camber, ledge, ridge, chute, moguls, snowball) and skates are still proposals.
+Where this page and `contracts/README.md` differ, the contract wins.
+
+## The Snow Peak cup
+
+| # | Course (`name`) | Title | What it is | Climbs |
+| --- | --- | --- | --- | --- |
+| 1 | `peak-base-camp` | Base Camp | Two gentle packed-snow slopes | 0.14 m |
+| 2 | `peak-mogul-meadow` | Mogul Meadow | Slopes and two mogul fields (rubble) | 0.12 m |
+| 3 | `peak-snow-stairs` | Snow Stairs | Snow steps, a slope, taller steps, an ice patch | 0.07 m |
+| 4 | `peak-ice-shelf` | Ice Shelf | A climb, then two ice sheets | 0.07 m |
+| 5 | `peak-ridge-walk` | Ridge Walk | A climb, then two narrow ridges (12 and 9 cm half-width) | 0.10 m |
+| 6 | `peak-frozen-chute` | Frozen Chute | A climb, then a walled ice chute down | 0.05 m |
+| 7 | `peak-crevasse` | Crevasse Crossing | Two crevasses (5 and 7 cm) between packed snow | 0.13 m |
+| 8 | `peak-summit-run` | Summit Run | The finale: slopes, moguls, banked ice, a ridge, a crevasse, an icy descent | 0.28 m |
+
+Packed snow is `surface.friction` 0.5; ice is below 0.3 (a `slick` segment, or a surface of
+0.08 to 0.15). The physics is the same as Pool Party: a trunk below `deck.top_z` is out
+(`splash` event). In this world draw that as a drop to a snowfield far below, never water.
+The fixtures `peak-ridge-drop`, `peak-crevasse-drop` and `peak-summit-run` show ducks going off.
 
 Full design: <https://claude.ai/artifact/SLtVPeLXZmLh3VU2TgP4jG>
 

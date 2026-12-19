@@ -1,4 +1,4 @@
-"""Add the hand-built courses (``duck_rl.course.hill_courses``) to the browser game.
+"""Add the hand-built courses (``hill_courses`` and ``snow_peak_courses``) to the browser game.
 
 Usage, from the repository root, with MICRODUCK_RL_DIR set (see sim/python/README.md):
 
@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from duck_rl.course import build_scene_xml, hill_courses
+from duck_rl.course import build_scene_xml, hill_courses, snow_peak_courses
 from duck_rl.pilots import load_pilot
 from duck_rl.run import run_course
 
@@ -29,7 +29,7 @@ def main() -> None:
     courses = json.loads((WEB / "courses.json").read_text())
     scenes = json.loads((WEB / "scenes.json").read_text())
     scene = Path(tempfile.mkdtemp()) / "scene.xml"
-    for course in hill_courses():
+    for course in hill_courses() + snow_peak_courses():
         score = run_course(course, load_pilot(RIVAL)).score
         row = course.to_dict() | {
             "kind": "custom",

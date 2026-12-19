@@ -1,28 +1,59 @@
-# Run W2: Snow Peak world pack
+# Run W2: Snow Peak, a real world
 
 ## Goal
-Build `worlds/snow-peak/` in the concept that `astra/decisions.md` approves for Snow Peak.
+Make Snow Peak a world you can look at, travel to and watch ducks race on, not a diorama.
+Josh's words (2026-12-19): "It needs to be much bigger and I feel like it should be a little bit
+in the distance and actually have ducks walking on it."
+
+Today `render/island/peak.ts` puts a small mountain model right beside Pool Party Island, and
+the Snow Peak view has no courses or ducks. Replace that with:
+
+1. **From Pool Party Island:** a big mountain rising out of the sea some distance away, across
+   open water, clearly a separate place. It should dominate the horizon behind the island
+   (several times the island's height) without crowding it, and stay readable through the fog
+   at that distance. The gondola cable runs from the island out across the water to it.
+2. **At Snow Peak:** the mountain itself is the world. The eight Snow Peak cup courses are laid
+   on its flanks, climbing from a base station by the water to the summit, each with a numbered
+   pin like the island's gates. Ducks race on them live, the way the island's lanes do
+   (`sim/web/island-worker.js` already runs any course in `sim/web/courses.json`, the Snow Peak
+   ones included): Follow duck, Drive yourself, the arrows between courses, Free camera and the
+   Leaderboard all work here as on the island.
+3. **Travel:** the gondola trip between the two, both ways, as today, but now covering the
+   real distance.
+
+Courses keep their true size (each is 3 to 6 m long, the deck 0.44 m wide, the duck about
+0.2 m tall). The mountain is what grows: build it around the courses, with the drop beside each
+course reading as a long fall to snow far below.
 
 ## Read first
-Everything `prompts/world-template.md` lists, plus `astra/context/snow-peak.md`, the approved
-concept in `astra/art-board/snow-peak/`, and the Snow Peak fixtures in `astra/fixtures/`. This
-run follows the world template; the points below add to it.
+Everything `prompts/world-template.md` lists, plus `astra/context/snow-peak.md` (the cup table),
+the approved concept in `astra/art-board/snow-peak/combined/`, `astra/decisions.md`,
+`render/island/island.ts`, `render/island/peak.ts`, `sim/web/island-worker.js`, and the
+`astra/fixtures/peak-*.replay.json` fixtures.
+
+## Where you may write
+`render/`, `worlds/`, `site/`. Never compute physics: every height and pose comes from the
+CourseSpec and the replay or live frames.
 
 ## Build
-- Everything in the template's Build list, for every segment type a Snow Peak fixture uses.
-- Four surface materials (`rock`, `packed`, `powder`, `ice`) that a viewer tells apart instantly.
-  Ice: glassy, with reflections and a blue tint. Powder: soft, with footprints if the duck's feet
-  touch it in the replay (decals placed at recorded foot positions; no simulation).
-- The mountain set: the course built on a mountainside, peaks and cloud beyond, pines, a start
-  hut and a finish flag line. The drop off each edge must look deep.
-- Effects for `drop`, `slip`, `land`, `hit`, `fall`, `finish` and `blades`: powder bursts, ice
-  spray, snow puffs. Light falling snow as ambience.
-- Ambience (wind, distant chimes) and event sounds (crunch, skid, blade click).
-- Moving parts (snowballs) drawn at their recorded poses; a rolling snowball can leave a trail.
+- `worlds/snow-peak/`: a skin for every segment type the cup uses; packed snow, ice and rock
+  that a viewer tells apart instantly (ice glassy and blue; packed snow groomed); Bluebird by
+  day and Lantern Vale at night as the approved concept pairs them.
+- The mountain set: base station, chalets, pines, lamps on the rock side of ledges, peaks and
+  cloud beyond, red gondolas and navy gates. Light falling snow.
+- Effects: a powder burst far below for `splash` in this world, snow puffs for `land` and
+  `fall`, ice spray when a duck slides on ice. Wind ambience; crunch and skid sounds.
+- Courses with `"world": "snow-peak"` render in this world in the Watch viewer too.
+- Keep the island's frame rate: the distant mountain is a cheap level of detail; full detail
+  only once you travel there.
 
 ## Done when
-The template's checks pass, every Snow Peak fixture renders, and a side-by-side of the approved
-`gameplay.png` and a renderer frame is attached.
+- From the island the mountain reads as big and far away (screenshots at 1440 x 900 and
+  390 x 844), and on Snow Peak all eight courses run live ducks (a video of at least three
+  lanes racing, and of Follow duck on Summit Run).
+- Every `peak-*` fixture renders in the Watch viewer with the duck's feet on the drawn
+  surfaces along the whole run, and the drops read as falls, not splashes.
+- The template's checks pass, and `tools/build_site.sh` still builds.
 
 ## Hand back
-One pull request from `graphics/world-snow-peak` against `main`.
+One pull request from `graphics/world-snow-peak` against `main`. Set W2 to `in review`.

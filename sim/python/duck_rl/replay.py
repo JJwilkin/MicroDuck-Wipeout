@@ -62,6 +62,8 @@ def course_spec(course: Course, kind: Optional[str] = None, title: Optional[str]
         spec["kind"] = kind
     if title:
         spec["title"] = title
+    if "world" in data:
+        spec["world"] = data["world"]
     return spec
 
 

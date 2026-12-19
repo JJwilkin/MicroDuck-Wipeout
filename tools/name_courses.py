@@ -27,6 +27,14 @@ HAND = {
     "course-d2-s107": "Last Lap Lagoon",
     "hill-gap": "Hilltop Leap",
     "ice-slide": "Glacier Slide",
+    "peak-base-camp": "Base Camp",
+    "peak-mogul-meadow": "Mogul Meadow",
+    "peak-snow-stairs": "Snow Stairs",
+    "peak-ice-shelf": "Ice Shelf",
+    "peak-ridge-walk": "Ridge Walk",
+    "peak-frozen-chute": "Frozen Chute",
+    "peak-crevasse": "Crevasse Crossing",
+    "peak-summit-run": "Summit Run",
 }
 
 OBSTACLE = {
