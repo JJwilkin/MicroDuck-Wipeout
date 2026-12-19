@@ -1,0 +1,3 @@
+- A slow-motion beat for each failure, then a finish on Glacier Slide.
+- Fixtures under `astra/fixtures/training/` — `skate-walker/progress.jsonl`, `island-skater/drill-swing_ball-d2-c00.replay.json`, `skate-walker/glacier-slide-r000.replay.json`, `skate-walker/frozen-chute-r000.replay.json`, `long-jump/hilltop-leap-v4-c0.replay.json`, `skate-walker/glacier-slide-r050.replay.json`, `skate-walker/glacier-slide-r400.replay.json`
+- Does the change of course make the payoff clear?

@@ -1,0 +1,3 @@
+- Three checkpoints share a clock, with a cut to the timeout.
+- Fixtures under `astra/fixtures/training/` — `skate-walker/progress.jsonl`, `skate-walker/glacier-slide-r000.replay.json`, `skate-walker/glacier-slide-r250.replay.json`, `skate-walker/glacier-slide-r499.replay.json`
+- Can you see where the three runs diverge?

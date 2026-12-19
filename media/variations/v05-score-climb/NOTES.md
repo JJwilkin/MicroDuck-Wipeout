@@ -1,0 +1,3 @@
+- A chart of mean points across three ice courses drives the checkpoint cuts.
+- Fixtures under `astra/fixtures/training/` — `skate-walker/progress.jsonl`, `skate-walker/glacier-slide-r000.replay.json`, `skate-walker/glacier-slide-r050.replay.json`, `skate-walker/glacier-slide-r100.replay.json`, `skate-walker/glacier-slide-r150.replay.json`, `skate-walker/glacier-slide-r200.replay.json`, `skate-walker/glacier-slide-r250.replay.json`, `skate-walker/glacier-slide-r300.replay.json`, `skate-walker/glacier-slide-r350.replay.json`, `skate-walker/glacier-slide-r400.replay.json`, `skate-walker/glacier-slide-r450.replay.json`, `skate-walker/glacier-slide-r499.replay.json`
+- Can you follow both the dip in points and the recovery?
