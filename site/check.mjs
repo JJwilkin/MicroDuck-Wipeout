@@ -84,6 +84,25 @@ try {
   await driver.locator('#map').click()
   await page.getByText('World 01 · Live local races', { exact: true }).waitFor()
   const canvas = await page.locator('#ocean').elementHandle()
+  // The logo and the next-world preview must keep the live island mounted.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Reset Pool Party Island view' }).click()
+  const islandURL = page.url()
+  await page.click('#visitPeak')
+  await page.click('#night')
+  assert.deepEqual(
+    await page
+      .locator('#lighting button')
+      .evaluateAll((buttons) => buttons.map((b) => [b.id, b.getAttribute('aria-pressed')])),
+    [
+      ['day', 'false'],
+      ['night', 'true'],
+    ],
+  )
+  await page.click('#back')
+  await page.waitForSelector('body[data-mode=map]')
+  assert.equal(page.url(), islandURL)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Leaderboard' }).click()
   await page.locator('#entries a').first().waitFor()
   assert.equal(await page.locator('#seasonTitle').textContent(), 'Season 1 · Preview')
