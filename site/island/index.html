@@ -1,5 +1,9 @@
 <!-- Added to the shared island scene by site-pages. -->
 <link rel="stylesheet" href="./hub.css" />
+<button id="leaders" aria-label="View top ducks" class="onMap" aria-haspopup="dialog">
+  <small id="rankLabel">Leaderboard ↗</small>
+  <span id="podium" role="status">Loading scores…</span>
+</button>
 <button id="swapDuck" aria-haspopup="dialog" disabled>
   <img alt="" /><span><small>Swap duck</small><strong id="activeDuck">Trail</strong></span>
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -16,7 +20,7 @@
       <button aria-label="Close duck picker">×</button>
     </form>
   </div>
-  <p>Switch all eight lanes and follow your duck across worlds. Practice runs are unranked.</p>
+  <p>Your pick runs on all eight lanes. Practice runs are unranked.</p>
   <div id="duckTabs" role="group" aria-label="Duck source">
     <button data-list="pilots" aria-pressed="true">Pilots</button>
     <button data-list="top" aria-pressed="false">Top ducks</button>
@@ -45,47 +49,72 @@
 <div id="driver" hidden></div>
 <button id="train" class="onMap" disabled>Train your duck <span>→</span></button>
 <button id="drive" class="gold" disabled>Play course</button>
-<button id="more" aria-label="World menu" title="World menu" aria-haspopup="dialog">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" /></svg>
-</button>
+<nav id="dock" aria-label="World navigation">
+  <button id="worldTab" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M2.5 12h19M12 2.5q-8 9.5 0 19 8-9.5 0-19" />
+    </svg>
+    World
+  </button>
+  <button id="replays" data-page="../?studio" aria-label="Replay Studio">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6" />
+      <path d="m11 9 5 3-5 3Z" fill="currentColor" />
+    </svg>
+    <span>Replay Studio</span><span>Replays</span>
+  </button>
+  <button id="playground" data-page="../playground.html" aria-label="Playground">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5" />
+    </svg>
+    <span>Playground</span><span>Build</span>
+  </button>
+  <button id="tracker" data-page="../tracker.html" aria-label="Live tracker">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 12h5l3-9 4 18 3-9h5" />
+    </svg>
+    <span>Live tracker</span><span>Tracker</span>
+  </button>
+  <button id="trainingTab" data-page="../training.html">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 3v18h18M7 15l5-6 3 3 6-8M15 4h6v6" />
+    </svg>
+    <span>Training</span>
+  </button>
+  <button id="more" popovertarget="moreTools" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <circle cx="4" cy="12" r="1.5" />
+      <circle cx="12" cy="12" r="1.5" />
+      <circle cx="20" cy="12" r="1.5" />
+    </svg>
+    More
+  </button>
+  <div id="moreTools" popover role="group" aria-label="More tools"></div>
+</nav>
 <dialog id="workspace" aria-labelledby="panelTitle">
   <div class="top">
-    <button id="returnPanel"></button>
+    <button id="returnPanel">← Back</button>
     <h2 id="panelTitle"></h2>
-    <button id="returnWorld" aria-label="Back to world">Back to world ×</button>
+    <button id="returnWorld" aria-label="Back to world" title="Back to world">×</button>
   </div>
 </dialog>
 <section id="competition">
-  <div id="destinations">
-    <a href="../playground.html"><strong>Playground</strong><span>Build and test a course</span></a>
-    <a href="../training.html"><strong>Training</strong><span>Compare model checkpoints</span></a>
-    <a href="../tracker.html"
-      ><strong>Live tracker</strong><span>Follow competition runs as they arrive</span></a
-    >
-    <a href="../?studio"
-      ><strong>Replay Studio</strong><span>Review the Cup, highlights and your runs</span></a
-    >
-  </div>
   <div id="registration">
-    <small>Hugging Face competition</small>
-    <h2>Race your own duck</h2>
     <div class="shortcuts">
       <a href="../train.html">Training guide</a>
       <a href="../training.html">Training progress</a>
     </div>
     <details id="training">
-      <summary>Train a duck with a coding agent</summary>
-      <p>
-        Paste this prompt into your agent. It will train a pilot locally and publish the model to your
-        account.
-      </p>
+      <summary>Train with a coding agent</summary>
+      <p>Copy this prompt to train locally and publish your model on Hugging Face.</p>
       <pre id="prompt"></pre>
       <button id="copyPrompt">Copy prompt</button>
     </details>
-    <p>Already trained a duck? Enter its public Hugging Face model link to race.</p>
+    <label for="duckRepo">Enter a public Hugging Face model</label>
     <form id="enter">
       <input id="duckRepo" aria-label="Your duck on Hugging Face" required placeholder="you/your-duck" />
-      <button class="gold">Race it</button>
+      <button class="gold">Enter race</button>
     </form>
     <p id="enterStatus" role="status"></p>
   </div>
@@ -97,10 +126,29 @@
           <path d="m11 9 5 3-5 3Z" fill="currentColor" /></svg
         >Replay Studio</a
       >
-      <a href="../tracker.html">Live tracker →</a>
+      <a href="../tracker.html"
+        ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5" /></svg>Live tracker</a
+      >
     </div>
     <h2 id="seasonTitle">Duck standings</h2>
     <p id="seasonNote" role="status">Loading scores…</p>
+    <details id="rules" hidden>
+      <summary>Scoring and duck capabilities</summary>
+      <p>
+        Green tags show what a duck senses. Course data reveals the path and upcoming obstacles. A blind duck
+        gets only body feedback. Purple tags show available controls and gear. “Used in races” lists commands
+        recorded during the season.
+      </p>
+      <p>
+        Each course awards 70 points for finishing, up to 20 for the fraction of time left at the finish, and
+        10 for avoiding a fall or splash. A timeout earns only those last 10 points. The overall score
+        averages all courses. Ties share a rank.
+      </p>
+      <p>
+        Each duck gets one run per course. Averages include finish times only. Falls exclude splashes. Season
+        points use the original scoring system.
+      </p>
+    </details>
     <div id="entries"></div>
   </div>
 </section>

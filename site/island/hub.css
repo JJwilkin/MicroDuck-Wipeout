@@ -32,8 +32,78 @@ body[data-mode='flight'] header {
 #go {
   box-shadow: none;
 }
-#mission {
+#guide {
+  display: none;
+}
+#navigation {
+  padding: 4px;
+  border-radius: 16px;
+  background: #103654ed;
+  box-shadow: var(--shadow);
+  gap: 0;
+}
+#navigation button {
+  background: transparent;
+  box-shadow: none;
+}
+#navigation button:hover {
+  background: #ffffff21;
+}
+#mission,
+#spectate {
   gap: 10px;
+  border-radius: 18px;
+}
+#mission .gold,
+#spectate .gold {
+  min-height: 46px;
+}
+#mission .nav,
+#spectate :is(#previousDuck, #nextDuck) {
+  font-size: 24px;
+  padding: 0;
+}
+#visitPeak,
+#swapDuck,
+#leaders {
+  border-radius: 15px;
+}
+@media (min-width: 761px) and (min-height: 541px) {
+  #visitPeak {
+    width: 210px;
+    justify-content: space-between;
+  }
+  #visitPeak > span {
+    flex: 1;
+  }
+  #swapDuck {
+    min-width: 176px;
+  }
+  #swapDuck svg {
+    margin-left: auto;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px), (min-width: 761px) and (max-height: 750px) {
+  #visitPeak {
+    width: 184px;
+  }
+}
+@media (min-width: 801px) and (min-height: 541px) {
+  #mission {
+    gap: 10px;
+    padding: 13px 15px;
+  }
+  #brief {
+    min-width: 214px;
+  }
+  #drive,
+  #go {
+    font-size: 15px;
+    padding: 0 18px;
+  }
+  #go span {
+    margin-left: 4px;
+  }
 }
 #board {
   background: #fffefa;
@@ -46,50 +116,15 @@ body[data-mode='flight'] header {
 }
 #board summary {
   cursor: pointer;
+  min-height: 44px;
+  line-height: 24px;
   padding: 10px 0;
 }
 #competition {
-  margin: 12px 0;
+  margin: 14px 0 0;
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-#more {
-  padding: 0;
-  justify-content: center;
-}
-#destinations {
-  display: grid;
-  gap: 10px;
-}
-#competition #destinations a {
-  background: #e6f5f6;
-  border-radius: 16px;
-  padding: 14px 18px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px;
-  text-decoration: none;
-  color: var(--navy);
-}
-#destinations strong {
-  font:
-    22px Lilita,
-    system-ui;
-}
-#destinations span {
-  grid-column: 1;
-  color: #42607a;
-  font-size: 13px;
-}
-#destinations a::after {
-  content: '→';
-  font-size: 22px;
-  align-self: center;
-  grid-area: 1/2/3;
-}
-#competition #destinations a:hover {
-  background: #fff2bd;
 }
 .shortcuts,
 .competitor {
@@ -98,13 +133,10 @@ body[data-mode='flight'] header {
   flex-wrap: wrap;
 }
 .shortcuts {
-  margin: 0 0 20px;
-}
-#registration .shortcuts {
-  margin: 12px 0;
+  margin: 0 0 14px;
 }
 #competition .shortcuts a,
-#competition .competitor > a:not(.entry) {
+#competition .raceActions a {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -124,30 +156,30 @@ body[data-mode='flight'] header {
   background: var(--navy);
   color: white;
 }
-#competition #registration .shortcuts a {
-  background: white;
-}
 .competitor {
-  gap: 0 8px;
-  padding-bottom: 10px;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+  border-top: 1px solid #c1e5ec;
 }
 .competitor .entry {
   width: 100%;
 }
-#competition .competitor > a:not(.entry) {
+.raceActions {
   margin-left: auto;
+  display: flex;
+  gap: 6px;
 }
 .competitor button {
   background: var(--yellow);
 }
 #competition .shortcuts a:hover,
-#competition .competitor > a:not(.entry):hover {
+#competition .raceActions a:hover {
   filter: brightness(0.93);
 }
 #workspace {
   width: min(1480px, 96vw);
-  height: 94dvh;
-  max-height: 96dvh;
+  height: calc(100dvh - var(--dock-height) - 24px);
   padding: 0;
   background: #fffefa;
 }
@@ -156,7 +188,15 @@ body[data-mode='flight'] header {
   flex-direction: column;
 }
 #workspace .top {
-  padding: 12px 18px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #cfe4e8;
+}
+#workspace h2 {
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 24px;
 }
 #workspace iframe {
   width: 100%;
@@ -165,15 +205,23 @@ body[data-mode='flight'] header {
   min-height: 0;
   background: #e4f7f8;
 }
-#returnWorld {
-  background: var(--yellow);
+#returnWorld,
+#board #close,
+#picker .pickerHead button {
+  padding: 0;
+  font: 600 24px/1 system-ui;
+  background: #e6f5f6;
+  color: var(--navy);
+  border-radius: 50%;
+}
+#workspace:has(#returnPanel:not([hidden])) h2 {
+  padding-left: 6px;
 }
 @media (max-width: 760px) {
   #workspace {
     width: 100vw;
-    height: 100dvh;
+    height: calc(100dvh - var(--dock-height));
     max-width: none;
-    max-height: none;
     border-radius: 0;
   }
   #workspace .top {
@@ -182,25 +230,27 @@ body[data-mode='flight'] header {
     flex-wrap: wrap;
   }
   #workspace h2 {
-    order: 1;
-    flex-basis: 100%;
-    text-align: center;
     font-size: 20px;
   }
-  #workspace button {
+  #returnPanel {
     font-size: 13px;
     padding: 0 8px;
   }
 }
-#registration {
-  padding: 16px;
-  border-radius: 16px;
-  background: #dff7f6;
+#registration label {
+  display: block;
+  font-weight: 800;
+  margin: 18px 0 8px;
 }
 #board #training {
-  padding: 0;
-  margin: 4px 0;
+  padding: 4px 14px 14px;
+  background: #edf8f8;
+  border-radius: 14px;
+  margin: 0;
   border: none;
+}
+#board #training:not([open]) {
+  padding-bottom: 4px;
 }
 #training summary {
   color: var(--teal);
@@ -208,7 +258,8 @@ body[data-mode='flight'] header {
 #prompt {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 13px/1.5 system-ui;
+  font: 500 13px/1.5 system-ui;
+  margin: 10px 0;
   border-radius: 12px;
   padding: 12px;
   background: white;
@@ -223,13 +274,11 @@ body[data-mode='flight'] header {
   top: -1px;
   background: #fffefa;
   z-index: 1;
-  padding: 14px 0 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #cfe4e8;
 }
 #registration #enterStatus:empty {
   margin: 0;
-}
-#registration small {
-  margin-bottom: 6px;
 }
 #competition p {
   margin: 8px 0 14px;
@@ -244,7 +293,8 @@ body[data-mode='flight'] header {
   min-width: 0;
   border-radius: 12px;
   padding: 0 12px;
-  border: 2px solid #bedfe4;
+  border: 1px solid #96c6ce;
+  font-weight: 500;
   font-size: 16px;
   cursor: text;
 }
@@ -257,8 +307,8 @@ body[data-mode='flight'] header {
   grid-template-columns: 32px 36px minmax(0, 1fr) auto;
   gap: 6px;
   align-items: center;
-  border-top: 1px solid #c1e5ec;
-  padding: 10px 6px;
+  padding: 4px;
+  border-radius: 10px;
   color: var(--navy);
   overflow-wrap: anywhere;
   text-decoration: none;
@@ -313,7 +363,6 @@ body[data-mode='flight'] header {
   border-radius: 6px;
   color: #06565a;
   font: 750 11px system-ui;
-  text-transform: capitalize;
 }
 .badges strong {
   background: #ece8ff;
@@ -322,20 +371,11 @@ body[data-mode='flight'] header {
 .badges strong:empty {
   display: none;
 }
-@media (max-width: 1420px) {
+@media (max-width: 1110px) {
   #roam span {
     display: none;
   }
   #roam {
-    padding: 0;
-    justify-content: center;
-  }
-}
-@media (max-width: 1200px) {
-  #scores span {
-    display: none;
-  }
-  #scores {
     padding: 0;
     justify-content: center;
   }
@@ -391,38 +431,24 @@ body[data-mode='flight'] header {
   .island small {
     font-size: 9px;
   }
-  #guide {
-    display: none;
-  }
 }
 @media (max-width: 540px) {
-  #registration {
-    padding: 12px;
-  }
-  #train {
-    position: fixed;
-    left: 12px;
-    top: 82px;
-  }
   #mission {
     grid-template-columns: 44px 1fr 1fr 44px;
   }
   #mission .gold {
     padding: 0 4px;
   }
-  #go span {
-    display: none;
-  }
   #competition .entry {
     grid-template-columns: 26px 32px minmax(0, 1fr) auto;
-    padding: 9px 0;
+    padding: 2px 0;
   }
   .entry > b {
     width: 25px;
     height: 25px;
   }
 }
-body:has(#loading:not([hidden])) :is(#drive, #train, #competition) {
+body:has(#loading:not([hidden])) :is(#drive, #train, #competition, #leaders) {
   visibility: hidden;
 }
 @media (max-height: 540px) and (min-width: 580px) {
@@ -487,10 +513,10 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
   color: var(--navy);
   background: #fffefa;
   margin: auto auto auto 2%;
-  width: min(390px, 96vw);
-  padding: 19px;
+  width: min(420px, 96vw);
+  padding: 18px;
   border: 0;
-  border-radius: 24px;
+  border-radius: 20px;
   max-height: 92dvh;
   box-shadow: 0 14px 64px #072e4b50;
   overscroll-behavior: contain;
@@ -511,7 +537,7 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
 }
 #picker h2 {
   font:
-    30px/1.1 Lilita,
+    26px/1.1 Lilita,
     system-ui;
   margin: 0;
 }
@@ -716,6 +742,25 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
 @media (max-width: 540px) and (min-height: 541px) {
   #navigation {
     top: 140px;
+    right: 12px;
+    width: clamp(136px, 39vw, 160px);
+    justify-content: space-evenly;
+  }
+  body[data-mode='map'] #swapDuck {
+    width: clamp(136px, 39vw, 160px);
+  }
+  #swapDuck svg {
+    margin-left: auto;
+    flex: none;
+  }
+  #swapDuck span {
+    min-width: 0;
+  }
+  #swapDuck strong {
+    max-width: 100%;
+  }
+  #swapDuck img {
+    flex: none;
   }
 }
 @media (max-width: 389px) {
@@ -730,5 +775,415 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
   #visitPeak {
     padding: 6px;
     gap: 6px;
+  }
+}
+
+/* The same bar stays above the safe area on the map and inside modal views. */
+:root {
+  --dock-inset: max(17px, env(safe-area-inset-bottom));
+  --dock-height: calc(69px + var(--dock-inset));
+  --bottom: calc(var(--dock-height) + 2px);
+}
+#dock {
+  display: flex;
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: var(--dock-inset);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98vw;
+  gap: 3px;
+  padding: 7px 8px;
+  border-radius: 21px;
+  background: #103654f7;
+  box-shadow:
+    0 4px 16px #00284147,
+    inset 0 1px #ffffff29;
+}
+#dock button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 760;
+  background: transparent;
+  color: #fffefa;
+  border-radius: 15px;
+}
+#dock button:hover,
+#dock button:focus-visible {
+  background: #ffffff1c;
+}
+#dock button[aria-current],
+#dock:has(#moreTools [aria-current]) #more {
+  color: var(--navy);
+  background: #ffda62;
+}
+#dock svg {
+  stroke-width: 2.15;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+#dock button span + span {
+  display: none;
+}
+body[data-mode='flight'] #dock,
+body:has(#loading:not([hidden])) #dock {
+  display: none;
+}
+#board,
+#workspace,
+#picker {
+  bottom: var(--dock-height);
+  max-height: calc(100dvh - var(--dock-height) - 16px);
+}
+@media (max-width: 980px) {
+  #dock button {
+    padding: 0 10px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+@media (max-width: 860px) {
+  #dock {
+    width: min(98vw, 680px);
+  }
+  #dock button {
+    flex: 1;
+    padding: 4px 0;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 625px) {
+  :root {
+    --dock-inset: env(safe-area-inset-bottom, 0px);
+    --dock-height: calc(66px + var(--dock-inset));
+  }
+  #dock {
+    border-radius: 17px 17px 0 0;
+    max-width: none;
+    width: 100vw;
+    padding: 6px 4px calc(6px + var(--dock-inset));
+    bottom: 0;
+  }
+  #dock button {
+    font-size: 12px;
+    border-radius: 12px;
+    min-width: 0;
+  }
+  #dock button span:has(+ span) {
+    display: none;
+  }
+  #dock button span + span {
+    display: block;
+  }
+  #workspace {
+    max-height: calc(100dvh - var(--dock-height));
+  }
+}
+@media (max-height: 540px) and (min-width: 626px) {
+  :root {
+    --dock-inset: max(4px, env(safe-area-inset-bottom));
+    --dock-height: calc(56px + var(--dock-inset));
+  }
+  #dock {
+    padding: 3px;
+    border-radius: 16px;
+  }
+  #dock button {
+    font-size: 12px;
+    flex-direction: row;
+  }
+  #dock button span:has(+ span) {
+    display: none;
+  }
+  #dock button span + span {
+    display: block;
+  }
+}
+
+@media (max-width: 800px) and (min-aspect-ratio: 1/2), (max-height: 740px) {
+  #ocean {
+    --pool-focus: 1.3;
+  }
+}
+@media (max-height: 600px) {
+  #ocean {
+    --pool-focus: 0.65;
+  }
+}
+
+/* Phones open on spectating. Keep creation and manual practice one tap away. */
+#moreTools {
+  inset: auto max(10px, (100vw - 680px) / 2) var(--dock-height) auto;
+  margin: 0;
+  padding: 7px;
+  max-height: calc(100dvh - var(--dock-height) - 16px);
+  border: 0;
+  border-radius: 18px;
+  background: #103654;
+  box-shadow: var(--shadow);
+}
+#dock #moreTools button {
+  width: 100%;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 16px;
+  min-height: 46px;
+  font-size: 15px;
+  box-shadow: none;
+}
+#dock #moreTools button span:first-of-type {
+  display: block;
+}
+#dock #moreTools button span + span,
+#dock #moreTools #train span,
+body:not([data-mode='map']) #moreTools #drive,
+dialog #moreTools #drive {
+  display: none;
+}
+#dock #moreTools :is(#drive, #train) {
+  margin-top: 5px;
+  justify-content: center;
+  background: #ffffff1c;
+}
+#dock #moreTools #train {
+  background: var(--yellow);
+  color: var(--navy);
+}
+@media (max-width: 760px), (max-width: 960px) and (max-height: 540px) {
+  #mission #go {
+    grid-column: 1 / -1;
+    background: var(--yellow);
+    color: var(--navy);
+  }
+}
+
+/* Keep the course pins clear. Small screens get just the leading duck. */
+#leaders {
+  position: fixed;
+  top: calc(var(--top) + 136px);
+  right: 2%;
+  width: 210px;
+  padding: 12px 14px;
+  background: #103654ed;
+  color: white;
+  text-align: left;
+  border-radius: 17px;
+  box-shadow: var(--shadow);
+}
+#rankLabel {
+  display: block;
+  color: var(--yellow);
+  margin-bottom: 6px;
+  font-size: 10px;
+  letter-spacing: 1.35px;
+}
+#podium {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#podium > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#podium strong {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#podium b {
+  background: #c3e4f3;
+  color: var(--navy);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+}
+#podium > span:first-child b {
+  background: var(--yellow);
+}
+#podium > span:nth-child(3) b {
+  background: #ffb487;
+}
+#board:has(#standings:not([hidden])) {
+  width: min(96vw, 690px);
+}
+#board #rules,
+#board .comparison {
+  padding: 0;
+  margin: 0;
+  border: none;
+  width: 100%;
+  font-size: 14px;
+}
+#board .comparison:not([open]) {
+  width: auto;
+  flex: 1 0 max-content;
+}
+
+#competition #seasonNote {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+#seasonTitle {
+  font-size: 22px;
+}
+#board .comparison summary,
+#rules summary {
+  color: var(--teal);
+  font-weight: 800;
+}
+.totals {
+  width: 100%;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 10px 0;
+  text-align: center;
+  background: #e8f6f6;
+  border-radius: 13px;
+}
+.totals dt {
+  color: #41627a;
+  font-size: 12px;
+}
+.totals dd {
+  margin: 2px 0 0;
+  font: 20px Lilita;
+}
+.comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.comparison caption {
+  font-weight: 800;
+  padding: 8px 0;
+}
+.comparison :is(th, td) {
+  padding: 8px 4px;
+}
+.comparison :is(th, td):first-child {
+  text-align: left;
+}
+.comparison thead {
+  background: var(--navy);
+  color: white;
+}
+.comparison tbody tr:nth-child(even) {
+  background: #e8f6f6;
+}
+.comparison .finish {
+  color: var(--teal);
+  font-weight: 800;
+}
+.comparison .miss {
+  color: #a23818;
+}
+.badges .observed {
+  flex-basis: 100%;
+  background: none;
+  color: #41627a;
+  padding-left: 0;
+  text-transform: none;
+}
+.duckChoice .badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.duckChoice .badges strong {
+  font: 750 11px system-ui;
+}
+@media (max-width: 1100px), (max-height: 750px) {
+  #leaders {
+    width: 184px;
+    padding: 9px 11px;
+  }
+  #podium > span:not(:first-child),
+  #podium b {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #navigation {
+    padding: 2px;
+  }
+  #leaders {
+    left: 12px;
+    right: auto;
+    top: 140px;
+    max-width: calc(100vw - 178px);
+  }
+  #podium {
+    font-size: 12px;
+  }
+  #rankLabel {
+    font-size: 10px;
+    letter-spacing: 1px;
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 540px) {
+  #leaders {
+    top: 82px;
+    height: 44px;
+    padding-block: 5px;
+    border-radius: 12px;
+  }
+  #board:has(#standings:not([hidden])) {
+    padding-inline: 12px;
+  }
+  .totals dt {
+    font-size: 11px;
+  }
+  .totals dd {
+    font-size: 16px;
+  }
+  .comparison table {
+    font-size: 12px;
+  }
+  .comparison :is(th, td) {
+    padding: 7px 2px;
+  }
+  #competition .entry .badges {
+    grid-column: 1/-1;
+  }
+  .raceActions {
+    width: 100%;
+  }
+  .raceActions > * {
+    flex: 1;
+  }
+  .entry .badges > * {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+  .entry .badges .observed {
+    padding: 0;
+    font-size: 11px;
+  }
+  .entry .points small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 540px) {
+  #leaders {
+    display: none;
   }
 }

@@ -326,9 +326,10 @@ function fillPieces() {
   $('pieces').replaceChildren(
     ...Object.entries(PIECES).map(([type, piece]) => {
       const b = document.createElement('button')
-      b.textContent = '+ ' + piece.label
+      b.textContent = piece.label
+      b.setAttribute('aria-label', 'Add ' + piece.label)
       b.title = piece.about
-      b.style.borderLeft = `5px solid ${piece.color}`
+      b.style.setProperty('--seg', piece.color)
       b.onclick = () => {
         selected = Math.min(selected + 1, draft.segments.length)
         draft.segments.splice(selected, 0, {
@@ -380,6 +381,7 @@ function fillSegments() {
       ).map(([text, label, act]) => {
         const b = document.createElement('button')
         b.textContent = text
+        b.title = label
         b.setAttribute('aria-label', `${label}: ${piece.label} ${i + 1}`)
         b.onclick = (e) => {
           e.stopPropagation()

@@ -422,6 +422,12 @@ const mapEye = new T.Vector3(),
 const focus = new T.Vector3(),
   destination = new T.Vector3(),
   shift = new T.Vector3()
+function poolHeight() {
+  // The site can reserve more room for the course card and dock on short screens.
+  return (
+    Number(getComputedStyle(canvas).getPropertyValue('--pool-focus')) || (camera.aspect < 0.95 ? 3.85 : 2.56)
+  )
+}
 function overview() {
   const portrait = camera.aspect < 0.95
   const direction = snow
@@ -430,7 +436,7 @@ function overview() {
   const distance = snow ? Math.max(24.3, 28.4 / camera.aspect) : Math.max(12.4, 14 / camera.aspect)
   orbit.maxDistance = Math.max(24, distance * 1.5)
   mapCenter.copy(snow ? summit : origin)
-  if (!snow) mapCenter.y = portrait ? 3.85 : 2.56
+  if (!snow) mapCenter.y = poolHeight()
   destination.copy(mapCenter)
   mapEye.copy(direction.normalize().multiplyScalar(distance)).add(mapCenter)
 }
@@ -479,7 +485,7 @@ function choose(i: number) {
   history.replaceState(null, '', '?' + params + location.hash)
   if (mode === 'map') {
     const target = active.point(r.course.finish_x / 2)
-    const center = snow ? summit.clone() : new T.Vector3(0, camera.aspect < 0.95 ? 3.85 : 2.56, 0)
+    const center = snow ? summit.clone() : new T.Vector3(0, poolHeight(), 0)
     destination
       .set(target.x, target.z, -target.y)
       .lerp(center, T.MathUtils.smoothstep(orbit.getDistance(), 3, snow ? 16 : 10))
