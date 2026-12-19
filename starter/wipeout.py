@@ -4,6 +4,10 @@
     python starter/wipeout.py eval   <duck-folder> [--courses drills|cup|practice] [--replays DIR]
     python starter/wipeout.py race   <duck-folder> <course-name|my.course.json> [--out run.replay.json]
     python starter/wipeout.py publish <duck-folder> --repo <hf-user>/<repo-name>
+    python starter/wipeout.py train  --courses island --name my-duck   (see starter/train_level.py)
+    python starter/wipeout.py runs   [--hub <hf-user>/<dataset>]
+    python starter/wipeout.py stop   <run-id>
+    python starter/wipeout.py log    <run-id> <duck-folder> [--skill trail=checkpoint.onnx]
 
 `eval` uses the same simulator and scorer as the server, on the public practice courses, and
 compares with Dodger v2, the reference duck. The server races on hidden courses drawn from the
@@ -23,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim" / "python"))
+sys.path.insert(0, str(ROOT / "starter"))
 
 COURSES = ROOT / "sim" / "web" / "courses.json"
 BASELINE = Path(__file__).resolve().parent / "baseline-dodge-v2.json"
@@ -161,6 +166,124 @@ def cmd_publish(args) -> int:
     return 0
 
 
+def _status(meta: dict) -> str:
+    """A run's status as it really is: a `running` run whose process or job is gone has failed."""
+    from duck_rl.training_run import alive
+
+    status = meta["status"]
+    if status not in ("running", "queued"):
+        return status
+    if meta.get("job"):
+        from huggingface_hub import HfApi
+
+        stage = HfApi().inspect_job(job_id=meta["job"]["id"]).status.stage
+        return status if stage in ("RUNNING", "SCHEDULING", "UPDATING") else f"job {stage.lower()}"
+    if not alive(meta):
+        return "interrupted"
+    from datetime import datetime, timezone
+
+    quiet = datetime.now(timezone.utc) - datetime.fromisoformat(meta["updated_at"].replace("Z", "+00:00"))
+    minutes = int(quiet.total_seconds() // 60)
+    return status if minutes < 30 else f"{status}, but silent for {minutes} min"
+
+
+def _load_runs(args) -> list[tuple[dict, list[dict]]]:
+    """Every run's `run.json` and progress rows, newest first, from the folder or the dataset."""
+    root = Path(args.runs)
+    if args.hub:
+        from huggingface_hub import snapshot_download
+
+        root = Path(snapshot_download(args.hub, repo_type="dataset",
+                                      allow_patterns=["*/run.json", "*/progress.jsonl"]))
+    found = []
+    for path in root.glob("*/run.json"):
+        rows = [json.loads(line) for line in (path.parent / "progress.jsonl").read_text().splitlines() if line]
+        found.append((json.loads(path.read_text()), rows))
+    return sorted(found, key=lambda pair: pair[0]["started_at"], reverse=True)
+
+
+def cmd_runs(args) -> int:
+    runs = [r for r in _load_runs(args) if not args.run or r[0]["id"] == args.run]
+    if not runs:
+        print("No training runs yet. Start one with: python starter/wipeout.py train --courses island")
+        return 0
+    for meta, rows in runs:
+        status = _status(meta)
+        last = rows[-1] if rows else None
+        line = f"{meta['id']}  {status}"
+        if last:
+            line += (f"  checkpoint {last['checkpoint']}, {last['steps']:,} decisions, "
+                     f"mean {last['mean_points']:.1f} points, "
+                     f"{last['finished']}/{len(meta['levels'])} courses cleared")
+        print(line)
+        if not args.run and len(runs) > 1:
+            continue
+        for level in meta["levels"]:
+            marks = []
+            for row in rows[-12:]:
+                result = row["levels"][level["id"]]
+                marks.append(f"{result['points']:5.0f}" + ("*" if result["finished"] == result["runs"] else " "))
+            print(f"  {level['title'][:22]:22} " + " ".join(marks))
+        if rows:
+            print("  points at each checkpoint (the last 12); * means it finished every race")
+    return 0
+
+
+def cmd_stop(args) -> int:
+    from duck_rl.training_run import TrainingRun, pull
+
+    folder = Path(args.runs) / args.run
+    if not folder.exists() and args.hub:
+        pull(args.hub, args.run, args.runs)
+    run = TrainingRun(folder)
+    if run.meta["status"] not in ("running", "queued"):
+        print(f"{args.run} is already {run.meta['status']}.")
+        return 0
+    if run.meta.get("job"):
+        from huggingface_hub import HfApi
+
+        HfApi().cancel_job(job_id=run.meta["job"]["id"])
+        latest = TrainingRun(pull(run.meta["hub"], args.run, args.runs))
+        latest.finish("stopped")
+        print(f"Cancelled the Hugging Face job and marked {args.run} stopped. Its checkpoints are kept.")
+        return 0
+    (folder / "stop").touch()
+    print(f"Asked {args.run} to stop. It saves and exits after the iteration it is on; "
+          f"continue it later with: python starter/wipeout.py train --resume {args.run}")
+    return 0
+
+
+def cmd_log(args) -> int:
+    from duck_rl.training_run import TrainingRun, resolve_courses
+
+    if cmd_check(args):
+        return 1
+    folder = Path(args.runs) / args.run
+    skills = dict(pair.split("=", 1) for pair in args.skill)
+    if folder.exists():
+        run = TrainingRun(folder)
+    else:
+        manifest = json.loads((args.duck / "manifest.json").read_text())
+        run = TrainingRun.create(args.run, args.method, resolve_courses(args.courses),
+                                 manifest["wipeout"]["senses"], manifest["wipeout"]["drives"],
+                                 {"skills": {k: Path(v).name for k, v in skills.items()}},
+                                 root=args.runs, hub=args.hub)
+        print(f"Started run {run.meta['id']}; pass this id to log the next checkpoint.")
+    row = run.record(args.duck, args.steps if args.steps is not None else len(run.rows()),
+                     seeds=args.seeds, skill_files=skills)
+    if args.done:
+        run.finish("done")
+    print(f"{run.meta['id']} checkpoint {row['checkpoint']}: mean {row['mean_points']:.1f} points, "
+          f"{row['finished']}/{len(row['levels'])} courses cleared.")
+    return 0
+
+
+def cmd_train(args) -> int:
+    import train_level
+
+    return train_level.train(args)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -183,6 +306,31 @@ def main() -> int:
     p.add_argument("duck", type=Path)
     p.add_argument("--repo", required=True, help="<your-hf-user>/<repo-name>")
     p.set_defaults(func=cmd_publish)
+    import train_level
+
+    p = sub.add_parser("train", help="train a pilot with RL on the courses you choose")
+    train_level.add_arguments(p)
+    p.set_defaults(func=cmd_train)
+    p = sub.add_parser("runs", help="list training runs and each course's progress")
+    p.add_argument("run", nargs="?", help="show one run")
+    p.set_defaults(func=cmd_runs)
+    p = sub.add_parser("stop", help="stop a training run; its checkpoints are kept")
+    p.add_argument("run")
+    p.set_defaults(func=cmd_stop)
+    p = sub.add_parser("log", help="race a duck you trained elsewhere on a run's courses and add it as a checkpoint")
+    p.add_argument("run", help="a run id, or a name for a new run")
+    p.add_argument("duck", type=Path)
+    p.add_argument("--courses", default="island", help="for a new run: sets, course names or .json files")
+    p.add_argument("--method", default="external", help="for a new run: how the duck is trained")
+    p.add_argument("--skill", action="append", default=[], metavar="NAME=FILE.onnx",
+                   help="race with this ONNX behind a stock skill (trail or jump), to score a skill in training")
+    p.add_argument("--steps", type=int, help="training steps so far (default: the checkpoint number)")
+    p.add_argument("--seeds", type=int, default=3, help="races per course")
+    p.add_argument("--done", action="store_true", help="mark the run finished")
+    p.set_defaults(func=cmd_log)
+    for name in ("runs", "stop", "log"):
+        sub.choices[name].add_argument("--runs", default="runs", help="folder that holds training runs")
+        sub.choices[name].add_argument("--hub", help="the Hugging Face dataset the runs are mirrored to")
     args = parser.parse_args()
     return args.func(args)
 

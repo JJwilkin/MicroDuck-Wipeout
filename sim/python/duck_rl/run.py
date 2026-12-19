@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,11 +49,17 @@ def make_sim(course: Course, seed: int = 0, skates: bool = False) -> duck_sim.Du
     if skates:
         from duck_rl.skates import skates_robot_xml
         robot = skates_robot_xml(ROBOT_DIR, ROBOT_XML, "_robot_skates.xml")
+    # The scene must sit beside the robot's meshes. Each process writes its own file, so
+    # processes racing the same course at once do not read each other's half-written scene.
     scene = build_scene_xml(
         course, Path(robot),
-        ROBOT_DIR / f"_course_{course.name}{'_skates' if skates else ''}.xml", skates=skates,
+        ROBOT_DIR / f"_course_{course.name}{'_skates' if skates else ''}_{os.getpid()}.xml",
+        skates=skates,
     )
-    sim = duck_sim.DuckSim(scene_xml=str(scene), seed=seed, ground_z=DECK_TOP_M)
+    try:
+        sim = duck_sim.DuckSim(scene_xml=str(scene), seed=seed, ground_z=DECK_TOP_M)
+    finally:
+        scene.unlink(missing_ok=True)
     if skates:
         from duck_rl.skates import Blades
         sim.blades = Blades(sim.model)

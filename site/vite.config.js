@@ -19,6 +19,8 @@ export default {
               mast = mast.replace('href="playground.html"', 'href="playground.html" aria-current="page"')
             if (ctx.filename.endsWith('/tracker.html'))
               mast = mast.replace('href="tracker.html"', 'href="tracker.html" aria-current="page"')
+            if (ctx.filename.endsWith('/training.html'))
+              mast = mast.replace('href="training.html"', 'href="training.html" aria-current="page"')
             return html.replace('<!-- mast -->', mast)
           }
           return readFileSync(new URL('../render/island/index.html', import.meta.url), 'utf8')
@@ -40,6 +42,7 @@ export default {
         duck: 'duck.html',
         tracker: 'tracker.html',
         playground: 'playground.html',
+        training: 'training.html',
         island: 'island/index.html',
       },
       output: {

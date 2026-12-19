@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Training · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./pool.css" />
+    <link rel="stylesheet" href="./training.css" />
+  </head>
+  <body class="watch">
+    <!-- mast -->
+    <main class="wrap" id="training">
+      <header class="card intro">
+        <div>
+          <h1>Training</h1>
+          <p id="source">Sample run. Enter the dataset your runs are mirrored to.</p>
+        </div>
+        <form id="open">
+          <label for="hub">Hugging Face dataset</label>
+          <input id="hub" name="hub" placeholder="your-name/wipeout-training" autocomplete="off" />
+          <button class="button gold">Show runs</button>
+        </form>
+      </header>
+      <p id="message" role="status">Loading training runs…</p>
+      <div class="board">
+        <section class="card" aria-labelledby="runsTitle">
+          <h2 id="runsTitle">Runs</h2>
+          <ol id="runs"></ol>
+          <details>
+            <summary>Start a run</summary>
+            <pre id="howto">
+python starter/wipeout.py train --courses island --name my-duck --hub your-name/wipeout-training</pre
+            >
+            <button class="button" id="copy" type="button">Copy command</button>
+          </details>
+        </section>
+        <section class="card" id="run" hidden>
+          <div class="line">
+            <div>
+              <small class="eyebrow" id="facts"></small>
+              <h2 id="name"></h2>
+            </div>
+            <strong id="status"></strong>
+          </div>
+          <p id="summary"></p>
+          <p class="key">
+            Points at each checkpoint. <i class="dot full"></i> finished every race
+            <i class="dot"></i> did not <span class="rule"></span> 100 points is the finish line
+            <span class="rule ref"></span> Dodger v2
+          </p>
+          <div id="levels"></div>
+          <pre id="manage"></pre>
+        </section>
+        <section class="card stage" id="stage" hidden>
+          <div class="line">
+            <div>
+              <small class="eyebrow" id="clipWhen"></small>
+              <h2 id="clipTitle"></h2>
+            </div>
+            <strong id="clipResult"></strong>
+          </div>
+          <div id="view"><canvas aria-label="Checkpoint replay" tabindex="0"></canvas></div>
+        </section>
+        <section class="card" id="tableCard" hidden>
+          <h2>Latest checkpoint</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Finished</th>
+                <th>Points</th>
+                <th>Best time</th>
+                <th>Fails on</th>
+                <th>Since start</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </section>
+      </div>
+      <div id="tip" role="tooltip" hidden></div>
+    </main>
+    <script type="module" src="./training.ts"></script>
+  </body>
+</html>

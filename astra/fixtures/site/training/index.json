@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "runs": [
+  {
+   "id": "island-pilot-20261219-013310",
+   "name": "Island Pilot",
+   "method": "ppo-pilot",
+   "senses": [
+    "course"
+   ],
+   "drives": "skills",
+   "status": "done",
+   "started_at": "2026-12-19T01:33:10Z",
+   "updated_at": "2026-12-19T01:55:59Z",
+   "checkpoints": 11,
+   "best": {
+    "checkpoint": 10,
+    "mean_points": 125.06,
+    "finished": 5
+   },
+   "job": null,
+   "levels": 8
+  }
+ ]
+}

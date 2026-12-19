@@ -345,18 +345,24 @@ def skills_pilot(duck: Duck, course: Course, senses_out: list):
 
 
 def race(duck: Duck, course: Course, seed: int = 0, duck_id: Optional[str] = None,
-         kind: Optional[str] = None, title: Optional[str] = None, color: str = "yellow") -> dict:
-    """Run ``duck`` through ``course`` and return the Replay."""
+         kind: Optional[str] = None, title: Optional[str] = None, color: str = "yellow",
+         senses_out: Optional[list] = None, skill_files: Optional[dict] = None) -> dict:
+    """Run ``duck`` through ``course`` and return the Replay.
+
+    ``senses_out`` receives the duck's ``Senses`` once the simulator exists, which is how
+    ``level_env`` watches a run in progress. ``skill_files`` swaps the ONNX behind a stock
+    skill (``{"trail": path}``), to try a skill checkpoint that is still in training.
+    """
     from duck_rl.replay import record_replay
 
-    senses: list[Senses] = []
+    senses: list[Senses] = [] if senses_out is None else senses_out
     if duck.drives == "joints":
         skills = {"duck": joints_skill(duck, course, senses)}
 
         def pilot(sim, _course):
             return 0.0, 0.0, 0.0, "duck"
     else:
-        skills = dict(SKILL_FILES)
+        skills = SKILL_FILES | {k: Path(v) for k, v in (skill_files or {}).items()}
         pilot = skills_pilot(duck, course, senses)
     try:
         replay = record_replay(course, pilot, seed, duck_id=duck_id or duck.name, label=duck.name,
