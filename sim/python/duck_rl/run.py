@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,10 +43,15 @@ class CourseRun:
 
 
 def make_sim(course: Course, seed: int = 0) -> duck_sim.DuckSim:
+    # The scene must sit beside the robot's meshes. Each process writes its own file, so
+    # processes racing the same course at once do not read each other's half-written scene.
     scene = build_scene_xml(
-        course, Path(ROBOT_XML), ROBOT_DIR / f"_course_{course.name}.xml"
+        course, Path(ROBOT_XML), ROBOT_DIR / f"_course_{course.name}_{os.getpid()}.xml"
     )
-    sim = duck_sim.DuckSim(scene_xml=str(scene), seed=seed, ground_z=DECK_TOP_M)
+    try:
+        sim = duck_sim.DuckSim(scene_xml=str(scene), seed=seed, ground_z=DECK_TOP_M)
+    finally:
+        scene.unlink(missing_ok=True)
     obstacles = MovingObstacles(course, sim.model)
     sim.on_physics_step = obstacles.update
     sim.reset()

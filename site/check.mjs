@@ -127,6 +127,23 @@ try {
     'Season progress · 4/4 courses',
     'Finished · 173.5 pts',
   ])
+  // The Training page opens on the bundled sample run: a chart per course, and a checkpoint's replay.
+  await page.goto(url + 'training.html')
+  await page.waitForSelector('#view.ready')
+  const kept = page.locator('#levels circle.on')
+  assert.equal(await kept.count(), 1)
+  await page.locator('#levels figure:first-child circle').first().click()
+  await page.getByText('Checkpoint 0 ·', { exact: false }).first().waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      charts: document.querySelectorAll('#levels figure').length,
+      rows: document.querySelectorAll('#rows tr').length,
+      first: document.querySelector('#levels figcaption span').textContent,
+      playing: document.querySelector('#clipTitle').textContent,
+      width: document.documentElement.scrollWidth,
+    })),
+    { charts: 8, rows: 8, first: 'Spin Pier', playing: 'Spin Pier', width: 390 },
+  )
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

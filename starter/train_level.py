@@ -16,6 +16,8 @@ checkpoint already walks.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 
@@ -284,9 +286,10 @@ def export(params: dict, senses: list[str], folder: Path, name: str) -> None:
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)],
                               producer_name="microduck-wipeout")
     model.ir_version = 9
-    make_examples.write(Path(folder).resolve(), model, make_examples.manifest(
-        name, "A pilot trained with PPO on MicroDuck Wipeout courses; drives the stock skills.",
-        {"senses": senses, "drives": "skills"}))
+    with contextlib.redirect_stdout(io.StringIO()):
+        make_examples.write(Path(folder).resolve(), model, make_examples.manifest(
+            name, "A pilot trained with PPO on MicroDuck Wipeout courses; drives the stock skills.",
+            {"senses": senses, "drives": "skills"}))
 
 
 # ---- the run --------------------------------------------------------------------------------
@@ -390,8 +393,9 @@ def train(args: argparse.Namespace) -> int:
                 "finished": sum(e[2] == "finished" for e in episodes),
                 "command_noise": [round(float(s), 3) for s in np.exp(params["log_std"])],
             }
-            print(f"iteration {done_iterations}/{cfg['iterations']}: {len(episodes)} practice runs, "
-                  f"mean {stats['mean_points']} points, {stats['finished']} finished", flush=True)
+            print(f"iteration {done_iterations}/{cfg['iterations']}: {len(episodes)} practice runs ended"
+                  + (f", mean {stats['mean_points']} points, {stats['finished']} finished" if episodes else ""),
+                  flush=True)
             if done_iterations % cfg["eval_every"] == 0 or done_iterations == cfg["iterations"]:
                 checkpoint(pool, stats)
                 saved_at = done_iterations
