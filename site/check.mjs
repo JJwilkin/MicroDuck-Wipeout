@@ -171,7 +171,9 @@ try {
   for (const course of JSON.parse(await readFile('sim/web/courses.json', 'utf8')))
     assert.equal(sceneXml(course), scenes[course.name], course.name)
   await page.goto(url + 'playground.html')
-  await page.getByText('Ready.', { exact: false }).waitFor({ timeout: 60000 })
+  await page
+    .getByText('Ready. Add obstacles, then run the autopilot or drive.', { exact: true })
+    .waitFor({ timeout: 60000 })
   await page.fill(
     '#paste',
     '{"title": "Two planks", "segments": [{"type": "flat", "length": 0.2}, {"type": "gap", "length": 0.03}]}',
@@ -185,17 +187,35 @@ try {
   await page.waitForSelector('#view.ready')
   const kept = page.locator('#levels circle.on')
   assert.equal(await kept.count(), 1)
-  await page.locator('#levels figure:first-child circle').first().click()
-  await page.getByText('Checkpoint 0 ·', { exact: false }).first().waitFor()
+  // Spin Pier kept its original recording. The latest checkpoint still has its own results.
+  const spin = page.locator('#levels figure:first-child circle')
+  await spin.last().click()
+  await page.waitForSelector('#view.ready')
+  assert.deepEqual(await page.locator('#clipWhen, #clipResult, #recording, #outcome').allTextContents(), [
+    'Checkpoint 10 · ' + (409600).toLocaleString() + ' steps',
+    '135.51 pts · 3/3 finished',
+    'Replay from checkpoint 0',
+    'finished',
+  ])
+  await spin.first().click()
+  await page.waitForSelector('#view.ready')
   assert.deepEqual(
     await page.evaluate(() => ({
       charts: document.querySelectorAll('#levels figure').length,
       rows: document.querySelectorAll('#rows tr').length,
       first: document.querySelector('#levels figcaption span').textContent,
       playing: document.querySelector('#clipTitle').textContent,
+      when: document.querySelector('#clipWhen').textContent,
       width: document.documentElement.scrollWidth,
     })),
-    { charts: 8, rows: 8, first: 'Spin Pier', playing: 'Spin Pier', width: 390 },
+    {
+      charts: 8,
+      rows: 8,
+      first: 'Spin Pier',
+      playing: 'Spin Pier',
+      when: 'Checkpoint 0 · 0 steps',
+      width: 390,
+    },
   )
   assert.deepEqual(errors, [])
 } finally {
