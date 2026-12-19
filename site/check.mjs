@@ -93,6 +93,8 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'Reset Pool Party Island view' }).click()
   const islandURL = page.url()
+  // Switching pilots and worlds must work without a second physics download.
+  await page.route('**/play/mujoco.wasm', (route) => route.abort())
   // A failed download must leave Trail selected. Retry once and reuse the engine in Snow Peak.
   let downloads = 0
   await page.route('**/pilot-runtime-*.gz', (route) =>
@@ -114,6 +116,7 @@ try {
   await page.getByText('World 02 · Live local races', { exact: true }).waitFor({ timeout: 90000 })
   await page.getByRole('button', { name: 'Switch pilot Course Pilot', exact: true }).waitFor()
   assert.equal(downloads, 2)
+  await page.unroute('**/play/mujoco.wasm')
   assert.deepEqual(await page.locator('#world, #worldName, #activeDuck').allTextContents(), [
     'World 02 · Live local races',
     'Snow Peak',

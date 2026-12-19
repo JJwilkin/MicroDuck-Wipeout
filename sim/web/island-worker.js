@@ -5,11 +5,12 @@ import { pilot } from './island-pilot.js'
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
 import { ReplayRecorder } from './replay.js'
+import { loadNetwork } from '../../render/island/onnx.js'
 
 const json = async (url) => (await fetch(url)).json()
 const period = 1000 / CONTROL_HZ
 
-function lane(sim, index, model, network) {
+function lane(sim, index, model, network, send) {
   let recorder, end, sent, drive
   function reset() {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
@@ -23,7 +24,7 @@ function lane(sim, index, model, network) {
     })
     delete run.results
     delete run.frames.command
-    postMessage({ index, run })
+    send({ index, run })
     end = Infinity
     sent = recorder.events.length
   }
@@ -46,51 +47,61 @@ function lane(sim, index, model, network) {
       events: recorder.events.slice(sent),
     }
     sent = recorder.events.length
-    postMessage({ index, frame })
+    send({ index, frame })
   }
 }
 
-self.onmessage = async ({ data: { names, model } }) => {
-  let paused = false
-  self.onmessage = ({ data }) => {
+// Keep MuJoCo and the robot in one worker. Switch between ticks so no inference
+// can still be using a session or a scene when it is released.
+let pending,
+  paused = false
+self.onmessage = ({ data }) => {
+  if (typeof data === 'string') {
     paused = data === 'pause'
+    return
   }
-  try {
-    const [engine, duck, courses, scenes, network] = await Promise.all([
-      loadMujoco(),
-      json(new URL('./duck.json', import.meta.url)),
-      json(new URL('./courses.json', import.meta.url)),
-      json(new URL('./scenes.json', import.meta.url)),
-      model.kind === 'network'
-        ? import('../../render/island/onnx.js').then((m) => m.loadNetwork(model))
-        : null,
-    ])
-    installRobot(engine, duck)
-    const policies = equipped(duck.policies, model.motors)
-    const steps = names.map((name, index) => {
-      const course = courses.find((c) => c.name === name)
+  pending = data
+  paused = false
+}
+
+async function run() {
+  const [engine, duck, courses, scenes] = await Promise.all([
+    loadMujoco(),
+    json(new URL('./duck.json', import.meta.url)),
+    json(new URL('./courses.json', import.meta.url)),
+    json(new URL('./scenes.json', import.meta.url)),
+  ])
+  installRobot(engine, duck)
+  let network,
+    sims = [],
+    steps = [],
+    next = performance.now()
+  for (;;) {
+    if (pending) {
+      const { names, model, race } = pending
+      pending = undefined
+      const send = (message) => postMessage({ ...message, race })
+      for (const sim of sims) sim.dispose()
+      await network?.release()
+      network = model.kind === 'network' ? await loadNetwork(model) : null
+      const policies = equipped(duck.policies, model.motors)
       const skates = Boolean(network?.gear.includes('skates'))
-      const sim = new DuckSim(engine, duck, policies, course, scenes[name], { skates })
-      return lane(sim, index, model, network)
-    })
-    let next = performance.now()
-    async function tick() {
-      if (paused) {
-        next = performance.now()
-        setTimeout(tick, 200)
-        return
-      }
-      try {
-        for (const step of steps) await step()
-      } catch (error) {
-        postMessage({ error: String(error) })
-        return
-      }
-      next = Math.max(next + period, performance.now() - period)
-      setTimeout(tick, Math.max(0, next - performance.now()))
+      sims = names.map((name) => {
+        const course = courses.find((c) => c.name === name)
+        return new DuckSim(engine, duck, policies, course, scenes[name], { skates })
+      })
+      steps = sims.map((sim, index) => lane(sim, index, model, network, send))
+      next = performance.now()
     }
-    tick()
-  } catch (error) {
-    postMessage({ error: String(error) })
+    if (paused || !steps.length) {
+      next = performance.now()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      continue
+    }
+    for (const step of steps) await step()
+    next = Math.max(next + period, performance.now() - period)
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, next - performance.now())))
   }
 }
+
+run().catch((error) => postMessage({ error: String(error) }))

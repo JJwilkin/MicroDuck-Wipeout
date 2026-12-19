@@ -258,6 +258,7 @@ export const liveEvents = new EventTarget()
 let currentMotor = ''
 let demo = false
 let races: Worker | undefined
+let raceId = 0
 let startup: number | undefined
 const covered = () => document.hidden || board.open || workspace?.open || picker?.open
 function syncRaces() {
@@ -273,33 +274,39 @@ export function localRaces(model = liveDuck) {
   liveDuck = model
   currentMotor = ''
   clearTimeout(startup)
-  races?.terminate()
+  const race = ++raceId
   demo = false
   for (const t of tracks) {
     t.feed = undefined
     t.time = t.heat = 0
   }
   $('world').textContent = worldLabel() + ' · Starting races'
-  const worker = new Worker(new URL('../../sim/web/island-worker.js', import.meta.url), { type: 'module' })
-  races = worker
+  const worker = (races ??= new Worker(new URL('../../sim/web/island-worker.js', import.meta.url), {
+    type: 'module',
+  }))
   liveEvents.dispatchEvent(new Event('loading'))
   const fallback = (reason: string) => {
     if (worker !== races) return
     clearTimeout(startup)
+    startup = undefined
     console.warn('Local races unavailable', reason)
     worker.terminate()
     races = undefined
     liveEvents.dispatchEvent(new CustomEvent('failed', { detail: reason }))
-    if (model !== trail) return localRaces(trail)
     demo = true
     for (const t of tracks) t.feed = undefined
     $('world').textContent = worldLabel() + ' · Recorded demo'
     $('detail').textContent = 'Recorded demo · ' + active.label
   }
   worker.onerror = (e) => fallback(e.message)
-  worker.onmessage = ({ data }: { data: { index: number; run?: Replay; frame?: Frame; error?: string } }) => {
+  worker.onmessage = ({
+    data,
+  }: {
+    data: { race: number; index: number; run?: Replay; frame?: Frame; error?: string }
+  }) => {
     if (worker !== races) return
     if (data.error) return fallback(data.error)
+    if (data.race !== race) return
     const { index: i, run, frame } = data,
       t = tracks[i]
     if (run) {
@@ -340,7 +347,7 @@ export function localRaces(model = liveDuck) {
     }
   }
   startup = window.setTimeout(() => fallback('The model took too long to start.'), 30000)
-  worker.postMessage({ names: tracks.map((t) => t.run.course.name), model })
+  worker.postMessage({ names: tracks.map((t) => t.run.course.name), model, race })
 }
 const route = poolTracks.slice(1).map((next, i) => {
   const a = poolTracks[i].point(poolTracks[i].run.course.finish_x + 0.39),
