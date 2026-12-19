@@ -2,7 +2,7 @@
 
     python starter/wipeout.py check  <duck-folder>
     python starter/wipeout.py eval   <duck-folder> [--courses drills|cup|practice] [--replays DIR]
-    python starter/wipeout.py race   <duck-folder> <course-name> [--out run.replay.json]
+    python starter/wipeout.py race   <duck-folder> <course-name|my.course.json> [--out run.replay.json]
     python starter/wipeout.py publish <duck-folder> --repo <hf-user>/<repo-name>
 
 `eval` uses the same simulator and scorer as the server, on the public practice courses, and
@@ -36,6 +36,13 @@ def courses() -> dict[str, dict]:
     return {c["name"]: c for c in json.loads(COURSES.read_text())}
 
 
+def course_spec(name: str) -> dict:
+    """A practice course by name, or a course file such as one saved from the Playground."""
+    if name.endswith(".json"):
+        return json.loads(Path(name).read_text())
+    return courses()[name]
+
+
 def pick(which: str) -> list[str]:
     names = list(courses())
     if which == "drills":
@@ -65,14 +72,14 @@ def _race_one(job: tuple[str, str, str | None]) -> dict:
     from duck_rl.course import Course
     from duck_rl.entry import load_duck, race
 
-    course = courses()[name]
-    replay = race(load_duck(folder), Course.from_dict(course), 0, kind=course["kind"],
+    course = course_spec(name)
+    replay = race(load_duck(folder), Course.from_dict(course), 0, kind=course.get("kind"),
                   title=course.get("title"))
     if replays:
         Path(replays).mkdir(parents=True, exist_ok=True)
-        (Path(replays) / f"{name}.replay.json").write_text(json.dumps(replay, separators=(",", ":")))
+        (Path(replays) / f"{course['name']}.replay.json").write_text(json.dumps(replay, separators=(",", ":")))
     result = replay["results"][0]
-    return {"course": name, "title": course.get("title", name), **{
+    return {"course": course["name"], "title": course.get("title", name), **{
         k: result.get(k) for k in ("outcome", "points", "finish_time_s", "stuck_on")}}
 
 
@@ -112,8 +119,8 @@ def cmd_race(args) -> int:
     from duck_rl.course import Course
     from duck_rl.entry import load_duck, race
 
-    course = courses()[args.course]
-    replay = race(load_duck(args.duck), Course.from_dict(course), 0, kind=course["kind"],
+    course = course_spec(args.course)
+    replay = race(load_duck(args.duck), Course.from_dict(course), 0, kind=course.get("kind"),
                   title=course.get("title"))
     result = replay["results"][0]
     print(f"{course.get('title', args.course)}: {result['outcome']}, {result['points']:.1f} points")
@@ -169,7 +176,7 @@ def main() -> int:
     p.set_defaults(func=cmd_eval)
     p = sub.add_parser("race", help="race one course")
     p.add_argument("duck", type=Path)
-    p.add_argument("course")
+    p.add_argument("course", help="a course name, or a .course.json file such as one from the Playground")
     p.add_argument("--out", help="write the replay here")
     p.set_defaults(func=cmd_race)
     p = sub.add_parser("publish", help="publish to Hugging Face with the microduck-wipeout tag")
