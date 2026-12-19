@@ -63,8 +63,8 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(44, 1, 0.38, 100)
 const root = new T.Group()
 root.rotation.x = -Math.PI / 2
-scene.background = new T.Color('#a9e4fc')
 const haze = new T.Fog('#a9e4fc', 16, 54)
+scene.background = haze.color
 scene.fog = haze
 const sun = new T.DirectionalLight('#fff3dd', world.lighting.sun)
 sun.position.set(-4, 8, 4)
@@ -296,21 +296,35 @@ const route = poolTracks.slice(1).map((next, i) => {
 const water = resort(root, route, !software)
 const peak = snowPeak(root)
 peak.mountain.position.set(peakX, peakY, 0)
+// Keep the passenger in the stock duck's recorded start pose throughout the crossing.
+const boarding = poolRuns[0]
+const passenger = makeDuck(boarding.ducks[0])
+pose(passenger, boarding.frames.ducks[0], bracket(boarding.frames.t, 0))
+const rider = new T.Group()
+rider.position.z = -boarding.course.deck.top_z
+rider.rotation.z = Math.PI + 0.5
+rider.add(...passenger)
+peak.seat.add(rider)
 const summit = new T.Vector3(peakX, 4.16, -peakY)
 const origin = new T.Vector3()
+const tint = new T.Color()
+let hazeRange = 65
+function atmosphere(approach: number, night: boolean) {
+  hazeRange = T.MathUtils.lerp(65, 29, approach)
+  haze.color.set(0xa9e4fc).lerp(tint.set(night ? 0x232f61 : winter.sky), approach)
+  sun.color.set(0xfff3dd).lerp(tint.set(0x9aaaff), night ? approach : 0)
+  sun.intensity = T.MathUtils.lerp(world.lighting.sun, night ? 1.35 : winter.lighting.sun, approach)
+  fill.color.set(0xfffcf8).lerp(tint.set(0xb2a6ee), night ? approach : 0)
+  fill.groundColor.set(0xffe9ce).lerp(tint.set(0x443366), night ? approach : 0)
+  fill.intensity = T.MathUtils.lerp(world.lighting.fill, night ? 1.32 : winter.lighting.fill, approach)
+  peak.lamps.visible = night && approach > 0
+  peak.windows.emissive.set(0xff9118)
+  peak.windows.emissiveIntensity = night ? 2 * approach : 0
+}
 function lighting(night: boolean) {
   $('day').setAttribute('aria-pressed', String(!night))
   $('night').setAttribute('aria-pressed', String(night))
-  scene.background = new T.Color(night ? 0x232f61 : snow ? winter.sky : 0xa9e4fc)
-  haze.color.copy(scene.background)
-  sun.color.set(night ? 0x9aaaff : 0xfff3dd)
-  sun.intensity = night ? 1.35 : snow ? winter.lighting.sun : world.lighting.sun
-  fill.color.set(night ? 0xb2a6ee : 0xfffcf8)
-  fill.groundColor.set(night ? 0x443366 : 0xffe9ce)
-  fill.intensity = night ? 1.32 : snow ? winter.lighting.fill : world.lighting.fill
-  peak.lamps.visible = night
-  peak.windows.emissive.set(night ? 0xff9118 : 0)
-  peak.windows.emissiveIntensity = night ? 2 : 0
+  atmosphere(snow ? 1 : 0, night)
 }
 $('night').onclick = () => lighting(true)
 $('day').onclick = () => lighting(false)
@@ -532,11 +546,11 @@ let flight:
       start: number
       duration: number
       to: Destination
-      travel: boolean
+      travel?: 'day' | 'night'
       lift: number
     }
   | undefined
-function fly(to: Destination, transfer = false, travel = false) {
+function fly(to: Destination, transfer = false, travel?: 'day' | 'night') {
   const target = orbit.enabled ? orbit.target.clone() : focus.clone()
   const from = camera.position.clone().sub(target)
   // Crossing from Summit Run back to Base Camp clears both ridgelines.
@@ -547,9 +561,9 @@ function fly(to: Destination, transfer = false, travel = false) {
     target,
     start: performance.now(),
     travel,
-    duration: reduced.matches ? 0 : travel ? 4000 : to === 'drive' ? 1350 : transfer ? 2300 : 1600,
+    duration: reduced.matches ? 0 : travel ? 4600 : to === 'drive' ? 1350 : transfer ? 2300 : 1600,
     to,
-    lift: travel ? 1.05 : lift,
+    lift,
   }
   setMode('flight')
   play(false)
@@ -564,31 +578,37 @@ function move(now: number) {
   focus.lerpVectors(target, back ? mapCenter : look, k)
   const a = new T.Spherical().setFromVector3(from)
   const b = new T.Spherical().setFromVector3((back ? mapEye : eye).clone().sub(back ? mapCenter : look))
-  const yaw = T.MathUtils.euclideanModulo(b.theta - a.theta + Math.PI, 2 * Math.PI) - Math.PI
-  camera.position
-    .setFromSphericalCoords(
-      T.MathUtils.lerp(a.radius, b.radius, k),
-      T.MathUtils.lerp(a.phi, b.phi, k),
-      a.theta + yaw * k,
-    )
-    .add(focus)
-  // Move close to the cable mid-crossing before pulling back to the full map.
+  const yaw = (angle: number) => T.MathUtils.euclideanModulo(angle + Math.PI, 2 * Math.PI) - Math.PI
+  let radius = T.MathUtils.lerp(a.radius, b.radius, k)
+  let pitch = T.MathUtils.lerp(a.phi, b.phi, k)
+  let heading = a.theta + yaw(b.theta - a.theta) * k
   if (flight.travel) {
-    const pass = Math.sin(k * Math.PI) ** 2
-    const car = new T.Vector3(peakX + peak.crossing.x, peak.crossing.z - 0.3, -peakY - peak.crossing.y)
-    camera.position.lerp(car.clone().add(new T.Vector3(-2.2, 1.9, 5.3)), pass * 0.9)
-    focus.lerp(car, pass)
-  }
-  camera.position.y += lift * Math.sin(k * Math.PI)
-  camera.lookAt(focus)
-  if (flight.travel) {
-    const approach = snow ? k : 1 - k
+    // Follow the actual cabin. Ease in and out in log distance so the last metre
+    // of the zoom is as gentle as the first, with time to see the passenger.
+    const progress = T.MathUtils.smoothstep(u, 0, 1)
+    const approach = snow ? progress : 1 - progress
+    peak.ride(approach)
+    atmosphere(approach, flight.travel === 'night')
+    const close = T.MathUtils.smootherstep(Math.min(u, 1 - u), 0, 0.46)
+    peak.seat.getWorldPosition(look)
+    look.y += 0.245
+    const distance = Math.max(1.47, 1.06 / camera.aspect)
+    const zoom = (distance / radius) ** close
+    // Scale the remaining offset with the zoom to keep the car in frame.
+    focus.lerp(look, 1 - (1 - close) * zoom)
+    radius *= zoom
+    pitch = T.MathUtils.lerp(pitch, 1.46, close)
+    const end = u < 0.5 ? a : b
+    heading = end.theta + (yaw(0.94 - end.theta) + 0.66 * (approach - 0.5)) * close
     sun.target.position.copy(summit).multiplyScalar(approach)
     sun.position.set(-4, 8, 4).add(sun.target.position)
     peak.detail.visible = approach > 0.18
     poolTracks.forEach((t) => (t.group.visible = approach < 0.85))
     snowTracks?.forEach((t) => (t.group.visible = approach > 0.18))
   }
+  camera.position.setFromSphericalCoords(radius, pitch, heading).add(focus)
+  if (!flight.travel) camera.position.y += lift * Math.sin(k * Math.PI)
+  camera.lookAt(focus)
   if (u === 1) {
     flight = undefined
     if (back) {
@@ -617,6 +637,7 @@ function activate(toSnow: boolean, course: number) {
     peak.dress(tracks.map((t) => t.run.course))
     params.set('world', 'snow-peak')
   } else params.delete('world')
+  peak.ride(snow ? 1 : 0)
   peak.detail.visible = snow
   poolTracks.forEach((t) => (t.group.visible = !snow))
   snowTracks?.forEach((t) => (t.group.visible = snow))
@@ -648,9 +669,10 @@ async function travel() {
       await prepareTrails()
     }
     if (mode !== 'map' || board.open) return
+    const departure = peak.lamps.visible ? 'night' : 'day'
     activate(!snow, selected[Number(!snow)])
     overview()
-    fly('map', false, true)
+    fly('map', false, departure)
   } catch (error) {
     console.error(error)
     $('detail').textContent = 'Could not load Snow Peak. Try again.'
@@ -661,6 +683,7 @@ async function travel() {
 }
 function home() {
   tour = false
+  if (flight?.travel) return $('skipTrip').click()
   fly('map')
 }
 $('skipTrip').onclick = () => {
@@ -1007,7 +1030,7 @@ function tick(now: number) {
   submitted = now
   peak.update(clock)
   haze.near = Math.max(13, camera.position.distanceTo(flight ? focus : snow ? summit : origin) + 3)
-  haze.far = haze.near + (snow ? 29 : 65)
+  haze.far = haze.near + hazeRange
   peak.nearCable.visible = !(
     snow &&
     active.run.course.name === 'peak-ridge-walk' &&
