@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import time
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -86,7 +87,7 @@ def main() -> None:
 
     import torch
 
-    from duck_rl.vision import CameraStudent, export, fit, pairs
+    from duck_rl.vision import CameraStudent, Dataset, export, fit
 
     torch.manual_seed(0)
     train, test = args.train.split(","), [n for n in args.test.split(",") if n]
@@ -94,19 +95,22 @@ def main() -> None:
     log = out / "log.jsonl"
     out.mkdir(parents=True, exist_ok=True)
     student = CameraStudent()
-    episodes = []
-    with ProcessPoolExecutor() as pool:
+    data = Dataset.empty()
+    # Fresh workers every few races: each race builds a MuJoCo model and a camera context.
+    workers = ProcessPoolExecutor(mp_context=multiprocessing.get_context("forkserver"), max_tasks_per_child=4)
+    with workers as pool:
         for r in range(args.rounds):
             beta = 1.0 if r == 0 else 0.5 ** r
             weights = None if r == 0 else {k: v.clone() for k, v in student.state_dict().items()}
             t0 = time.time()
             got = list(pool.map(_collect, [(n, 1000 * r + i, weights, beta) for i, n in enumerate(train)]))
-            episodes += [e for _, e in got]
+            data = data.add([e for _, e in got])
             mixed = summary({n: e.result for n, e in got})
             student.train()
-            loss = fit(student, pairs(episodes), args.epochs)
+            loss = fit(student, data, args.epochs)
+            torch.save(student.state_dict(), out / "student.pt")
             export(student, out, "Camera Duck", "Sees only its head camera; distilled from Dodger v2 with DAgger.")
-            line = {"round": r + 1, "beta": beta, "frames": int(sum(len(e.teacher) for e in episodes)),
+            line = {"round": r + 1, "beta": beta, "frames": len(data.teacher),
                     "loss": round(loss, 5), "collect_runs": mixed, "seconds": round(time.time() - t0)}
             print(json.dumps(line), flush=True)
             with log.open("a") as f:

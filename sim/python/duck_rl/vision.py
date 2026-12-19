@@ -142,36 +142,48 @@ def collect(course: Course, seed: int, student: Optional[CameraStudent], beta: f
     return Episode(np.stack(rec.frames), np.stack(rec.body), np.stack(rec.labels), replay["results"][0])
 
 
-def pairs(episodes: list[Episode]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """(frame, previous frame, body, teacher command) for every recorded frame."""
-    now, before, body, label = [], [], [], []
-    for e in episodes:
-        prev = np.concatenate([e.frames[:1], e.frames[:-1]])
-        now.append(e.frames)
-        before.append(prev)
-        body.append(e.body)
-        label.append(e.teacher)
-    return np.concatenate(now), np.concatenate(before), np.concatenate(body), np.concatenate(label)
+@dataclass
+class Dataset:
+    """Every recorded frame once, with the index of the frame before it in its race."""
+
+    frames: np.ndarray  # [n, 64, 64, 3] uint8
+    before: np.ndarray  # [n] index into frames
+    body: np.ndarray  # [n, 61]
+    teacher: np.ndarray  # [n, 3]
+
+    @classmethod
+    def empty(cls) -> "Dataset":
+        return cls(np.zeros((0, CAMERA_PX, CAMERA_PX, 3), np.uint8), np.zeros(0, np.int64),
+                   np.zeros((0, BODY_LEN), np.float32), np.zeros((0, 3), np.float32))
+
+    def add(self, episodes: list[Episode]) -> "Dataset":
+        start, before = len(self.frames), [self.before]
+        for e in episodes:
+            idx = np.arange(start, start + len(e.frames))
+            before.append(np.concatenate([idx[:1], idx[:-1]]))
+            start += len(e.frames)
+        return Dataset(np.concatenate([self.frames] + [e.frames for e in episodes]), np.concatenate(before),
+                       np.concatenate([self.body] + [e.body for e in episodes]),
+                       np.concatenate([self.teacher] + [e.teacher for e in episodes]))
 
 
-def fit(student: CameraStudent, data, epochs: int, batch: int = 256, lr: float = 1e-3) -> float:
+def fit(student: CameraStudent, data: Dataset, epochs: int, batch: int = 256, lr: float = 1e-3) -> float:
     """Fit the student to the teacher's commands. Returns the last epoch's mean loss."""
-    now, before, body, label = data
     scale = torch.from_numpy(1.0 / (COMMAND_HIGH - COMMAND_LOW))
     opt = torch.optim.Adam(student.parameters(), lr=lr)
-    n = len(label)
+    n = len(data.teacher)
     loss_sum = 0.0
     for _ in range(epochs):
         order = np.random.permutation(n)
         loss_sum = 0.0
         for i in range(0, n, batch):
             idx = order[i:i + batch]
-            frames = torch.from_numpy(np.concatenate([now[idx], before[idx]])).permute(0, 3, 1, 2).float() / 255.0
+            frames = torch.from_numpy(data.frames[np.concatenate([idx, data.before[idx]])]).permute(0, 3, 1, 2).float() / 255.0
             frames = frames + 0.03 * torch.randn_like(frames)  # camera noise
             feats = student.eye(frames)
             f_now, f_before = feats[:len(idx)], feats[len(idx):]
-            pred = student.command(f_now, f_before, torch.from_numpy(body[idx]))
-            loss = (((pred - torch.from_numpy(label[idx])) * scale) ** 2).mean()
+            pred = student.command(f_now, f_before, torch.from_numpy(data.body[idx]))
+            loss = (((pred - torch.from_numpy(data.teacher[idx])) * scale) ** 2).mean()
             opt.zero_grad()
             loss.backward()
             opt.step()
