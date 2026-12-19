@@ -30,6 +30,13 @@ let tab = 'pilots'
 let pending: AbortController | undefined
 let trying: { model: LiveDuck; file: boolean } | undefined
 let version = 0
+let follow = false
+export function tryLive(action: () => void) {
+  dialog.showModal()
+  show('pilots')
+  follow = true
+  action()
+}
 
 function badge(name: string) {
   $('activeDuck').textContent = name
@@ -63,6 +70,7 @@ liveEvents.addEventListener('ready', () => {
     trying = undefined
     status.textContent = ''
     dialog.close()
+    if (follow) $('go').click()
   }
 })
 liveEvents.addEventListener('failed', (e) => {
@@ -221,8 +229,16 @@ function row(name: string, note: string, color: string, action?: () => void, ent
   }
   list.append(line)
 }
+export function liveChoice(duck: Duck, sample: boolean) {
+  const pilot = house(duck.id)
+  if (pilot) return () => pick(() => pilot)
+  if (sample || duck.house || duck.senses.includes('camera') || duck.senses.includes('surface')) return
+  return () => fromHub(duck.id, duck)
+}
+
 async function show(page: string) {
   tab = page
+  follow = false
   trying = undefined
   const request = ++version
   pending?.abort()
@@ -277,11 +293,7 @@ async function show(page: string) {
         : 'Choose a model to practice or open its official races.'
     for (const d of ranked) {
       const ref = house(d.id)
-      const action = ref
-        ? () => pick(() => ref)
-        : !season?._note && !d.house && !d.senses.includes('camera')
-          ? () => fromHub(d.id, d)
-          : undefined
+      const action = liveChoice(d, !!season?._note)
       row(
         '#' + d.rank + '  ' + d.name,
         d.points + ' pts · ' + (d.house ? 'House' : '@' + d.author) + (action ? '' : ' · Replay only'),

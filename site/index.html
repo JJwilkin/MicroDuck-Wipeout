@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <script>
       const params = new URLSearchParams(location.search)
-      if (location.hash !== '#train' && !['watch', 'run', 'mine'].some((key) => params.has(key)))
+      if (location.hash !== '#train' && !['studio', 'watch', 'run', 'mine'].some((key) => params.has(key)))
         location.replace('island/' + location.search + location.hash)
     </script>
-    <title>MicroDuck Wipeout · Pool Party Cup</title>
+    <title>Replay Studio · MicroDuck Wipeout</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./pool.css" />
   </head>
@@ -16,18 +16,12 @@
     <!-- mast -->
     <input id="file" type="file" accept=".json,application/json" hidden />
     <main class="wrap">
-      <section class="invite">
+      <section class="studioIntro">
         <div>
-          <small class="eyebrow" id="challenge">Robot obstacle challenge</small>
-          <h1>Can your duck <em>beat the pool?</em></h1>
-          <p>Train a robot duck and publish your model on Hugging Face to compete.</p>
-          <div class="actions">
-            <a href="train.html" id="train" class="button gold">Train your duck →</a>
-            <a class="drive" href="play/">Drive one yourself</a>
-          </div>
+          <small class="eyebrow">Recorded runs</small>
+          <h1>Replay Studio</h1>
         </div>
-        <div id="targets" class="targets" aria-live="polite">Loading scores…</div>
-        <img class="heroDuck" src="../render/design/pilot-0.webp" alt="" />
+        <a class="button" id="train" href="train.html">Train your duck →</a>
       </section>
       <div id="layout">
         <section id="stage" class="card">

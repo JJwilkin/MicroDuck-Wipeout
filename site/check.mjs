@@ -122,7 +122,23 @@ try {
   await page.click('#prev')
   await page.click('#go')
   await page.waitForSelector('body[data-mode=follow]')
-  assert.equal(await page.locator('#watching').textContent(), '08 · Summit Run')
+  // Inspect a recording without replacing a live follow camera or its local model.
+  await page.click('#scores')
+  await page.click('#studio')
+  const studio = page.frameLocator('#workspace iframe')
+  await studio.locator('#camera button[aria-pressed=true]').waitFor({ timeout: 60000 })
+  assert.equal(await page.locator('#panelTitle').textContent(), 'Replay Studio')
+  await page.click('#returnWorld')
+  await page.locator('#workspace iframe').waitFor({ state: 'detached' })
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      mode: document.body.dataset.mode,
+      gate: document.querySelector('#watching').textContent,
+      pilot: document.querySelector('#activeDuck').textContent,
+      overlays: document.querySelectorAll('dialog[open], iframe').length,
+    })),
+    { mode: 'follow', gate: '08 · Summit Run', pilot: 'Course Pilot', overlays: 0 },
+  )
   await page.click('#back')
   await page.click('#drive')
   assert.deepEqual(await course(), ['peak-summit-run', 'Summit Run'])
@@ -140,7 +156,7 @@ try {
   assert.equal(await page.locator('#seasonTitle').textContent(), 'Season 1 · Preview')
   await page.click('#close')
   await page.getByRole('button', { name: 'Course 1 · Spin Pier' }).click()
-  await page.getByRole('button', { name: 'Drive yourself' }).click()
+  await page.getByRole('button', { name: 'Play course', exact: true }).click()
   assert.deepEqual(await course(), ['drill-turntable-d1', 'Spin Pier'])
   await driver.locator('#go').click()
   await page.keyboard.down('w')
@@ -185,7 +201,9 @@ try {
   for (const course of JSON.parse(await readFile('sim/web/courses.json', 'utf8')))
     assert.equal(sceneXml(course), scenes[course.name], course.name)
   await page.goto(url + 'playground.html')
-  await page.getByText('Ready.', { exact: false }).waitFor({ timeout: 60000 })
+  await page
+    .getByText('Ready. Add obstacles, then run the autopilot or drive.', { exact: true })
+    .waitFor({ timeout: 60000 })
   await page.fill(
     '#paste',
     '{"title": "Two planks", "segments": [{"type": "flat", "length": 0.2}, {"type": "gap", "length": 0.03}]}',
@@ -200,7 +218,7 @@ try {
   const kept = page.locator('#levels circle.on')
   assert.equal(await kept.count(), 1)
   await page.locator('#levels figure:first-child circle').first().click()
-  await page.getByText('Checkpoint 0 ·', { exact: false }).first().waitFor()
+  await page.getByText('Checkpoint 0 · 0 decisions', { exact: true }).first().waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({
       charts: document.querySelectorAll('#levels figure').length,

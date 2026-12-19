@@ -19,6 +19,7 @@ const canvas = $<HTMLCanvasElement>('ocean'),
   seek = $<HTMLInputElement>('seek'),
   view = $<HTMLSelectElement>('view')
 const board = $<HTMLDialogElement>('board')
+const workspace = document.querySelector<HTMLDialogElement>('#workspace')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const config = [
   ['turntable-ride', 'Spin Pier', -3.83, -1.87, 0.12],
@@ -496,7 +497,8 @@ function changeLane(run: Replay) {
   fly('drive', mode !== 'map')
 }
 export function drive(read: () => Replay) {
-  rememberMap()
+  if (mode === 'map') rememberMap()
+  tour = false
   driver = read
   changeLane(read())
 }
@@ -947,7 +949,7 @@ function tick(now: number) {
   requestAnimationFrame(tick)
   const interval = now - last
   last = now
-  if (board.open || document.hidden) {
+  if (board.open || workspace?.open || document.hidden) {
     submitted = nextDraw = slowFrames = 0
     return
   }

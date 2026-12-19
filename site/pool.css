@@ -659,40 +659,37 @@ pre {
 }
 
 /* Competition */
-.targets {
-  margin-left: auto;
-  display: grid;
-  gap: 5px;
-  min-width: 240px;
-}
-.targets a {
-  display: grid;
-  grid-template-columns: 64px minmax(70px, 1fr) auto;
+.studioIntro {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  background: #ffffffba;
-  border-radius: 14px;
-  color: var(--ink);
-  text-decoration: none;
-  padding: 8px 12px;
-  min-height: 44px;
+  padding: 20px 0 0;
 }
-.targets a:hover,
+.studioIntro h1 {
+  font-size: clamp(26px, 4vw, 40px);
+}
+.studioIntro #train {
+  background: var(--sun);
+  padding: 0 10px;
+  font-size: 13px;
+}
+@media (max-width: 420px) {
+  .studioIntro {
+    flex-wrap: wrap;
+  }
+  .mast .wrap {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-top: 6px;
+  }
+}
 .entry:hover,
 .strip .entry:hover {
   background: #fff2bd;
 }
-.targets b,
 .entry .points {
   color: var(--teal);
-}
-.targets small {
-  font-weight: 750;
-}
-.targets strong {
-  font: 18px var(--display);
-  max-width: 160px;
-  overflow-wrap: anywhere;
 }
 #tab-ducks .line {
   padding: 0;
@@ -1013,9 +1010,6 @@ pre {
   }
 }
 @media (max-width: 930px) {
-  .targets {
-    margin-left: 0;
-  }
   .lanes,
   .bio,
   .glossary {
@@ -1024,21 +1018,6 @@ pre {
   }
 }
 @media (max-width: 700px) {
-  .targets {
-    width: 100%;
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  }
-  .targets a {
-    display: flex;
-    align-items: start;
-    flex-direction: column;
-    gap: 0;
-    padding: 6px 10px;
-    font-size: 13px;
-  }
-  .targets strong {
-    font-size: 16px;
-  }
   .watch .invite h1 {
     font-size: 27px;
   }

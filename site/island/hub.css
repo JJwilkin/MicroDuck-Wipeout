@@ -54,12 +54,143 @@ body[data-mode='flight'] header {
   flex-direction: column;
   gap: 20px;
 }
-#board:not(.training) #standings {
-  order: -1;
+#more {
+  padding: 0;
+  justify-content: center;
 }
-#standings > a {
-  display: inline-block;
-  margin: 12px 0 0;
+#destinations {
+  display: grid;
+  gap: 10px;
+}
+#competition #destinations a {
+  background: #e6f5f6;
+  border-radius: 16px;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  text-decoration: none;
+  color: var(--navy);
+}
+#destinations strong {
+  font:
+    22px Lilita,
+    system-ui;
+}
+#destinations span {
+  grid-column: 1;
+  color: #42607a;
+  font-size: 13px;
+}
+#destinations a::after {
+  content: '→';
+  font-size: 22px;
+  align-self: center;
+  grid-area: 1/2/3;
+}
+#competition #destinations a:hover {
+  background: #fff2bd;
+}
+.shortcuts,
+.competitor {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shortcuts {
+  margin: 0 0 20px;
+}
+#registration .shortcuts {
+  margin: 12px 0;
+}
+#competition .shortcuts a,
+#competition .competitor > a:not(.entry) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-decoration: none;
+  background: #e6f5f6;
+  padding: 0 10px;
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 800;
+}
+#competition .shortcuts a {
+  flex: 1;
+  white-space: nowrap;
+}
+#competition #studio {
+  background: var(--navy);
+  color: white;
+}
+#competition #registration .shortcuts a {
+  background: white;
+}
+.competitor {
+  gap: 0 8px;
+  padding-bottom: 10px;
+}
+.competitor .entry {
+  width: 100%;
+}
+#competition .competitor > a:not(.entry) {
+  margin-left: auto;
+}
+.competitor button {
+  background: var(--yellow);
+}
+#competition .shortcuts a:hover,
+#competition .competitor > a:not(.entry):hover {
+  filter: brightness(0.93);
+}
+#workspace {
+  width: min(1480px, 96vw);
+  height: 94dvh;
+  max-height: 96dvh;
+  padding: 0;
+  background: #fffefa;
+}
+#workspace[open] {
+  display: flex;
+  flex-direction: column;
+}
+#workspace .top {
+  padding: 12px 18px;
+}
+#workspace iframe {
+  width: 100%;
+  border: none;
+  flex: 1;
+  min-height: 0;
+  background: #e4f7f8;
+}
+#returnWorld {
+  background: var(--yellow);
+}
+@media (max-width: 760px) {
+  #workspace {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+  }
+  #workspace .top {
+    padding: 8px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #workspace h2 {
+    order: 1;
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 20px;
+  }
+  #workspace button {
+    font-size: 13px;
+    padding: 0 8px;
+  }
 }
 #registration {
   padding: 16px;
@@ -191,7 +322,7 @@ body[data-mode='flight'] header {
 .badges strong:empty {
   display: none;
 }
-@media (max-width: 1280px) {
+@media (max-width: 1420px) {
   #roam span {
     display: none;
   }
@@ -200,7 +331,7 @@ body[data-mode='flight'] header {
     justify-content: center;
   }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1200px) {
   #scores span {
     display: none;
   }
@@ -209,7 +340,7 @@ body[data-mode='flight'] header {
     justify-content: center;
   }
 }
-@media (min-width: 761px) and (max-width: 900px) {
+@media (min-width: 761px) and (max-width: 1010px) {
   #train span {
     display: none;
   }
@@ -264,7 +395,7 @@ body[data-mode='flight'] header {
     display: none;
   }
 }
-@media (max-width: 445px) {
+@media (max-width: 540px) {
   #registration {
     padding: 12px;
   }
@@ -534,7 +665,7 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
     width: 15px;
   }
 }
-@media (max-width: 445px) {
+@media (max-width: 540px) {
   body[data-mode='map'] #swapDuck {
     left: auto;
     right: 12px;
@@ -543,5 +674,61 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
 @media (max-height: 540px) {
   body[data-world='snow-peak'][data-mode='map'] #swapDuck {
     top: 136px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 915px) {
+  #tools {
+    gap: 4px;
+  }
+  .logo {
+    font-size: 16px;
+  }
+  .logo b {
+    font-size: 22px;
+  }
+  .island {
+    position: static;
+    transform: none;
+    margin-left: auto;
+  }
+}
+@media (max-width: 370px) {
+  #tools {
+    gap: 2px;
+  }
+  .island {
+    padding: 6px;
+    max-width: 142px;
+    white-space: normal;
+  }
+  .island small {
+    letter-spacing: 0.2px;
+  }
+  #swapDuck {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  #activeDuck {
+    max-width: 85px;
+  }
+}
+@media (max-width: 540px) and (min-height: 541px) {
+  #navigation {
+    top: 140px;
+  }
+}
+@media (max-width: 389px) {
+  #lighting button {
+    font-size: 0;
+    padding: 0 5px;
+  }
+  #lighting small {
+    font-size: 11px;
+    margin: 0;
+  }
+  #visitPeak {
+    padding: 6px;
+    gap: 6px;
   }
 }
