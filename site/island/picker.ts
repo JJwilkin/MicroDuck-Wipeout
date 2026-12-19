@@ -74,7 +74,10 @@ liveEvents.addEventListener('motor', (event) => {
       ? 'Direct joints'
       : 'Motor · ' + (liveDuck.motors?.[slot]?.name ?? motors[slot].stock)
 })
-liveEvents.addEventListener('loading', () => badge('Starting…'))
+liveEvents.addEventListener('loading', () => {
+  $('motorNow').textContent = ''
+  badge('Starting…')
+})
 liveEvents.addEventListener('ready', () => {
   badge(liveDuck.name)
   if (trying?.model === liveDuck) {
@@ -92,7 +95,9 @@ liveEvents.addEventListener('ready', () => {
 })
 liveEvents.addEventListener('failed', (e) => {
   trying = undefined
-  status.textContent = 'Could not start ' + liveDuck.name + '. ' + (e as CustomEvent).detail
+  if (!dialog.open && liveDuck !== trail) openPicker()
+  status.textContent =
+    'Could not start ' + liveDuck.name + '. Tap a pilot to retry. ' + (e as CustomEvent).detail
   badge('Recorded demo')
 })
 const recent = $('recent')

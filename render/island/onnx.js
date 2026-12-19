@@ -1,4 +1,4 @@
-// Loaded only by the local exhibition worker when a network is picked.
+// Keep the loader in the exhibition worker. Only network pilots need the WASM binary.
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm'
 
 export async function loadNetwork({ manifest, weights, runtime }) {
@@ -25,7 +25,7 @@ export async function loadNetwork({ manifest, weights, runtime }) {
   if (senses.some((s) => !['course', 'body', 'terrain', 'surface'].includes(s)))
     throw Error('Unknown model input.')
   env.wasm.numThreads = 1
-  env.wasm.wasmBinary = await runtime.arrayBuffer()
+  env.wasm.wasmBinary ??= await runtime.arrayBuffer()
   const session = await InferenceSession.create(new Uint8Array(weights), {
     executionProviders: ['wasm'],
   }).catch(() => {
@@ -59,6 +59,7 @@ export async function loadNetwork({ manifest, weights, runtime }) {
     senses,
     memory,
     gear,
+    release: () => session.release(),
     async run(values) {
       const feeds = {}
       for (const [key, value] of Object.entries(values))
