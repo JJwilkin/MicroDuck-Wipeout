@@ -143,6 +143,9 @@ try {
   await studio.getByRole('button', { name: 'chase', exact: true }).click()
   assert.equal(await studio.locator('#camera [aria-pressed=true]').textContent(), 'chase')
   await page.click('#dock #scores')
+  // Duck TV must reuse the island model and play compact clips without full downloads.
+  const fullAssets = /\/(duck\/microduck\.glb|replays\/highlights\/[^/]+\.replay\.json)$/
+  await page.route(fullAssets, (route) => route.abort())
   await page.click('#dock #replays')
   const tv = page.frameLocator('#workspace iframe[data-keep=replays]')
   const clip = () => tv.locator('#badge span, #pilot, #course').allTextContents()
@@ -152,6 +155,7 @@ try {
   await tv.getByText('Flat sprint · Finished in 4.56 s', { exact: true }).waitFor({ timeout: 30000 })
   await tv.getByRole('button', { name: 'Pause', exact: true }).click()
   assert.deepEqual(await clip(), ['Fast finish', 'Scripted', 'Flat sprint · Finished in 4.56 s'])
+  await page.unroute(fullAssets)
   await tv.locator('#full').click()
   await page.frameLocator('#workspace iframe:not([hidden])').locator('#view canvas').first().waitFor()
   await page.getByRole('button', { name: 'Back to Duck TV' }).click()

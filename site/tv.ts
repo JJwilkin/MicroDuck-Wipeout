@@ -5,29 +5,27 @@ import world from '../worlds/pool-party/world.json'
 import { arenaReplay, isReplay } from './arena'
 import { element, loadSeason } from './season'
 import { $ } from './shared'
+import { highlights, lead } from './highlights'
+import type { islandMedia } from '../render/island/island'
 
-type Clip = { pilot: string; course: string; kind: 'finish' | 'wipeout'; path: string; image?: string }
-const covers = import.meta.glob<string>('../render/design/*.webp', { eager: true, import: 'default' })
-function highlight(id: string, pilot: string, course: string, kind: Clip['kind']): Clip {
-  return {
-    pilot,
-    course,
-    kind,
-    path: 'replays/highlights/' + id + '.replay.json',
-    image: covers['../render/design/' + id + '.webp'],
-  }
+type Clip = {
+  pilot: string
+  course: string
+  kind: 'finish' | 'wipeout'
+  path: string
+  compact?: string
+  image?: string
 }
-// Start immediately with small, curated recordings, even when the arena is asleep.
-const clips = [
-  highlight('ball-knockoff', 'Straight Line', 'Swing Ball', 'wipeout'),
-  highlight('sprint', 'Scripted', 'Flat sprint', 'finish'),
-  highlight('turntable-spinout', 'Dodger v2', 'Turntable', 'wipeout'),
-  highlight('jump-and-finish', 'Scripted', 'Jump drill', 'finish'),
-  highlight('sweeper-splash', 'Straight Line', 'Sweeper', 'wipeout'),
-  highlight('hits-but-finishes', 'Dodger v2', 'Wipeout Alley', 'finish'),
-  highlight('pusher-splash', 'Straight Line', 'Paddles', 'wipeout'),
-  highlight('double-jump-splash', 'Scripted', 'Double jump', 'wipeout'),
-]
+const covers = import.meta.glob<string>('../render/design/*.webp', { eager: true, import: 'default' })
+// Start with local recordings even when the arena is asleep.
+const clips: Clip[] = highlights.map(([id, pilot, course, kind]) => ({
+  pilot,
+  course,
+  kind,
+  path: 'replays/highlights/' + id + '.replay.json',
+  compact: 'clips/' + id + '.gz',
+  image: covers['../render/design/' + id + '.webp'],
+}))
 let filter = 'all'
 let current = clips[0]
 const list = () => (filter === 'all' ? clips : clips.filter((c) => filter === c.kind))
@@ -37,7 +35,13 @@ const sound = $<HTMLButtonElement>('audio')
 const full = $<HTMLAnchorElement>('full')
 const bar = $('progress')
 const audio = soundtrack(world)
-const app = await createRenderer(document.querySelector('canvas')!, { world, showHud: false })
+const media = (window.frameElement as (Element & { islandMedia?: typeof islandMedia }) | null)?.islandMedia
+let next: { clip: Clip; run: Promise<Replay | null> } | undefined = { clip: current, run: read(current) }
+const app = await createRenderer(document.querySelector('canvas')!, {
+  world,
+  showHud: false,
+  model: media?.model,
+})
 app.setQuality(matchMedia('(pointer: coarse)').matches ? 'low' : 'medium')
 
 let muted = true
@@ -62,6 +66,7 @@ function queue() {
     const button = element('button')
     const image = element('img')
     image.alt = ''
+    image.loading = 'lazy'
     image.src = clip.image ?? covers['../render/design/pilot-0.webp']
     if (!clip.image) image.className = 'portrait'
     const text = element('span')
@@ -83,12 +88,28 @@ function queue() {
 // Keep at most one upcoming recording in memory.
 async function read(clip: Clip): Promise<Replay | null> {
   try {
+    const loaded = media?.recordings.get(clip.path)
+    if (loaded) return loaded
+    if (import.meta.env.PROD && clip.compact && typeof DecompressionStream !== 'undefined') {
+      try {
+        const response = await fetch(clip.compact, { signal: AbortSignal.timeout(8000) })
+        if (response.ok) {
+          const bytes = await response.arrayBuffer()
+          // Some hosts already decode gzip in transit.
+          const stream = new Blob([bytes]).stream()
+          return await new Response(
+            new Uint8Array(bytes)[0] === 0x1f ? stream.pipeThrough(new DecompressionStream('gzip')) : stream,
+          ).json()
+        }
+      } catch {
+        // The full recording also works on older hosts.
+      }
+    }
     const response = await fetch(clip.path, { signal: AbortSignal.timeout(8000) })
     if (response.ok) return await response.json()
   } catch {}
   return null
 }
-let next: { clip: Clip; run: Promise<Replay | null> } | undefined
 function prefetch() {
   const clip = step(1)
   if (clip && clip !== current && next?.clip !== clip && visible()) next = { clip, run: read(clip) }
@@ -119,7 +140,6 @@ async function show(clip: Clip) {
   $('badge').removeAttribute('class')
   $('pilot').textContent = clip.pilot
   $('course').textContent = clip.course
-  queue()
   const run = await (next?.clip === clip ? next.run : read(clip))
   if (id !== request) return
   next = undefined
@@ -138,7 +158,7 @@ async function show(clip: Clip) {
     const time = event?.t ?? Number(finish ? result.finish_time_s : result.duration_s)
     if (!Number.isFinite(time)) throw Error()
     // Include the lead-in and the recorded splash after a knockdown.
-    start = Math.max(0, time - (finish ? 6 : 4.5))
+    start = Math.max(0, time - lead[clip.kind])
     end = Math.min(run.frames.t.at(-1)!, time + 1.3)
     if (end <= start) throw Error()
     const hit = run.events.find((e) => e.type === 'hit' && e.t >= time - 1.2 && e.t <= time)
@@ -165,6 +185,7 @@ async function show(clip: Clip) {
     loading = false
     screen.classList.remove('loading')
     playback()
+    queue()
     prefetch()
   } catch {
     const following = step(1)
@@ -287,7 +308,9 @@ loadSeason(true)
       const pair = [falls[i], finishes[i]].filter(Boolean)
       clips.splice(2 + 4 * i, 0, ...pair)
     }
-    queue()
-    prefetch()
+    if (!loading) {
+      queue()
+      prefetch()
+    }
   })
   .catch(() => {})

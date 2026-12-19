@@ -90,7 +90,12 @@ export function clear(root: T.Group) {
 }
 export async function createRenderer(
   canvas: HTMLCanvasElement,
-  { world, forceWebGL = false, showHud = true }: { world: World; forceWebGL?: boolean; showHud?: boolean },
+  {
+    world,
+    forceWebGL = false,
+    showHud = true,
+    model,
+  }: { world: World; forceWebGL?: boolean; showHud?: boolean; model?: ArrayBuffer },
 ) {
   const summary = document.createElement('span')
   summary.style.cssText = 'position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden'
@@ -102,7 +107,8 @@ export async function createRenderer(
   if (showHud) canvas.after(overlay)
   const context = overlay.getContext('2d')!
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL })
-  const [makeDuck] = await Promise.all([loadDuck(), renderer.init()])
+  // GLTFLoader checks instanceof ArrayBuffer, so clone into the iframe's realm.
+  const [makeDuck] = await Promise.all([loadDuck(false, model && structuredClone(model)), renderer.init()])
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
 

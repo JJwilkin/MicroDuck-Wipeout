@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { appendFrame, bracket, clear, pose, trackingPoint } from '../renderer'
 import { course } from '../course'
 import { effects } from '../effects'
-import { loadDuck } from '../duck'
+import { duckModel, loadDuck } from '../duck'
 import { soundtrack } from '../sound'
 import type { Replay, Frame } from '../types'
 import world from '../../worlds/pool-party/world.json'
@@ -43,9 +43,10 @@ const initialSnow =
   params.has('drive') && params.get('drive')
     ? trails.some(([id]) => id === params.get('drive'))
     : params.get('world') === 'snow-peak'
-const [poolRuns, initialRuns] = await Promise.all([
+const [poolRuns, initialRuns, model] = await Promise.all([
   Promise.all(config.map(([file]) => paths['../../astra/fixtures/' + file + '.replay.json']())),
   initialSnow ? loadTrails() : undefined,
+  duckModel(),
   renderer.init(),
 ])
 // On software WebGL a queue of just a few frames can block input for seconds.
@@ -56,7 +57,14 @@ const software =
   gl &&
   info &&
   /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
-const makeDuck = await loadDuck(mobile || !!software)
+const makeDuck = await loadDuck(mobile || !!software, model)
+// Only immutable fixtures cross into the reel, never a live lane or a visitor's upload.
+export const islandMedia = {
+  model,
+  recordings: new Map(
+    config.map(([file], i) => ['replays/highlights/' + file + '.replay.json', poolRuns[i]]),
+  ),
+}
 renderer.setPixelRatio(software ? 0.5 : Math.min(devicePixelRatio, mobile ? 1.2 : 1.5))
 renderer.shadowMap.enabled = !software
 renderer.shadowMap.type = T.PCFShadowMap

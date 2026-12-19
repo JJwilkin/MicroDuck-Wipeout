@@ -5,9 +5,15 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import variants from './palette.json'
 import type { Duck } from './types'
 
-export async function loadDuck(lowDetail = false) {
+export async function duckModel() {
+  const response = await fetch(import.meta.env.BASE_URL + 'duck/microduck.glb')
+  if (!response.ok) throw Error('Could not load the duck model')
+  return response.arrayBuffer()
+}
+
+export async function loadDuck(lowDetail = false, model?: ArrayBuffer) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene } = await loader.loadAsync(import.meta.env.BASE_URL + 'duck/microduck.glb')
+  const { scene } = await loader.parseAsync(model ?? (await duckModel()), '')
   if (lowDetail) {
     // Reduce the shared stock mesh once, before cloning it for the eight lanes.
     // @ts-expect-error Three ships the simplifier without types.
