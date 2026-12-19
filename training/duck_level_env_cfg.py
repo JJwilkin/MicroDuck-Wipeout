@@ -33,7 +33,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 import torch
-from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
+from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg, mdp
 from mjlab.managers import CurriculumTermCfg, EventTermCfg, RewardTermCfg, TerminationTermCfg
 from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.terrains.terrain_generator import (
@@ -291,6 +291,11 @@ def make_duck_level_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         cfg.events.pop(name, None)
     for name in ("prone_init_prob", "topple_push_range"):
         cfg.curriculum.pop(name, None)
+    # Velstand also stops ending episodes on a fall after a while, to train getting up. Here that
+    # let the first run settle into lying on the deck, which paid more than a hard course. A fall
+    # stays the end of the episode, and ending early costs what finishing pays.
+    cfg.curriculum.pop("fell_over_disable", None)
+    cfg.rewards["ended_early"] = RewardTermCfg(func=mdp.is_terminated, weight=-FINISH_BONUS)
 
     cfg.rewards["track_linear_velocity"].params["std"] = TRACKING_STD
     cfg.rewards["forward_speed"] = RewardTermCfg(func=forward_speed_to_command, weight=FORWARD_SPEED_WEIGHT)
