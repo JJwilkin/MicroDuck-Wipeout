@@ -107,6 +107,11 @@ function batch(group: T.Group) {
     group.add(mesh)
   }
 }
+// Skates add a blade holder and three wheels under each foot; the rest of the duck must match.
+const stockBodies = (duck: Replay['ducks'][number]) =>
+  JSON.stringify(duck.bodies.filter((name) => !/^skate_[lr](_w\d)?$/.test(name)))
+const duckLook = (duck: Replay['ducks'][number]) => duck.color + ' ' + duck.bodies.length
+
 function buildLane(run: Replay, i: number, title: string) {
   const snow = run.course.world === 'snow-peak'
   const [, , x, y, rotation, height = 0] = snow ? trails[i] : config[i]
@@ -122,7 +127,7 @@ function buildLane(run: Replay, i: number, title: string) {
   const runner = new T.Group()
   runner.add(...ducks)
   group.add(runner)
-  return { group, obstacles, ducks, runner, color: run.ducks[0].color, built, fx: effects(group, pack) }
+  return { group, obstacles, ducks, runner, look: duckLook(run.ducks[0]), built, fx: effects(group, pack) }
 }
 
 function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number, opacity: number) {
@@ -130,12 +135,12 @@ function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number,
     at = bracket(f.t, time)
   pose(lane.obstacles, f.obstacles, at)
   lane.built.supports.forEach((fn) => fn())
-  // Live and recorded ducks share a lane. Restore the right skin in either direction.
-  if (lane.color !== run.ducks[0].color) {
+  // Live and recorded ducks share a lane. Restore the right skin and skates in either direction.
+  if (lane.look !== duckLook(run.ducks[0])) {
     clear(lane.runner)
     lane.ducks = makeDuck(run.ducks[0])
     lane.runner.add(...lane.ducks)
-    lane.color = run.ducks[0].color
+    lane.look = duckLook(run.ducks[0])
   }
   pose(lane.ducks, f.ducks[0], at)
   lane.built.animate?.(time, 0, 'island', opacity)
@@ -284,7 +289,7 @@ export function localRaces(model = liveDuck) {
       const original = tracks[i].entries[0].run
       if (
         courseKey(run.course) !== courseKey(original.course) ||
-        JSON.stringify(run.ducks[0].bodies) !== JSON.stringify(original.ducks[0].bodies) ||
+        stockBodies(run.ducks[0]) !== stockBodies(original.ducks[0]) ||
         JSON.stringify(run.obstacles) !== JSON.stringify(original.obstacles)
       )
         return fallback('Incompatible course ' + run.course.name)
@@ -811,7 +816,7 @@ runFile.onchange = async () => {
       run.version !== 1 ||
       run.ducks.length !== 1 ||
       run.ducks[0].ghost ||
-      JSON.stringify(run.ducks[0].bodies) !== JSON.stringify(original.ducks[0].bodies) ||
+      stockBodies(run.ducks[0]) !== stockBodies(original.ducks[0]) ||
       JSON.stringify(run.obstacles) !== JSON.stringify(original.obstacles) ||
       !Array.isArray(f.t) ||
       f.t.length < 2 ||
