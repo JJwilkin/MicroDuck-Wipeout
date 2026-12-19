@@ -8,7 +8,7 @@ import { course } from '../course'
 import { effects } from '../effects'
 import { loadDuck } from '../duck'
 import { soundtrack } from '../sound'
-import type { Replay, Frame } from '../types'
+import type { Course, Replay, Frame, Segment } from '../types'
 import world from '../../worlds/pool-party/world.json'
 import winter from '../../worlds/snow-peak/world.json'
 import { snowPeak, peakX, peakY, trails } from './peak'
@@ -148,6 +148,41 @@ function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number,
   lane.fx([run], time, 1)
 }
 
+const skillPaths = {
+  Skate: 'M4 3h7v5c0 3 5 3 7 4q2 1 2 4H4ZM7 16v4m9-4v4M2 20h16q3 0 4-2M9 7h3',
+  Jump: 'M2 20h5m10 0h5M4 15C7 1 17 1 20 15m-6-3 6 3 2-6',
+  Balance: 'M2 12h20M8 21l4-8 4 8ZM5 6v3m-2-1 2 2 2-2m12-2v3m-2-1 2 2 2-2',
+  Timing: 'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 6V2M9 2h6m-3 12 4-4m2-2 2-2',
+  Dodge: 'M7 21v-5Q7 12 12 12t5-5V3m-4 4 4-4 4 4M3 4l5 5M8 4 3 9m13 7 5 5m0-5-5 5',
+  Climb: 'M2 20h7v-6h6V8h7M3 11l8-8M4 3h7v7',
+}
+
+// Course opportunities, independent of the current pilot's equipment or recorded actions.
+function courseSkills({ segments }: Course) {
+  const has = (type: Segment['type']) => segments.some((s) => s.type === type)
+  const skills: (keyof typeof skillPaths)[] = []
+  // Slick pads store friction in size. Below 0.3 the simulator uses ice contact for blades.
+  if (segments.some((s) => ((s.type === 'slick' ? s.size : s.surface?.friction) ?? 1) < 0.3))
+    skills.push('Skate')
+  if (has('gap')) skills.push('Jump')
+  if (has('turntable') || has('beam') || has('rubble')) skills.push('Balance')
+  if (has('sweeper')) skills.push('Timing')
+  if (has('pusher') || has('swing_ball')) skills.push('Dodge')
+  if (!skills.length && (has('steps') || has('slope'))) skills.push('Climb')
+  return skills.slice(0, 2)
+}
+
+function skillIcon(skill: keyof typeof skillPaths) {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  icon.setAttribute('viewBox', '0 0 24 24')
+  icon.setAttribute('aria-hidden', 'true')
+  icon.dataset.skill = skill
+  const path = document.createElementNS(icon.namespaceURI, 'path')
+  path.setAttribute('d', skillPaths[skill])
+  icon.append(path)
+  return icon
+}
+
 function makeTracks(runs: Replay[]) {
   return runs.map((original, i) => {
     const [, name, , , rotation] = original.course.world === 'snow-peak' ? trails[i] : config[i]
@@ -166,6 +201,12 @@ function makeTracks(runs: Replay[]) {
     pin.className = 'pin'
     pin.textContent = String(i + 1)
     pin.setAttribute('aria-label', 'Course ' + (i + 1) + ' · ' + name)
+    const skills = courseSkills(run.course)
+    if (skills.length) {
+      pin.append(skillIcon(skills[0]))
+      pin.title = name + ' · ' + skills.join(' · ')
+      pin.setAttribute('aria-description', 'Suggested skills: ' + skills.join(', '))
+    }
     pin.onclick = () => (i === index ? watch(i) : choose(i))
 
     const anchor = point(-0.16)
@@ -183,6 +224,8 @@ function makeTracks(runs: Replay[]) {
       offset,
       rotation,
       pin,
+      skills,
+      screen: new T.Vector3(),
       end,
       label,
       gateOpacity: 1,
@@ -457,14 +500,23 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas)
 resize()
-const projected = new T.Vector3()
 function pins() {
-  for (const t of tracks) {
-    projected.copy(t.location).project(camera)
-    const x = (projected.x * 0.5 + 0.5) * canvas.clientWidth,
-      y = (0.5 - projected.y * 0.5) * canvas.clientHeight
-    t.pin.hidden = projected.z > 1 || projected.z < -1
-    t.pin.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%,-100%)'
+  const { clientWidth, clientHeight } = canvas
+  for (const { screen, location, pin } of tracks) {
+    screen.copy(location).project(camera)
+    screen.x = Math.round((screen.x * 0.5 + 0.5) * clientWidth)
+    screen.y = Math.round((0.5 - screen.y * 0.5) * clientHeight)
+    pin.hidden = screen.z > 1 || screen.z < -1
+    pin.style.transform = 'translate(' + screen.x + 'px,' + screen.y + 'px) translate(-50%,-100%)'
+  }
+  // Keep the badge away from neighbouring numbers as the camera orbits.
+  for (const { screen, pin } of tracks) {
+    // The badge sits roughly 16px up and right, with a combined radius of ~30px.
+    const crowded = tracks.some(
+      ({ screen: other }) =>
+        other !== screen && Math.hypot(other.x - screen.x - 16, other.y - screen.y + 16) < 30,
+    )
+    pin.classList.toggle('skillBelow', crowded)
   }
 }
 function choose(i: number) {
@@ -473,7 +525,12 @@ function choose(i: number) {
   const r = active.run
   const count = r.course.segments.filter((s) => s.type !== 'flat').length
   $('name').textContent = active.name
-  $('number').textContent = 'Course ' + number(index) + ' / ' + number(tracks.length - 1)
+  $('number').textContent = number(index) + ' / ' + number(tracks.length - 1)
+  for (const skill of active.skills) {
+    const label = document.createElement('span')
+    label.append(skillIcon(skill), skill)
+    $('number').append(label)
+  }
   $('detail').textContent =
     count + (count === 1 ? ' obstacle' : ' obstacles') + ' · ' + r.course.time_limit_s + ' s limit'
   $('current').textContent = number(index) + ' · ' + active.name
