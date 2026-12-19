@@ -4,7 +4,18 @@ import { readFileSync } from 'node:fs'
 export default {
   publicDir: '../render/public',
   server: { fs: { allow: ['..'] } },
-  worker: { format: 'es' },
+  worker: {
+    format: 'es',
+    rolldownOptions: {
+      output: {
+        // Share Play's existing URLs so switching from live races reuses the browser cache.
+        assetFileNames: ({ names }) =>
+          ['mujoco.wasm', 'duck.json', 'courses.json', 'scenes.json'].includes(names[0])
+            ? 'play/[name][extname]'
+            : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   plugins: [
     {
       name: 'site-pages',

@@ -19,6 +19,7 @@ const canvas = $<HTMLCanvasElement>('ocean'),
   seek = $<HTMLInputElement>('seek'),
   view = $<HTMLSelectElement>('view')
 const board = $<HTMLDialogElement>('board')
+const picker = document.querySelector<HTMLDialogElement>('#picker')
 const workspace = document.querySelector<HTMLDialogElement>('#workspace')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const config = [
@@ -32,6 +33,7 @@ const config = [
   ['ice-slide-finish', 'Glacier Slide', 0.08, 1.76, 0],
 ] as const
 const paths = import.meta.glob<Replay>('../../astra/fixtures/*.replay.json', { import: 'default' })
+const mobile = matchMedia('(pointer: coarse) and (max-width: 1024px)').matches
 const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: location.search.includes('gl') })
 const params = new URLSearchParams(location.search)
 const loadTrails = () =>
@@ -53,8 +55,8 @@ const software =
   gl &&
   info &&
   /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
-const makeDuck = await loadDuck(!!software)
-renderer.setPixelRatio(software ? 0.5 : Math.min(devicePixelRatio, 1.5))
+const makeDuck = await loadDuck(mobile || !!software)
+renderer.setPixelRatio(software ? 0.5 : Math.min(devicePixelRatio, mobile ? 1.2 : 1.5))
 renderer.shadowMap.enabled = !software
 renderer.shadowMap.type = T.PCFShadowMap
 renderer.toneMapping = T.NeutralToneMapping
@@ -70,7 +72,7 @@ scene.fog = haze
 const sun = new T.DirectionalLight('#fff3dd', world.lighting.sun)
 sun.position.set(-4, 8, 4)
 sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
+sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048)
 Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9, near: 0.2, far: 25 })
 sun.shadow.normalBias = 0.002
 sun.shadow.bias = -0.00018
@@ -255,6 +257,15 @@ let currentMotor = ''
 let demo = false
 let races: Worker | undefined
 let startup: number | undefined
+const covered = () => document.hidden || board.open || workspace?.open || picker?.open
+function syncRaces() {
+  // Let every lane send its first frame before pausing, so model validation can finish.
+  if (startup !== undefined) return
+  races?.postMessage(covered() || (mobile && mode === 'drive') ? 'pause' : 'resume')
+}
+document.addEventListener('visibilitychange', syncRaces)
+for (const modal of [board, workspace, picker]) modal?.addEventListener('toggle', syncRaces)
+
 const isOutcome = (e: { type: string }) => ['finish', 'splash', 'fall', 'timeout'].includes(e.type)
 export function localRaces(model = liveDuck) {
   liveDuck = model
@@ -310,6 +321,8 @@ export function localRaces(model = liveDuck) {
         appendFrame(t.feed, frame)
         if (i === tracks.length - 1 && t.heat === 1 && t.feed.frames.t.length === 2) {
           clearTimeout(startup)
+          startup = undefined
+          syncRaces()
           liveEvents.dispatchEvent(new Event('ready'))
         }
         if (frame.events?.length) {
@@ -343,7 +356,7 @@ const route = poolTracks.slice(1).map((next, i) => {
   ][i]
   return [a, ...via.map(([x, y]) => new T.Vector3(x, y, 0)), b]
 })
-const water = resort(root, route, !software)
+const water = resort(root, route, !software && !mobile)
 const peak = snowPeak(root)
 peak.mountain.position.set(peakX, peakY, 0)
 // Keep the passenger in the stock duck's recorded start pose throughout the crossing.
@@ -472,10 +485,12 @@ new ResizeObserver(resize).observe(canvas)
 resize()
 const projected = new T.Vector3()
 function pins() {
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight
   for (const t of tracks) {
     projected.copy(t.location).project(camera)
-    const x = (projected.x * 0.5 + 0.5) * canvas.clientWidth,
-      y = (0.5 - projected.y * 0.5) * canvas.clientHeight
+    const x = (projected.x * 0.5 + 0.5) * w,
+      y = (0.5 - projected.y * 0.5) * h
     t.pin.hidden = projected.z > 1 || projected.z < -1
     t.pin.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%,-100%)'
   }
@@ -558,6 +573,7 @@ export function leaveCourse() {
 function setMode(next: string) {
   free.release()
   mode = document.body.dataset.mode = next
+  syncRaces()
   if (next === 'map') removePlayer()
   const panel = document.getElementById('driver')
   if (panel) panel.hidden = next !== 'drive'
@@ -1004,7 +1020,7 @@ function tick(now: number) {
   requestAnimationFrame(tick)
   const interval = now - last
   last = now
-  if (board.open || workspace?.open || document.hidden) {
+  if (covered()) {
     submitted = nextDraw = slowFrames = 0
     return
   }
@@ -1076,8 +1092,10 @@ function tick(now: number) {
     }
     if (mode === 'run' && elapsed >= active.end) finish(now)
     if (mode === 'result' && tour && now - finishedAt > 2200) next()
-    seek.value = String(elapsed)
-    $('timer').textContent = elapsed.toFixed(2) + ' s'
+    if (mode === 'run' || mode === 'result') {
+      seek.value = String(elapsed)
+      $('timer').textContent = elapsed.toFixed(2) + ' s'
+    }
   }
   audio.sync(elapsed, playing, 1)
   // Keep input, the driver and camera clocks running even when the GPU falls behind.
@@ -1095,11 +1113,13 @@ function tick(now: number) {
         renderer.shadowMap.enabled = false
         renderer.setPixelRatio(0.7)
       }
-      submitted = 0
-      nextDraw = now + Math.min(cost, 250)
-      return
-    }
-    slowFrames = 0
+      // A phone with hardware acceleration already waited for the GPU fence.
+      if (!mobile || software) {
+        submitted = 0
+        nextDraw = now + Math.min(cost, 250)
+        return
+      }
+    } else slowFrames = 0
   }
   submitted = now
   peak.update(clock)

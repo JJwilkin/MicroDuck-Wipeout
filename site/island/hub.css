@@ -694,6 +694,7 @@ body:is([data-mode='follow'], [data-mode='free']) #activeDuck:before {
     max-width: 110px;
   }
   #swapDuck small {
+    letter-spacing: 0.5px;
     font-size: 9px;
   }
   #swapDuck svg {
@@ -928,7 +929,7 @@ body:has(#loading:not([hidden])) #dock {
   }
 }
 
-/* Phones open on spectating. Keep creation and manual practice one tap away. */
+/* Keep secondary tools off the course on phones. */
 #moreTools {
   inset: auto max(10px, (100vw - 680px) / 2) var(--dock-height) auto;
   margin: 0;
@@ -953,26 +954,14 @@ body:has(#loading:not([hidden])) #dock {
   display: block;
 }
 #dock #moreTools button span + span,
-#dock #moreTools #train span,
-body:not([data-mode='map']) #moreTools #drive,
-dialog #moreTools #drive {
+#dock #moreTools #train span {
   display: none;
 }
-#dock #moreTools :is(#drive, #train) {
+#dock #moreTools #train {
   margin-top: 5px;
   justify-content: center;
-  background: #ffffff1c;
-}
-#dock #moreTools #train {
   background: var(--yellow);
   color: var(--navy);
-}
-@media (max-width: 760px), (max-width: 960px) and (max-height: 540px) {
-  #mission #go {
-    grid-column: 1 / -1;
-    background: var(--yellow);
-    color: var(--navy);
-  }
 }
 
 /* Keep the course pins clear. Small screens get just the leading duck. */
@@ -1197,9 +1186,8 @@ dialog #moreTools #drive {
   }
 }
 
-/* Keep Play beside Watch in the shared challenge, even in a square card. */
-body[data-challenge] #mission #go {
-  grid-column: 1/3;
+/* Keep Play beside Watch, even in a square card. */
+#mission #go {
   background: var(--navy);
   color: white;
 }
@@ -1209,9 +1197,17 @@ body[data-challenge][data-mode='drive'] > #dock {
 body[data-challenge] #driver {
   --dock-height: 0px;
 }
+@media (pointer: coarse) {
+  body[data-mode='drive'] > #dock {
+    display: none;
+  }
+  #driver {
+    --dock-height: 0px;
+  }
+}
 @media (max-height: 600px) {
   body[data-challenge] {
-    --top: 8px;
+    --top: max(8px, env(safe-area-inset-top));
   }
   body[data-challenge] #mission {
     display: flex;
@@ -1254,7 +1250,7 @@ body[data-challenge] #driver {
     right: 12px;
     top: 60px;
     width: auto;
-    min-height: 34px;
+    min-height: 44px;
   }
   body[data-challenge] #swapDuck strong:after {
     content: ' ⇄';
@@ -1284,6 +1280,8 @@ body[data-challenge] #driver {
     display: none;
   }
   body[data-challenge] .island {
+    max-width: calc(100vw - 202px);
+    font-size: 15px;
     min-height: 44px;
     display: grid;
     align-content: center;
@@ -1368,11 +1366,23 @@ body[data-challenge] #driver {
   display: block;
 }
 #motorSlots select {
+  height: 44px;
   flex: 1;
   min-width: 0;
   padding: 0 6px;
   background: #edf5f6;
   font-size: 13px;
+}
+#picker:has(#motorBuilder:not([hidden])) {
+  padding-bottom: 0;
+  scroll-padding-bottom: 72px;
+}
+#pilotActions {
+  padding-bottom: 10px;
+  box-shadow: 0 -6px 8px #fffefa;
+  position: sticky;
+  bottom: 0;
+  background: #fffefa;
 }
 #applyBuild {
   width: 100%;
@@ -1400,13 +1410,49 @@ body[data-challenge] #driver {
     margin-top: 8px;
     max-height: calc(100dvh - var(--dock-height) - 16px);
   }
-  #pilotActions {
-    padding: 4px 0 12px;
+  #picker > p:first-of-type {
+    display: none;
+  }
+  #duckTabs {
+    margin-top: 8px;
+  }
+  #motorBuilder h3 {
+    margin: 8px 0 4px;
   }
   #picker p {
     margin: 6px 0;
   }
   #applyBuild {
     margin-top: 4px;
+  }
+}
+
+@media (max-width: 375px) {
+  #podium {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #leaders {
+    padding-inline: 7px;
+  }
+  #rankLabel {
+    letter-spacing: 0;
+  }
+  #picker {
+    padding: 10px;
+    max-width: calc(100vw - 16px);
+  }
+  #duckTabs button {
+    padding: 0;
+    font-size: 12px;
+  }
+  #motorSlots > div {
+    gap: 5px;
+  }
+  #motorSlots span {
+    min-width: 60px;
+  }
+  #motorSlots > div b {
+    display: none;
   }
 }

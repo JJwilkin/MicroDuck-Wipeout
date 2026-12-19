@@ -55,14 +55,13 @@ function layoutDock() {
   train.classList.toggle('onMap', !compact.matches)
   $('trainingTab').querySelector('span')!.textContent = compact.matches ? 'Training progress' : 'Training'
   if (compact.matches) {
-    extra.append(...tools, driveButton, train)
-    if (challenge) $('mission').append(driveButton)
+    extra.append(...tools, train)
   } else {
     more.before(...tools)
-    $('mission').append(driveButton)
     $('tools').append(train)
   }
 }
+$('mission').append(driveButton)
 layoutDock()
 compact.onchange = layoutDock
 extra.onclick = () => extra.hidePopover()
@@ -332,7 +331,8 @@ async function startDrive(course?: string) {
             (m) => m.default as Replay,
           )
         : undefined,
-      prepareTrails(),
+      // A bookmarked practice run can start outside the current world.
+      course !== undefined ? prepareTrails() : undefined,
     ])
     if (document.body.dataset.mode === 'flight' || board.open || workspace.open || duckPicker.open) return
     if (course === '') {

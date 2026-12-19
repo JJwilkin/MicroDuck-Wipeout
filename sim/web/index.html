@@ -58,8 +58,8 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 #recorded{font-size:12px}
 #recorded:empty{display:none}
 .pad{display:none;bottom:18px;gap:9px;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#padL{left:15px}
-#padR{right:15px;align-items:flex-end}
+#padL{left:max(15px,env(safe-area-inset-left))}
+#padR{right:max(15px,env(safe-area-inset-right));align-items:flex-end}
 #stick{display:grid;place-items:center;position:relative;width:clamp(94px,23vmin,130px);aspect-ratio:1;background:#092e49bc;border:2px solid #ffffffc9;border-radius:50%;box-shadow:0 3px 10px #082a4244}
 #stick:before{content:'▲';position:absolute;color:#fff9d8;top:3px;font-size:13px}
 #stick i{width:43%;aspect-ratio:1;border-radius:50%;background:#fffdf6;box-shadow:inset 0 -4px #c5dde2,0 2px 6px #1236;pointer-events:none}
@@ -116,8 +116,8 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 :host([data-challenge]) :is(.mast,.mast .wrap,.mast nav){display:contents}
 :host([data-challenge]) :is(.brand,.gamedesk,.runs,.meter,#intro,#gear,.track,.pins,#next2,#watch3d){display:none}
 :host([data-challenge]) :is(#map,#restart,.hud){position:fixed;top:max(10px,env(safe-area-inset-top));padding:0 11px;border-radius:13px;min-height:44px;background:#103654ed;color:white;display:flex;align-items:center}
-:host([data-challenge]) #map{left:10px}
-:host([data-challenge]) #restart{right:10px}
+:host([data-challenge]) #map{left:max(10px,env(safe-area-inset-left))}
+:host([data-challenge]) #restart{right:max(10px,env(safe-area-inset-right))}
 :host([data-challenge]) .hud{right:auto;bottom:auto;left:50%;transform:translateX(-50%);max-width:calc(100vw - 196px);width:auto}
 :host([data-challenge]) #rival{font-size:13px;max-width:125px;line-height:1.2}
 :host([data-challenge]) .pad{padding:0;bottom:max(16px,env(safe-area-inset-bottom))}
@@ -131,7 +131,7 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
   :host([data-challenge]) #time{font-size:20px;line-height:1.1}
 }
 @media(max-height:390px){
-  :host([data-challenge]) #stick{width:75px}
+  #stick{width:75px}
   :host([data-challenge]) .pad #jump{width:61px;height:61px}
   :host([data-challenge]) .pad #skate{width:52px;height:52px}
 }
@@ -143,9 +143,18 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 #youPilot{background:#113953ed;color:white;display:block;position:fixed;left:12px;bottom:calc(84px + var(--dock-height,0px));padding:7px 11px;max-width:45vw}
 #skillNow{color:#ffda62}
 .game:has(#result:not([hidden])) #youPilot,.game:has(#intro:not([hidden])) :is(#youPilot,.meter){display:none}
-@media(pointer:coarse){#youPilot{bottom:calc(162px + var(--dock-height,0px))}}
+@media(pointer:coarse){
+  .pad{padding:0;bottom:max(16px,env(safe-area-inset-bottom))}
+  #youPilot{bottom:calc(50px + clamp(94px,23vmin,130px));font-size:11px;left:max(12px,env(safe-area-inset-left))}
+}
 :host([data-challenge]) #youPilot{bottom:calc(43px + clamp(94px,23vmin,130px));font-size:11px}
-@media(max-height:390px){:host([data-challenge]) #youPilot{bottom:116px}}
+@media(max-height:390px){#youPilot,:host([data-challenge]) #youPilot{bottom:116px}}
+@media(max-width:540px) and (max-height:640px){
+  .card#intro,.card#result{width:calc(100vw - 20px)}
+  .hud{padding:6px 10px 0}
+  #time{white-space:nowrap;font-size:20px}
+  #rival{font-size:11px}
+}
 </style>
 </head>
 <body>
