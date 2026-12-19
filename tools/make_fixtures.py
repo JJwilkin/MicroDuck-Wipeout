@@ -13,7 +13,7 @@ from pathlib import Path
 import jsonschema
 from referencing import Registry, Resource
 
-from duck_rl.course import Course, Segment, hill_courses
+from duck_rl.course import Course, Segment, hill_courses, snow_peak_courses
 from duck_rl.pilots import load_pilot
 from duck_rl.replay import merge_replays, record_replay, scripted_pilot
 
@@ -61,6 +61,20 @@ HILL_FIXTURES = {
     "ice-slide-finish": ("ice-slide", "walk", 0.25, 2, "purple"),
 }
 
+#: The same, on the Snow Peak cup: one run per course, plus a few that drop off the mountain.
+SNOW_FIXTURES = {
+    "peak-base-camp": ("peak-base-camp", "trail", 0.65, 0, "yellow"),
+    "peak-mogul-meadow": ("peak-mogul-meadow", "trail", 0.5, 0, "blue"),
+    "peak-snow-stairs": ("peak-snow-stairs", "trail", 0.35, 0, "purple"),
+    "peak-ice-shelf": ("peak-ice-shelf", "trail", 0.5, 1, "gray"),
+    "peak-ridge-walk": ("peak-ridge-walk", "trail", 0.5, 1, "yellow"),
+    "peak-ridge-drop": ("peak-ridge-walk", "trail", 0.65, 1, "blue"),
+    "peak-frozen-chute": ("peak-frozen-chute", "trail", 0.35, 1, "purple"),
+    "peak-crevasse": ("peak-crevasse", "trail", 0.35, 0, "gray"),
+    "peak-crevasse-drop": ("peak-crevasse", "trail", 0.5, 1, "yellow"),
+    "peak-summit-run": ("peak-summit-run", "trail", 0.5, 1, "blue"),
+}
+
 
 def write(name: str, replay: dict, validator) -> None:
     replay["id"] = name
@@ -88,6 +102,8 @@ def main() -> None:
         del SKILL_FIXTURES[name]
     for name in [n for n in HILL_FIXTURES if only and n not in only]:
         del HILL_FIXTURES[name]
+    for name in [n for n in SNOW_FIXTURES if only and n not in only]:
+        del SNOW_FIXTURES[name]
     for name, fixture in FIXTURES.items():
         replays = []
         for course_name, pilot, seed, color in fixture["runs"]:
@@ -102,8 +118,8 @@ def main() -> None:
         write(name, record_replay(FLAT, pilot(), 0, duck_id="scripted-s0", label="scripted",
                                   pilot_name="scripted", color=color, kind="custom",
                                   skills=SKILLS), validator)
-    hills = {c.name: c for c in hill_courses()}
-    for name, (course_name, walker, speed, seed, color) in HILL_FIXTURES.items():
+    hills = {c.name: c for c in hill_courses() + snow_peak_courses()}
+    for name, (course_name, walker, speed, seed, color) in (HILL_FIXTURES | SNOW_FIXTURES).items():
         write(name, record_replay(hills[course_name], scripted_pilot(speed, walker), seed,
                                   duck_id=f"scripted-s{seed}", label="scripted",
                                   pilot_name="scripted", color=color, kind="custom",

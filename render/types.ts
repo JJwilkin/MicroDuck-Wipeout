@@ -1,6 +1,7 @@
 import type defaults from '../worlds/default/world.json'
 import type pool from '../worlds/pool-party/world.json'
-export type World = typeof defaults & { pool?: typeof pool.pool }
+import type peak from '../worlds/snow-peak/world.json'
+export type World = typeof defaults & { pool?: typeof pool.pool; snow?: typeof peak.snow }
 export type Segment = {
   type: Exclude<keyof World['skins'], 'start' | 'finish' | 'deck'> | 'slope' | 'gap'
   length: number
@@ -13,6 +14,7 @@ export type Segment = {
 export type Course = {
   version: 1
   name: string
+  world?: string
   seed: number
   deck: { top_z: number; half_width: number; runup: number; runout: number }
   segments: Segment[]

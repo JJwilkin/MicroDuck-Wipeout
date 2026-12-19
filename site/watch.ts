@@ -82,6 +82,7 @@ function describe(replay: Replay, title?: string) {
   const link = $<HTMLAnchorElement>('try')
   const playable =
     board.cup.courses.includes(course.name) ||
+    course.world === 'snow-peak' ||
     course.name.startsWith('drill-') ||
     course.name.startsWith('gauntlet-') ||
     course.name.startsWith('course-')
@@ -109,8 +110,9 @@ function describe(replay: Replay, title?: string) {
   for (const [type, times] of groups) {
     const button = document.createElement('button')
     button.className = type
-    button.textContent = type
-    button.title = 'Jump to ' + type + ' · ' + times.join(', ') + ' s'
+    const label = course.world === 'snow-peak' && type === 'splash' ? 'drop' : type
+    button.textContent = label
+    button.title = 'Jump to ' + label + ' · ' + times.join(', ') + ' s'
     button.onclick = () => {
       reelIndex = null
       const t = times.find((t) => t > app.time + 0.1) ?? times[0]

@@ -66,3 +66,17 @@ Each run is also recorded as a `Replay` (`contracts/replay.schema.json`) by `rep
 body pose at 50 Hz, obstacle poses, events, the skill and the command per frame, and the seed.
 "Download last replay" saves it; `window.splashGame.replay` holds it. Replays are not kept in
 the browser or the page's database, because one is about 20 KB per second of run.
+
+## Playground (2026-12-19)
+
+The site's Playground (`site/playground.html`) builds a course from pieces and runs the duck on it.
+
+- `scene.js` builds any CourseSpec's MuJoCo scene in the browser, a port of `course.py`'s
+  `course_xml` and `build_scene_xml` (including Python's `random` for rubble and its float
+  formatting). It writes the same XML as Python for all 101 exported courses; `site/check.mjs`
+  checks that. `completeCourse` adds `finish_x` and the usual time limit.
+- `playground-worker.js` runs a built course: the autopilot (the trail walker on the centre line,
+  jumping at each gap's edge, a baseline only) or keyboard driving with the game's skill handover.
+  It streams frames to the renderer and returns the scored run and its Replay.
+- A saved `<name>.course.json` races in Python with `starter/wipeout.py race <duck> <file>` and
+  `eval --courses <file>,...`, and trains with `wipeout.py train --courses <file>,...`.

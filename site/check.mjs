@@ -11,7 +11,12 @@ const server = await preview({
   build: { outDir: 'dist/site' },
   preview: { host: '127.0.0.1', port: 0 },
 })
-const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--enable-unsafe-swiftshader'] } : { channel: 'chrome' })
+// CHROME=/path/to/chromium runs the check where Chrome itself is not installed.
+const browser = await chromium.launch(
+  process.env.CHROME
+    ? { executablePath: process.env.CHROME, args: ['--enable-unsafe-swiftshader'] }
+    : { channel: 'chrome' },
+)
 try {
   const url = server.resolvedUrls.local[0]
   const page = await browser.newPage({
@@ -84,6 +89,38 @@ try {
   await driver.locator('#map').click()
   await page.getByText('World 01 · Live local races', { exact: true }).waitFor()
   const canvas = await page.locator('#ocean').elementHandle()
+  // Both cups share a canvas, with a different live race and driving route per world.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Reset Pool Party Island view' }).click()
+  const islandURL = page.url()
+  await page.click('#visitPeak')
+  await page.getByText('World 02 · Live local races', { exact: true }).waitFor({ timeout: 90000 })
+  await page.click('#night')
+  assert.deepEqual(
+    await page
+      .locator('#lighting button')
+      .evaluateAll((buttons) => buttons.map((b) => [b.id, b.getAttribute('aria-pressed')])),
+    [
+      ['day', 'false'],
+      ['night', 'true'],
+    ],
+  )
+  await page.click('#prev')
+  await page.click('#go')
+  await page.waitForSelector('body[data-mode=follow]')
+  assert.equal(await page.locator('#watching').textContent(), '08 · Summit Run')
+  await page.click('#back')
+  await page.click('#drive')
+  assert.deepEqual(await course(), ['peak-summit-run', 'Summit Run'])
+  await driver.locator('#next').click()
+  await page.waitForFunction(() => window.splashGame.sim.course.name === 'peak-base-camp')
+  assert.deepEqual(await course(), ['peak-base-camp', 'Base Camp'])
+  assert.equal(await driver.locator('#mountainCourse').inputValue(), 'peak-base-camp')
+  await driver.locator('#map').click()
+  await page.click('#visitPeak')
+  await page.waitForSelector('body[data-world=pool-party][data-mode=map]')
+  assert.equal(page.url(), islandURL)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Leaderboard' }).click()
   await page.locator('#entries a').first().waitFor()
   assert.equal(await page.locator('#seasonTitle').textContent(), 'Season 1 · Preview')
@@ -108,9 +145,9 @@ try {
   await page.goto(url + 'tracker.html')
   await page.waitForSelector('#view.ready')
   const broadcast = () =>
-    page.locator('#showing, #profile, #course, #progress, #result').evaluateAll((nodes) =>
-      nodes.map((node) => node.textContent),
-    )
+    page
+      .locator('#showing, #profile, #course, #progress, #result')
+      .evaluateAll((nodes) => nodes.map((node) => node.textContent))
   assert.deepEqual(await broadcast(), [
     'Best so far',
     'Dodger v2',
@@ -127,6 +164,22 @@ try {
     'Season progress · 4/4 courses',
     'Finished · 173.5 pts',
   ])
+  // The Playground builds any course's physics scene in the browser. It must match the scenes
+  // Python exported for the practice courses, then run a pasted course end to end.
+  const { sceneXml } = await import('../sim/web/scene.js')
+  const scenes = JSON.parse(await readFile('sim/web/scenes.json', 'utf8'))
+  for (const course of JSON.parse(await readFile('sim/web/courses.json', 'utf8')))
+    assert.equal(sceneXml(course), scenes[course.name], course.name)
+  await page.goto(url + 'playground.html')
+  await page.getByText('Ready.', { exact: false }).waitFor({ timeout: 60000 })
+  await page.fill(
+    '#paste',
+    '{"title": "Two planks", "segments": [{"type": "flat", "length": 0.2}, {"type": "gap", "length": 0.03}]}',
+  )
+  await page.click('#load')
+  assert.equal(await page.textContent('#length'), '2 pieces, 0.58 m to the finish, 29.7 s limit.')
+  await page.click('#auto')
+  await page.locator('#result:not(:empty)').waitFor({ timeout: 90000 })
   // The Training page opens on the bundled sample run: a chart per course, and a checkpoint's replay.
   await page.goto(url + 'training.html')
   await page.waitForSelector('#view.ready')

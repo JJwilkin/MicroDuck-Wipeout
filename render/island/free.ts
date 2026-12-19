@@ -82,7 +82,7 @@ export function freeCamera(camera: T.PerspectiveCamera, canvas: HTMLCanvasElemen
   const held = (code: string) => Number(keys.has('Key' + code))
   return {
     release,
-    update(dt: number) {
+    update(dt: number, center: T.Vector3) {
       motion
         .set(held('D') - held('A') + axes.x, 0, held('S') - held('W') + axes.y)
         .applyQuaternion(camera.quaternion)
@@ -90,8 +90,8 @@ export function freeCamera(camera: T.PerspectiveCamera, canvas: HTMLCanvasElemen
       motion.clampLength(0, 1).multiplyScalar(keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5 : 1.65)
       speed.lerp(motion, 1 - Math.exp(-dt * 13))
       const p = camera.position.addScaledVector(speed, dt)
-      p.x = T.MathUtils.clamp(p.x, -9, 9)
-      p.z = T.MathUtils.clamp(p.z, -7, 7)
+      p.x = T.MathUtils.clamp(p.x, center.x - 12, center.x + 12)
+      p.z = T.MathUtils.clamp(p.z, center.z - 11, center.z + 20)
       p.y = T.MathUtils.clamp(p.y, 0.12, 22)
     },
   }

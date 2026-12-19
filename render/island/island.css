@@ -661,3 +661,97 @@ body[data-mode='flight'] :is(#status, #sound) {
     font-size: 17px;
   }
 }
+
+#islandHome {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  text-align: left;
+}
+#visitPeak {
+  position: fixed;
+  top: calc(var(--top) + 65px);
+  right: 2%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #fffef9;
+  box-shadow: var(--shadow);
+  font:
+    22px/1.05 Lilita,
+    system-ui;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 17px;
+}
+#visitPeak svg {
+  width: 38px;
+  height: 38px;
+}
+#visitPeak small,
+#lighting small {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+body:not([data-world='snow-peak']) #lighting,
+body[data-mode='flight'] #status {
+  display: none;
+}
+#skipTrip {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+}
+#lighting {
+  position: fixed;
+  top: calc(var(--top) + 65px);
+  left: 2%;
+  display: flex;
+  background: #eaf4f7;
+  padding: 4px;
+  border-radius: 15px;
+  box-shadow: var(--shadow);
+}
+#lighting button {
+  font-size: 13px;
+  padding: 0 11px;
+  min-height: 46px;
+}
+#lighting [aria-pressed='true'] {
+  background: var(--navy);
+  color: white;
+}
+#lighting [aria-pressed='true'] small {
+  color: var(--yellow);
+}
+@media (max-width: 760px) {
+  #visitPeak {
+    top: auto;
+    right: 12px;
+    bottom: calc(var(--bottom) + 152px);
+    font-size: 19px;
+    padding: 7px 12px;
+  }
+  #lighting {
+    top: auto;
+    bottom: calc(var(--bottom) + 152px);
+    left: 12px;
+  }
+  #lighting button {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+}
+@media (max-height: 540px) {
+  #visitPeak {
+    top: 72px;
+    bottom: auto;
+    right: 12px;
+    padding: 5px 10px;
+    font-size: 17px;
+  }
+  #lighting {
+    top: 72px;
+    bottom: auto;
+  }
+}

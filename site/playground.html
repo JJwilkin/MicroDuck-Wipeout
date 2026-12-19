@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Playground · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./pool.css" />
+    <style>
+      .playground {
+        display: grid;
+        grid-template-columns: minmax(300px, 380px) 1fr;
+        gap: 16px;
+        padding: 16px 0 40px;
+      }
+      .builder {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-height: calc(100dvh - 110px);
+        overflow: auto;
+      }
+      .builder h2 {
+        font-size: 22px;
+        margin: 0;
+      }
+      .builder label {
+        display: grid;
+        grid-template-columns: 9.5em 1fr 4em;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .builder input[type='range'] {
+        width: 100%;
+      }
+      .builder output {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .row input[type='text'] {
+        flex: 1;
+        min-width: 0;
+      }
+      #pieces {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      #pieces button {
+        padding: 0 10px;
+        min-height: 34px;
+        font-size: 13px;
+      }
+      #segments {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      #segments li {
+        border-radius: 12px;
+        padding: 8px 10px;
+        background: var(--foam);
+        border-left: 6px solid var(--seg);
+      }
+      #segments li[aria-current='true'] {
+        outline: 2px solid var(--ink);
+      }
+      #segments .head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 800;
+      }
+      #segments .head span {
+        flex: 1;
+      }
+      #segments .head button {
+        min-height: 30px;
+        padding: 0 8px;
+      }
+      .stage {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .view {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        border-radius: 18px;
+        overflow: hidden;
+        background: #cdebf2;
+      }
+      .view canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #runStatus {
+        min-height: 1.4em;
+      }
+      #result[data-outcome='finished'] {
+        color: var(--teal);
+      }
+      textarea {
+        width: 100%;
+        min-height: 110px;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+      pre {
+        white-space: pre-wrap;
+        font-size: 12px;
+        max-height: 180px;
+        overflow: auto;
+      }
+      @media (max-width: 900px) {
+        .playground {
+          grid-template-columns: 1fr;
+        }
+        .builder {
+          max-height: none;
+        }
+      }
+    </style>
+  </head>
+  <body class="watch">
+    <!-- mast -->
+    <main class="wrap playground">
+      <section class="card pad builder" aria-label="Course builder">
+        <small class="eyebrow">Playground</small>
+        <h2>Build a course</h2>
+        <div class="row">
+          <input id="title" type="text" maxlength="40" aria-label="Course title" placeholder="My course" />
+          <select id="preset" aria-label="Start from a course"></select>
+        </div>
+        <div>
+          <small class="eyebrow">Add an obstacle</small>
+          <div id="pieces"></div>
+        </div>
+        <ol id="segments"></ol>
+        <p class="note" id="length"></p>
+      </section>
+      <section class="stage">
+        <div class="view"><canvas aria-label="The course"></canvas></div>
+        <div class="row">
+          <button class="gold" id="auto">Run autopilot</button>
+          <label class="row"
+            >Speed
+            <select id="pace">
+              <option value="0.35">Walk</option>
+              <option value="0.5" selected>Fast walk</option>
+              <option value="0.8">Sprint</option>
+            </select></label
+          >
+          <button id="drive">Drive it yourself</button>
+          <button id="stop" hidden>Stop</button>
+          <button class="soft" id="saveReplay" hidden>Download replay</button>
+        </div>
+        <p id="runStatus" role="status">Loading physics…</p>
+        <p id="result" role="status"></p>
+        <p class="note" id="keys" hidden>
+          W / S walk, A / D turn, Q / E sidestep, Shift + W sprint, Space jump.
+        </p>
+        <div class="card pad">
+          <small class="eyebrow">Build it with your coding agent</small>
+          <p>
+            Copy this prompt into Codex, Claude Code or another agent, describe the course you want, then
+            paste what it gives back below.
+          </p>
+          <div class="row">
+            <button class="gold" id="copyPrompt">Copy prompt</button>
+            <button id="copyJson">Copy course JSON</button>
+            <button id="copyLink">Copy link</button>
+            <button id="download">Download .course.json</button>
+          </div>
+          <textarea
+            id="paste"
+            aria-label="Paste a course"
+            placeholder='Paste a course here: {"title": …, "segments": [ … ]}'
+          ></textarea>
+          <div class="row">
+            <button id="load">Load pasted course</button><span id="pasteStatus" role="status"></span>
+          </div>
+        </div>
+        <div class="card pad">
+          <small class="eyebrow">Train on it</small>
+          <p>
+            Download the course, then train a duck on it with the starter kit. Mix it with other courses so
+            the duck does not only learn this one. With <code>--hub</code>, the run's progress shows on the
+            Training page; without it, <code>python starter/wipeout.py runs</code> lists it.
+          </p>
+          <pre id="trainCommand"></pre>
+          <button id="copyTrain">Copy command</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./playground.ts"></script>
+  </body>
+</html>

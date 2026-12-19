@@ -24,6 +24,16 @@ again. `idle-timeout` comes from the browser game's own recorder.
 | `gap-splash` | Hilltop Leap: the duck climbs a 10 cm hill and steps into the 14 cm gap at the top | jump, land, splash |
 | `ice-slide-fall` | Glacier Slide: climbs the hill, then falls on the ice chute | jump, land, fall |
 | `ice-slide-finish` | Glacier Slide: a slow walk up, slipping down the walled ice chute, finished in 36 s | jump, land, finish |
+| `peak-base-camp` | Snow Peak, Base Camp: two packed-snow slopes, finished | finish |
+| `peak-mogul-meadow` | Snow Peak, Mogul Meadow: slopes and mogul fields, finished | finish |
+| `peak-snow-stairs` | Snow Peak, Snow Stairs: snow steps and an ice patch, finished | finish |
+| `peak-ice-shelf` | Snow Peak, Ice Shelf: two ice sheets after a climb, finished | jump, land, finish |
+| `peak-ridge-walk` | Snow Peak, Ridge Walk: two narrow ridges, finished | finish |
+| `peak-ridge-drop` | Snow Peak, Ridge Walk: walks off a ridge and drops | splash |
+| `peak-frozen-chute` | Snow Peak, Frozen Chute: down a walled ice chute, finished | jump, land, finish |
+| `peak-crevasse` | Snow Peak, Crevasse Crossing: steps over two crevasses, finished | jump, land, finish |
+| `peak-crevasse-drop` | Snow Peak, Crevasse Crossing: drops into a crevasse | jump, land, splash |
+| `peak-summit-run` | Snow Peak, Summit Run (6 m, climbs 0.28 m): goes off the mountain partway | jump, land, splash |
 | `idle-timeout` | Recorded by the browser game: the duck stands at the start until time runs out, 41 s | timeout |
 
 Notes:

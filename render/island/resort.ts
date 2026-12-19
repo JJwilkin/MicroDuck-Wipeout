@@ -15,7 +15,7 @@ const green = '#35b57d',
   dark = '#18866d',
   sand = '#ffda94'
 export function resort(root: T.Group, route: T.Vector3[][], reflections: boolean) {
-  const water = new T.Mesh(new T.PlaneGeometry(70, 70))
+  const water = new T.Mesh(new T.PlaneGeometry(200, 200))
   root.add(water)
   water.receiveShadow = true
   const time = poolWater(water, world, reflections)
@@ -142,9 +142,11 @@ export function resort(root: T.Group, route: T.Vector3[][], reflections: boolean
     const a = (tau * i) / 26,
       x = Math.cos(a) * (12 + (i % 4)),
       y = Math.sin(a) * (12 + (i % 4))
+    // Leave a clear orbit around Snow Peak on the far side of the bay.
+    if (y > 0 && x > -6) continue
     const h = 1.4 + 1.2 * Math.sin(i * 3.5) ** 2
     oval(x, y, -0.2, 2.9, 2.4, h, i % 2 ? '#50c4a3' : '#68ccb3')
-    if (i % 3 === 0)
+    if (i % 3 === 0 && y > -7)
       for (let j = -1; j <= 1; j++)
         oval(x + j * 0.94, y, 3.6 + (i % 4), 1.3, 0.64, j ? 0.46 : 0.83, '#ffffff')
   }

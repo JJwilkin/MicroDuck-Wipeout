@@ -77,6 +77,8 @@ class Course:
     seed: int
     segments: list[Segment] = field(default_factory=list)
     time_limit_s: float = 60.0
+    #: World the course belongs to (``snow-peak``); ``None`` means Pool Party.
+    world: str | None = None
 
     @property
     def finish_x(self) -> float:
@@ -95,6 +97,8 @@ class Course:
 
     def to_dict(self) -> dict:
         data = asdict(self) | {"finish_x": round(self.finish_x, 4)}
+        if data["world"] is None:
+            del data["world"]
         for seg in data["segments"]:
             # Optional fields stay out of the data unless a segment uses them.
             if seg["surface"] is None:
@@ -111,6 +115,7 @@ class Course:
             seed=data["seed"],
             segments=[Segment(**s) for s in data["segments"]],
             time_limit_s=data.get("time_limit_s", 60.0),
+            world=data.get("world"),
         )
 
 
@@ -200,6 +205,65 @@ def hill_courses() -> list[Course]:
             Segment("flat", 0.4)]),
     ]
     for course in courses:
+        course.time_limit_s = _time_limit(course)
+    return courses
+
+
+#: Snow Peak surfaces: friction of packed snow and of ice.
+PACKED_SNOW = {"friction": 0.5}
+ICE = {"friction": 0.08}
+
+
+def snow_peak_courses() -> list[Course]:
+    """The Snow Peak cup: eight mountain courses that climb, narrow and ice over.
+
+    Built from the shared pieces (slopes, gaps, surfaces, walls, banked ice, beams, steps
+    and rubble), mostly on packed snow. Courses climb overall: each ends higher than it
+    starts, and the finale climbs about 0.3 m.
+    """
+    def snow(kind: str, length: float, **kw) -> Segment:
+        return Segment(kind, length, surface=kw.pop("surface", PACKED_SNOW), **kw)
+
+    def ice_bank(length: float, friction: float) -> Segment:
+        return Segment("slick", length, size=friction, rate=SLICK_BANK)
+
+    courses = [
+        Course("peak-base-camp", 1, 0, [
+            snow("flat", 0.3), snow("slope", 0.8, size=0.08), snow("flat", 0.3),
+            snow("slope", 0.8, size=0.1), snow("flat", 0.3)]),
+        Course("peak-mogul-meadow", 1, 7, [
+            snow("flat", 0.2), snow("slope", 0.6, size=0.1), snow("rubble", 0.6, size=0.008),
+            snow("flat", 0.2), snow("rubble", 0.6, size=0.012), snow("slope", 0.6, size=0.1),
+            snow("flat", 0.3)]),
+        Course("peak-snow-stairs", 2, 0, [
+            snow("flat", 0.2), snow("steps", 0.6, size=0.01, count=2),
+            snow("slope", 0.6, size=0.12), snow("steps", 0.6, size=0.014, count=2),
+            Segment("slick", 0.5, size=0.3), snow("flat", 0.3)]),
+        Course("peak-ice-shelf", 2, 0, [
+            snow("flat", 0.2), snow("slope", 0.6, size=0.12), snow("flat", 0.2),
+            Segment("slick", 0.5, size=0.25), snow("flat", 0.2), Segment("slick", 0.6, size=0.3),
+            snow("flat", 0.3)]),
+        Course("peak-ridge-walk", 2, 0, [
+            snow("flat", 0.2), snow("slope", 0.8, size=0.12), snow("flat", 0.2),
+            snow("beam", 0.6, size=0.12), snow("flat", 0.2), snow("beam", 0.6, size=0.09),
+            snow("flat", 0.3)]),
+        Course("peak-frozen-chute", 2, 0, [
+            snow("flat", 0.2), snow("slope", 0.8, size=0.15), snow("flat", 0.2),
+            Segment("slope", 0.9, size=-0.08, surface={"friction": 0.15}, walls=0.03),
+            snow("flat", 0.4)]),
+        Course("peak-crevasse", 2, 0, [
+            snow("flat", 0.2), snow("slope", 0.6, size=0.12), snow("flat", 0.3),
+            Segment("gap", 0.05), snow("flat", 0.3), Segment("gap", 0.07, size=0.01),
+            snow("flat", 0.3), snow("slope", 0.5, size=0.1), snow("flat", 0.3)]),
+        Course("peak-summit-run", 3, 11, [
+            snow("flat", 0.2), snow("slope", 0.8, size=0.15), snow("rubble", 0.5, size=0.01),
+            snow("slope", 0.6, size=0.15), ice_bank(0.5, 0.4), snow("beam", 0.6, size=0.09),
+            snow("flat", 0.2), Segment("gap", 0.06), snow("flat", 0.3),
+            snow("slope", 0.8, size=0.15), snow("flat", 0.2),
+            Segment("slope", 0.6, size=-0.08, surface=ICE, walls=0.03), snow("flat", 0.3)]),
+    ]
+    for course in courses:
+        course.world = "snow-peak"
         course.time_limit_s = _time_limit(course)
     return courses
 

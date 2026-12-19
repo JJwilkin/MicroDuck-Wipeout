@@ -26,9 +26,10 @@ You may edit only the Status and PR columns of this file.
 | UI4 | Training page: runs, per-course progress charts, checkpoint replays, run commands | `prompts/UI4-training.md` | `site/training.html` and `contracts/training-run.md` exist on `main` | todo | |
 | SC | Social clips for X: teaser, launch cut, skill shorts, montage, world | `prompts/SC-social-clips.md` | Always | in review | [#38](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/38) |
 | A2 | Snow Peak concepts: three directions, pieces in four surfaces, skates, gondola trip, world map | `prompts/A2-snow-peak-board.md` | Always | in review | [#33](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/33) |
-| W2 | Snow Peak world pack | `prompts/W2-snow-peak.md` | `astra/decisions.md` names an approved Snow Peak concept, and `astra/fixtures/` holds a replay whose course has `"world": "snow-peak"` | todo | |
+| W2 | Snow Peak as a real world: a big mountain in the distance, the eight-course cup on its flanks, live ducks | `prompts/W2-snow-peak.md` | `astra/decisions.md` names an approved Snow Peak concept, and `astra/fixtures/` holds a replay whose course has `"world": "snow-peak"` | in review | [#43](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/43) |
 | SK | Skates: blade meshes, retracting holder, ice spray, HUD badge | `prompts/SK-skates.md` | `astra/fixtures/` holds a replay whose duck `bodies` include `skate_l` | todo | |
 | MAP | World map and the gondola trip between worlds | `prompts/MAP-worlds.md` | W2 is `in review` or `done` | todo | |
 | C1 | Hills, gaps and ice: draw `slope`, `gap`, `surface` and `walls`; island courses 7 and 8 become the hill courses | `prompts/C1-hills.md` | `astra/fixtures/gap-splash.replay.json` exists on `main` | in review | [#37](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/37) |
+| PG | Playground page design: builder panel, piece palette, run controls, agent prompt card | `prompts/PG-playground.md` | `site/playground.html` exists on `main` | todo | |
 
 More worlds are added as rows that use `prompts/world-template.md`.
