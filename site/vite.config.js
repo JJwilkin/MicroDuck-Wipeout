@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
+import { highlights, lead } from './highlights.ts'
 
 // tools/build_site.sh adds Play and the Cup recordings after Vite finishes.
 export default {
@@ -20,9 +21,29 @@ export default {
   plugins: [
     {
       // Static Spaces serve large WASM files uncompressed. Ship the pilot engine at ~3.8 MB.
-      name: 'compress-pilot-runtime',
+      name: 'compress-static-assets',
       apply: 'build',
       enforce: 'pre',
+      buildStart() {
+        for (const [id, , , kind] of highlights) {
+          const path = new URL('../astra/fixtures/' + id + '.replay.json', import.meta.url)
+          const run = JSON.parse(readFileSync(path, 'utf8'))
+          // Keep exact timestamps and poses, including half a second for the camera rail.
+          const { t, ducks, obstacles } = run.frames
+          const start = run.results[0].duration_s - lead[kind] - 0.5
+          const from = t.findIndex((time) => time >= start)
+          run.frames = {
+            t: t.slice(from),
+            ducks: ducks.map((rows) => rows.slice(from)),
+            obstacles: obstacles.slice(from),
+          }
+          this.emitFile({
+            type: 'asset',
+            fileName: 'clips/' + id + '.gz',
+            source: gzipSync(JSON.stringify(run), { level: 9 }),
+          })
+        }
+      },
       load(id) {
         if (!id.endsWith('/ort-wasm-simd-threaded.wasm?url')) return
         const ref = this.emitFile({

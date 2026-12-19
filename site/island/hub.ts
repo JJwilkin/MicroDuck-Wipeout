@@ -1,6 +1,14 @@
 import type { Replay } from '../../render/types'
 import { playerBuild } from './builder'
-import { drive, prepareTrails, gates, leaveCourse, openBoard, selectedGate } from '../../render/island/island'
+import {
+  drive,
+  prepareTrails,
+  gates,
+  islandMedia,
+  leaveCourse,
+  openBoard,
+  selectedGate,
+} from '../../render/island/island'
 import { $, copy, manualPlay } from '../shared'
 import { entry, loadSeason, element } from '../season'
 import { bindEntry, isReplay } from '../arena'
@@ -163,6 +171,7 @@ function showTool(url: URL, direct = false) {
   } else {
     previous?.remove()
     const frame = element('iframe')
+    if (id === 'replays') Object.assign(frame, { islandMedia })
     if (tab && id !== 'tracker') frame.dataset.keep = id
     title.textContent = frame.title = 'Loading…'
     frame.onload = () => {
