@@ -36,6 +36,7 @@ export default {
     rollupOptions: {
       input: {
         watch: 'index.html',
+        challenge: 'challenge.html',
         train: 'train.html',
         duck: 'duck.html',
         tracker: 'tracker.html',

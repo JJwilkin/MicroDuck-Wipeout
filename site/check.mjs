@@ -327,6 +327,28 @@ try {
       width: 390,
     },
   )
+  // A quick skate tap must survive between physics steps while the other thumb holds the stick.
+  const card = await browser.newPage({ viewport: { width: 480, height: 480 }, hasTouch: true })
+  card.on('pageerror', (e) => errors.push(e.message))
+  await card.goto(url + 'challenge.html?play=1')
+  await card.locator('#run').tap()
+  const stick = await card.locator('#stick').boundingBox()
+  await card.mouse.move(stick.x + stick.width / 2, stick.y + 5)
+  await card.mouse.down()
+  const drive = () => card.evaluate(() => [window.splashGame.run.cmd, window.splashGame.sim.blades.down])
+  await card.waitForFunction(() => window.splashGame.run.sprinted)
+  const sprint = await drive()
+  await card.locator('#skate').tap()
+  await card.waitForFunction(() => window.splashGame.sim.blades.down)
+  const skate = await drive()
+  await card.mouse.up()
+  await card.waitForFunction(() => window.splashGame.run.cmd[0] === 0)
+  assert.deepEqual([sprint, skate, await drive()], [
+    [[0.8, 0, 0], false],
+    [[0.15, 0, 0], true],
+    [[0, 0, 0], true],
+  ])
+  await card.close()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

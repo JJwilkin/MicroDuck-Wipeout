@@ -57,10 +57,21 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 #result[data-outcome=splashed] h2{color:#1267a2}
 #recorded{font-size:12px}
 #recorded:empty{display:none}
-.pad{display:none;bottom:20px;gap:7px}
-#padL{left:10px}
-#padR{right:10px;flex-direction:column}
-.pad button{border-radius:50%;width:56px;height:56px;font-size:24px;background:#fffefaed;box-shadow:0 3px 0 #0b38554d}
+.pad{display:none;bottom:18px;gap:9px;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#padL{left:15px}
+#padR{right:15px;align-items:flex-end}
+#stick{display:grid;place-items:center;position:relative;width:clamp(94px,23vmin,130px);aspect-ratio:1;background:#092e49bc;border:2px solid #ffffffc9;border-radius:50%;box-shadow:0 3px 10px #082a4244}
+#stick:before{content:'▲';position:absolute;color:#fff9d8;top:3px;font-size:13px}
+#stick i{width:43%;aspect-ratio:1;border-radius:50%;background:#fffdf6;box-shadow:inset 0 -4px #c5dde2,0 2px 6px #1236;pointer-events:none}
+#stick.sprint{border-color:#ffda49}
+#stick.sprint i{background:#ffda49;box-shadow:inset 0 -4px #da9f2f}
+#stick.sprint:before{content:'SPRINT';font:bold 11px system-ui;color:#ffda49;top:-19px;text-shadow:0 1px 4px #092e49}
+.pad button{border-radius:50%;width:62px;height:62px;font:800 15px system-ui;color:#092e49;background:#fffefa;border:0;box-shadow:inset 0 -4px #bcd9db,0 3px 10px #092e4938;padding:0}
+.pad #jump{background:#ffdc54;width:76px;height:76px;box-shadow:inset 0 -4px #d5a62b,0 3px 10px #092e4938;font-size:18px}
+.pad #skate[aria-pressed=true]{background:#80f4eb}
+.pad button:active{transform:translateY(2px)}
+.pad button:disabled{opacity:.5}
+#equip,#touchHelp{display:none}
 @media(min-width:961px){
   .hud{width:min(500px,52vw)}
   #intro{left:3%;transform:translateY(-50%);width:min(385px,32vw)}
@@ -86,7 +97,10 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 @media(pointer:coarse){
 .game:has(#intro[hidden]):has(#result[hidden]) .pad{display:flex}
 .game:has(#intro[hidden]):has(#result[hidden]) .runs{display:none}
-.game:has(#intro[hidden]):has(#result[hidden]) .meter{bottom:98px}
+.game:has(#intro[hidden]):has(#result[hidden]) .meter{display:none}
+#equip,#touchHelp{display:block;margin:6px auto}
+#intro #touchHelp{display:block}
+#intro .keys,#intro .keys+p{display:none}
 }
 @media(max-height:640px){
 .mast,.mast .wrap,.mast nav{display:contents}
@@ -127,8 +141,8 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
   <button class="soft" id="replay" hidden>Download last replay</button>
 </details>
 
-<div class="pad" id="padL"><button data-key="KeyA" aria-label="Turn left">&#8630;</button><button data-key="KeyD" aria-label="Turn right">&#8631;</button></div>
-<div class="pad" id="padR"><button data-key="Space" aria-label="Jump">&#10514;</button><button data-key="KeyW" aria-label="Forward">&#8593;</button><button data-key="KeyS" aria-label="Back">&#8595;</button><button data-key="KeyB" aria-label="Lower or raise the skate blades">B</button></div>
+<div class="pad" id="padL"><div id="stick" aria-label="Steer and push forward to sprint"><i></i></div></div>
+<div class="pad" id="padR"><button id="skate" data-key="KeyB" hidden>Skate</button><button id="jump" data-key="Space">Jump</button></div>
 
 <section class="card" id="intro">
   <small class="eyebrow" id="practice">Practice run</small>
@@ -144,6 +158,8 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
     <kbd>B</kbd><span>Lower or raise the blades (on ice, lower them and hold W)</span>
   </div>
   <p>On a gamepad, steer with the left stick, sidestep with the right, press A to jump, Y to lower or raise skate blades, and hold the right bumper to sprint.</p>
+  <p id="touchHelp">Drag to steer. Push all the way up to sprint. Raise blades to jump.</p>
+  <button id="equip" class="soft">Equip skates</button>
   <button class="gold" id="go" disabled>Loading physics</button>
 </section>
 <section class="card" id="result" role="status" hidden>
