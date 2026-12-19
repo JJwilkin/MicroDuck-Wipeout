@@ -1,3 +1,5 @@
+import type { Replay } from '../../render/types'
+import { playerBuild } from './builder'
 import { drive, prepareTrails, gates, leaveCourse, openBoard, selectedGate } from '../../render/island/island'
 import { $, copy } from '../shared'
 import { entry, loadSeason, element } from '../season'
@@ -109,6 +111,10 @@ function menu(register: boolean) {
 }
 $('leaders').onclick = scores.onclick = () => menu(false)
 train.onclick = () => menu(true)
+$('openBuild').onclick = () => {
+  board.close()
+  $('swapDuck').click()
+}
 function returnWorld() {
   workspace.close()
   duckPicker.close()
@@ -323,7 +329,7 @@ async function startDrive(course?: string) {
       import(/* @vite-ignore */ path),
       challenge
         ? import('../../astra/fixtures/training/island-skater/drill-sweeper-d3-c11.replay.json').then(
-            (m) => m.default,
+            (m) => m.default as Replay,
           )
         : undefined,
       prepareTrails(),
@@ -337,7 +343,12 @@ async function startDrive(course?: string) {
     const name = course || gates[selectedGate()].id
     const rival = ghost?.course.name === name ? ghost : undefined
     const show = () =>
-      game.show(name, gates.some((t) => t.id === name) ? gates : [], rival?.results[0].finish_time_s)
+      game.show(
+        name,
+        gates.some((t) => t.id === name) ? gates : [],
+        rival?.results?.[0]?.finish_time_s,
+        playerBuild,
+      )
     show()
     // Play only lists drills, random courses and gauntlets. Offer the mountain
     // route for custom courses and keep the simulator in charge of Next and retry.
@@ -355,7 +366,7 @@ async function startDrive(course?: string) {
       mountain.id = 'mountainCourse'
       mountain.setAttribute('aria-label', 'Snow Peak course')
       picker.after(mountain)
-      mountain.onchange = () => game.show(mountain!.value, gates)
+      mountain.onchange = () => game.show(mountain!.value, gates, undefined, playerBuild)
     }
     let current = ''
     drive(() => {

@@ -496,6 +496,15 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
   text-transform: uppercase;
   letter-spacing: 1.35px;
 }
+#swapDuck small {
+  max-width: min(36vw, 168px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body:is([data-mode='follow'], [data-mode='free']) #activeDuck:before {
+  content: 'Pilot · ';
+}
 #activeDuck {
   display: block;
   max-width: 168px;
@@ -1223,16 +1232,7 @@ body[data-challenge] #driver {
     min-width: 66px;
   }
   body[data-challenge]
-    :is(
-      #detail,
-      #go span,
-      #otherWorld,
-      #swapDuck small,
-      #swapDuck img,
-      #swapDuck svg,
-      #navigation,
-      #leaders
-    ) {
+    :is(#detail, #go span, #otherWorld, #swapDuck img, #swapDuck svg, #navigation, #leaders) {
     display: none;
   }
   body[data-challenge] #mission button {
@@ -1293,5 +1293,120 @@ body[data-challenge] #driver {
   }
   body[data-challenge] #mission button {
     padding: 0 4px;
+  }
+}
+
+/* The same build is available to the human pilot and to compatible networks. */
+#picker {
+  max-height: calc(100dvh - var(--dock-height) - 24px);
+  margin-bottom: auto;
+}
+#motorBuilder h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font:
+    21px Lilita,
+    system-ui;
+  margin: 16px 0 8px;
+}
+#motorBuilder small {
+  font: 700 11px system-ui;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #42617a;
+}
+#who,
+#motorSlots > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#who {
+  background: #dbf5ed;
+  border-radius: 14px;
+  padding: 4px;
+}
+#who button {
+  background: none;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#who [aria-pressed='true'] {
+  background: #056b73;
+  color: white;
+}
+#motorSlots > div {
+  padding: 5px 0;
+  border-bottom: 1px solid #d9e7e9;
+  gap: 9px;
+}
+#motorSlots > div b {
+  display: grid;
+  place-items: center;
+  background: #e2f6fb;
+  color: #076f77;
+  font-size: 22px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+#motorSlots button {
+  min-width: 36px;
+  padding: 0;
+  font-size: 20px;
+  background: #e2f6fb;
+  color: #076f77;
+}
+#motorSlots span {
+  min-width: 78px;
+  font-size: 14px;
+}
+#motorSlots small {
+  display: block;
+}
+#motorSlots select {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  background: #edf5f6;
+  font-size: 13px;
+}
+#applyBuild {
+  width: 100%;
+  margin-top: 12px;
+}
+.addMotor {
+  display: block;
+  cursor: pointer;
+  position: relative;
+  color: var(--teal);
+  font-size: 14px;
+  padding: 6px;
+}
+.addMotor input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.addMotor:focus-within {
+  outline: 2px solid var(--teal);
+}
+@media (max-height: 720px) {
+  #picker {
+    margin-top: 8px;
+    max-height: calc(100dvh - var(--dock-height) - 16px);
+  }
+  #pilotActions {
+    padding: 4px 0 12px;
+  }
+  #picker p {
+    margin: 6px 0;
+  }
+  #applyBuild {
+    margin-top: 4px;
   }
 }

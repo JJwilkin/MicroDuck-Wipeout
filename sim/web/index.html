@@ -136,8 +136,16 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
   :host([data-challenge]) .pad #skate{width:52px;height:52px}
 }
 @media(pointer:fine) and (min-width:520px){
-  :host([data-challenge]) .game:has(#intro:not([hidden])) #padL:before{content:"WASD · Shift to sprint · Space to jump · B for skates"}
+  :host([data-challenge]) .game:has(#intro:not([hidden])) #padL:before{content:attr(data-hint)}
 }
+#motorList{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:7px auto 10px}
+#motorList span,#youPilot{background:#daf6ee;color:#055653;padding:4px 8px;font:750 12px system-ui;border-radius:10px;overflow-wrap:anywhere}
+#youPilot{background:#113953ed;color:white;display:block;position:fixed;left:12px;bottom:calc(84px + var(--dock-height,0px));padding:7px 11px;max-width:45vw}
+#skillNow{color:#ffda62}
+.game:has(#result:not([hidden])) #youPilot,.game:has(#intro:not([hidden])) :is(#youPilot,.meter){display:none}
+@media(pointer:coarse){#youPilot{bottom:calc(162px + var(--dock-height,0px))}}
+:host([data-challenge]) #youPilot{bottom:calc(43px + clamp(94px,23vmin,130px));font-size:11px}
+@media(max-height:390px){:host([data-challenge]) #youPilot{bottom:116px}}
 </style>
 </head>
 <body>
@@ -158,6 +166,7 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
   <div class="pins"><span class="pin" id="botpin" title="dodge-v2"></span><span class="pin" id="mepin" title="You"></span></div>
 </div>
 
+<div id="youPilot">Pilot · You &nbsp; / &nbsp; Motor · <span id="skillNow"></span></div>
 <div class="meter">Tilt<div><span id="wobble"></span></div></div>
 
 <details class="runs"><summary>My runs</summary>
@@ -173,18 +182,20 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 <section class="card" id="intro">
   <small class="eyebrow" id="practice">Practice run</small>
   <h2 id="courseTitle">Get ready</h2>
-  <p id="brief">Loading the duck and the pool…</p>
+  <p id="brief"></p>
+  <b>You’re the pilot</b>
+  <div id="motorList" aria-label="Equipped motor skills"></div>
   <div class="keys">
     <kbd>W / S</kbd><span>Walk forward or back</span>
     <kbd>A / D</kbd><span>Turn left or right</span>
     <kbd>Q / E</kbd><span>Step sideways</span>
     <kbd>Shift + W</kbd><span>Sprint</span>
-    <kbd>Space</kbd><span>Jump while moving</span>
+    <kbd id="jumpKey">Space</kbd><span id="jumpHelp">Jump while moving</span>
     <kbd>K</kbd><span>Put skates on or off</span>
-    <kbd>B</kbd><span>Lower or raise the blades (on ice, lower them and hold W)</span>
+    <kbd id="bladeKey">B</kbd><span id="bladeHelp">Lower or raise the blades (on ice, lower them and hold W)</span>
   </div>
-  <p>On a gamepad, steer with the left stick, sidestep with the right, press A to jump, Y to lower or raise skate blades, and hold the right bumper to sprint.</p>
-  <p id="touchHelp">Drag to steer. Push all the way up to sprint. Raise blades to jump.</p>
+  <p id="gamepadHelp"></p>
+  <p id="touchHelp"></p>
   <button id="equip" class="soft">Equip skates</button>
   <button class="gold" id="go" disabled>Loading physics</button>
 </section>

@@ -1,5 +1,6 @@
 // Local exhibition runs only. No scores, saved runs or network submissions.
 // Send v1 Replay headers once per attempt and only new samples after that.
+import { equipped } from './skills.js'
 import { pilot } from './island-pilot.js'
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
@@ -21,7 +22,6 @@ function lane(sim, index, model, network) {
       color: model.color,
     })
     delete run.results
-    delete run.frames.skill
     delete run.frames.command
     postMessage({ index, run })
     end = Infinity
@@ -40,6 +40,7 @@ function lane(sim, index, model, network) {
       end = sim.t + 1.4
     const frame = {
       t: recorder.t.at(-1),
+      skill: [model.manifest?.wipeout.drives === 'joints' ? 'joints' : sim.skill.name],
       ducks: [recorder.ducks.at(-1)],
       obstacles: recorder.obstacleFrames.at(-1),
       events: recorder.events.slice(sent),
@@ -65,10 +66,11 @@ self.onmessage = async ({ data: { names, model } }) => {
         : null,
     ])
     installRobot(engine, duck)
+    const policies = equipped(duck.policies, model.motors)
     const steps = names.map((name, index) => {
       const course = courses.find((c) => c.name === name)
       const skates = Boolean(network?.gear.includes('skates'))
-      const sim = new DuckSim(engine, duck, duck.policies, course, scenes[name], { skates })
+      const sim = new DuckSim(engine, duck, policies, course, scenes[name], { skates })
       return lane(sim, index, model, network)
     })
     let next = performance.now()

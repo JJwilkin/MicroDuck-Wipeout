@@ -246,10 +246,12 @@ export type LiveDuck = {
   repo?: string
   manifest?: unknown
   weights?: ArrayBuffer
+  motors?: Record<string, { slot: string; version: number; name: string; weights: string }>
 }
 export const trail: LiveDuck = { kind: 'trail', name: 'Trail', color: 'yellow' }
 export let liveDuck = trail
 export const liveEvents = new EventTarget()
+let currentMotor = ''
 let demo = false
 let races: Worker | undefined
 let startup: number | undefined
@@ -1020,6 +1022,12 @@ function tick(now: number) {
       ? worldLabel() + ' · Live local races'
       : worldLabel() + ' · Waiting for frames'
     if ($('world').textContent !== title) $('world').textContent = title
+  }
+  const liveFrames = mode === 'follow' || mode === 'free' ? active.feed?.frames : undefined
+  const motor = liveFrames?.skill?.[0][bracket(liveFrames.t, active.time).lo] ?? ''
+  if (motor !== currentMotor) {
+    currentMotor = motor
+    liveEvents.dispatchEvent(new CustomEvent('motor', { detail: motor }))
   }
   if (mode === 'follow' || mode === 'free') {
     const event = active.feed?.events.find((e) => e.t <= active.time && isOutcome(e))

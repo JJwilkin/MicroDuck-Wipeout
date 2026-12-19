@@ -103,7 +103,7 @@ try {
   await page.waitForSelector('#picker', { state: 'hidden', timeout: 60000 })
   await page.click('#visitPeak')
   await page.getByText('World 02 · Live local races', { exact: true }).waitFor({ timeout: 90000 })
-  await page.getByRole('button', { name: 'Swap duck Course Pilot', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Build duck Course Pilot', exact: true }).waitFor()
   assert.deepEqual(await page.locator('#world, #worldName, #activeDuck').allTextContents(), [
     'World 02 · Live local races',
     'Snow Peak',
@@ -224,7 +224,17 @@ try {
     },
     {
       podium: ['1', 'Glider', '92.00'],
-      controls: ['Depth camera', 'Surface grip', 'Walk · Trail · Jump', 'Skates', 'Used in races · blades down, walk'],
+      controls: [
+        'Depth camera',
+        'Surface grip',
+        'Pilot',
+        '↔ Walk',
+        '» Run',
+        '↗ Jump',
+        '⛸ Skate',
+        'Gear · Skates',
+        'Used in races · blades down, walk',
+      ],
       metrics: ['100%', '12.00 s', '0', '0'],
       courses: ['#1', '12.00 s', '100%', '12.00 s', '0'],
     },
@@ -330,17 +340,30 @@ try {
   // A quick skate tap must survive between physics steps while the other thumb holds the stick.
   const card = await browser.newPage({ viewport: { width: 480, height: 480 }, hasTouch: true })
   card.on('pageerror', (e) => errors.push(e.message))
+  await card.route('https://jjwilkin-microduck-wipeout-arena.hf.space/**', (route) => route.abort())
   await card.goto(url + 'challenge.html?play=1')
   const island = await card.locator('#ocean').elementHandle()
-  await card.locator('#drive').tap()
+  await card.locator('#swapDuck').tap()
+  await card.selectOption('#skill-trail', '/skills/dash.skill.json')
+  await card.selectOption('#skill-jump', 'off')
+  await card.locator('#applyBuild').tap()
   const controls = card.locator('#driver')
   await controls.waitFor({ timeout: 90000 })
   const stick = await controls.locator('#stick').boundingBox()
   await card.mouse.move(stick.x + stick.width / 2, stick.y + 5)
   await card.mouse.down()
-  const drive = () => card.evaluate(() => [window.splashGame.run.cmd, window.splashGame.sim.blades.down])
+  const drive = () =>
+    card.evaluate(() => [
+      window.splashGame.run.cmd,
+      window.splashGame.sim.blades.down,
+      window.splashGame.sim.skill.name,
+    ])
   await card.waitForFunction(() => window.splashGame.run.sprinted)
   const sprint = await drive()
+  assert.deepEqual(
+    [await controls.locator('#skillNow').textContent(), await controls.locator('#jump').isVisible()],
+    ['Dash', false],
+  )
   await card.locator('#skate').tap()
   await card.waitForFunction(() => window.splashGame.sim.blades.down)
   const skate = await drive()
@@ -349,9 +372,9 @@ try {
   assert.deepEqual(
     [sprint, skate, await drive()],
     [
-      [[0.8, 0, 0], false],
-      [[0.15, 0, 0], true],
-      [[0, 0, 0], true],
+      [[0.8, 0, 0], false, 'trail'],
+      [[0.5, 0, 0], true, 'skate'],
+      [[0, 0, 0], true, 'skate'],
     ],
   )
   await controls.locator('#map').tap()

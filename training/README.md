@@ -1,6 +1,6 @@
 # Train a skill on the game's levels (GPU)
 
-`wipeout.py train` (see `starter/README.md`) trains a pilot: which way to go and which stock
+`wipeout.py train` (see `starter/README.md`) trains a pilot: which way to go and which equipped
 skill to use. This folder trains what is underneath, the walking skill itself, on the same
 courses. It uses Pollen's GPU trainer (`microduck_rl`: mjlab, MuJoCo Warp, PPO), with the
 terrain built from each course's `CourseSpec`, so a course from the playground works too.
@@ -13,6 +13,16 @@ WARM_CKPT=model_250.pt training/train_level_skill.sh ice-slide,drill-steps-d3
 python training/track_level_skill.py <hf-user>/duck-level-<date> --courses ice-slide,drill-steps-d3 --watch 15
 python starter/wipeout.py runs
 ```
+
+To share a running skill, use the exported ONNX checkpoint from the run’s `skills/` folder.
+
+```sh
+python starter/wipeout.py pack-skill trail runs/YOUR_RUN/skills/model_250.onnx --name Stride --out trail.skill.json
+```
+
+Replace `YOUR_RUN` and the iteration with your saved checkpoint. Try the file under **Build duck →
+Skills** or [equip it on a pilot](../starter/README.md#install-a-motor-skill). Pilot training
+keeps the motor weights fixed. This GPU task trains the motor weights.
 
 | File | What it does |
 | --- | --- |

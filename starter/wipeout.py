@@ -1,5 +1,7 @@
 """MicroDuck Wipeout command line: check, race, evaluate and publish a duck.
 
+    python starter/wipeout.py pack-skill <slot> <checkpoint.onnx> --name <name> --out <pack.skill.json>
+    python starter/wipeout.py equip <duck-folder> <pack.skill.json> ... --out <new-folder>
     python starter/wipeout.py check  <duck-folder>
     python starter/wipeout.py eval   <duck-folder> [--courses drills|cup|practice] [--replays DIR]
     python starter/wipeout.py race   <duck-folder> <course-name|my.course.json> [--out run.replay.json]
@@ -133,6 +135,40 @@ def cmd_race(args) -> int:
     if args.out:
         Path(args.out).write_text(json.dumps(replay, separators=(",", ":")))
         print(f"Replay written to {args.out}. Open it on the Watch page with 'Open replay file'.")
+    return 0
+
+
+def cmd_pack(args) -> int:
+    from duck_rl.skills import pack
+    data = pack(args.slot, args.model, args.name or args.model.stem)
+    target = args.out or Path(args.slot + ".skill.json")
+    with target.open("x") as out:
+        json.dump(data, out)
+    print(target)
+    return 0
+
+
+def cmd_equip(args) -> int:
+    import shutil
+    import tempfile
+    from duck_rl.entry import check_duck
+    from duck_rl.skills import equip
+
+    if args.out.exists():
+        raise ValueError("Choose a new output directory.")
+    duck, _ = check_duck(args.duck)
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "duck"
+        card = json.loads((args.duck / "manifest.json").read_text())["wipeout"]
+        folder.mkdir()
+        files = ["manifest.json", card.get("file", "duck.onnx")]
+        files.extend(s + ".skill.json" for s in duck.skills)
+        for filename in files:
+            shutil.copyfile(args.duck / filename, folder / filename)
+        equip(folder, args.skills)
+        check_duck(folder)
+        shutil.copytree(folder, args.out)
+    print(args.out)
     return 0
 
 
@@ -289,6 +325,17 @@ def cmd_train(args) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("pack-skill", help="package a trained motor checkpoint for the builder and races")
+    p.add_argument("slot", choices=["walk", "trail", "jump", "skate"])
+    p.add_argument("model", type=Path)
+    p.add_argument("--name")
+    p.add_argument("--out", type=Path)
+    p.set_defaults(func=cmd_pack)
+    p = sub.add_parser("equip", help="combine a pilot and motor skills in a new duck folder")
+    p.add_argument("duck", type=Path)
+    p.add_argument("skills", type=Path, nargs="+")
+    p.add_argument("--out", type=Path, required=True)
+    p.set_defaults(func=cmd_equip)
     p = sub.add_parser("check", help="validate a duck folder")
     p.add_argument("duck", type=Path)
     p.set_defaults(func=cmd_check)
@@ -334,7 +381,10 @@ def main() -> int:
         sub.choices[name].add_argument("--runs", default="runs", help="folder that holds training runs")
         sub.choices[name].add_argument("--hub", help="the Hugging Face dataset the runs are mirrored to")
     args = parser.parse_args()
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

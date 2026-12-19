@@ -1,12 +1,13 @@
 # Duck file
 
-A duck is a Hugging Face model repo (or a local folder) with two files at its top level, plus
+A duck is a Hugging Face model repo (or a local folder) with a pilot, a manifest, optional motor packs and
 the `microduck-wipeout` tag on the model card. Publishing or updating the repo enters it: the
 server lists tagged repos, pins the commit, checks the duck and races it.
 
 ```
 manifest.json   Pollen's manifest (schema 2) with a "wipeout" block
-duck.onnx       one network, called every 20 ms (50 Hz)
+duck.onnx       pilot or direct joint network, called every 20 ms (50 Hz)
+<slot>.skill.json   one per custom motor slot in v2
 README.md       model card; its front matter carries the tag
 ```
 
@@ -34,13 +35,52 @@ Pollen's existing format, so a duck repo is also a normal Microduck policy repo.
 
 | Key | Values | Meaning |
 | --- | --- | --- |
-| `version` | `1` | This document |
-| `file` | default `duck.onnx` | The network |
+| `version` | `1` or `2` | v1 for stock skills or direct joints, v2 for custom motor packs |
+| `skills` | v2 only | Nonempty array of unique custom motor slot names |
+| `file` | default `duck.onnx` | A single top-level .onnx filename |
 | `senses` | one or more of `body`, `camera`, `terrain`, `course`, `surface` | Each becomes an input of the same name |
 | `drives` | `joints` or `skills` | What the outputs control |
 | `camera` | `rgb` (default) or `depth` | Only with the `camera` sense |
 | `memory` | 0 (default) to 1024 | Size of a state vector carried between steps |
 | `gear` | `[]` (default) or `["skates"]` | Gear the duck wears for every run; each item adds an output |
+
+## Pilot and motor skills
+
+A pilot reads the senses and chooses a command. Each motor model turns a command into
+joint actions. In manual Play, the human supplies the decisions. A direct joint model
+already supplies joint actions and cannot equip motors.
+
+For example, this pilot needs `trail.skill.json` and `skate.skill.json` beside its ONNX file.
+All other slots use the stock weights. Ranked races use the same commit for every file.
+
+```json
+{"version":2,"senses":["course","surface"],"drives":"skills","gear":["skates"],"skills":["trail","skate"]}
+```
+
+| Slot | Human control | Pilot control |
+| --- | --- | --- |
+| `walk` | Stand, turn or sidestep | Skill index 0 |
+| `trail` | Move forward or back, push fully forward to sprint | Skill index 1 |
+| `jump` | Jump button or Space | Skill index 2 |
+| `skate` | Skate button or B | Positive `blades` with walk or trail, requires skates |
+
+The three-way `skill` output stays the same. The plural `skills` field declares replacements.
+The client defines icons, controls and gear by slot. A download supplies only these JSON fields.
+
+| Field | Format |
+| --- | --- |
+| `version` | Integer 1 for the motor file, independent of the duck version |
+| `slot` | Must match the filename |
+| `name` | 1–48 ASCII letters, digits, spaces, dots, underscores or hyphens, starting with a letter or digit |
+| `weights` | Standard padded base64 of little-endian float32, entire JSON file at most 1,500,000 bytes |
+
+Use [pack-skill](../starter/README.md#install-a-motor-skill) with a compatible Pollen export.
+It checks the graph, joint order and tensor shapes against the slot template. The browser and
+arena supply the observation layout, pose, joint mapping and ELU network. In order, store the
+input mean, normalization divisor, then the row-major weight matrix (output rows) and bias of
+each dense layer. Hidden widths are 512, 256 and 128. Walk has 61 inputs and 14 outputs
+(791,584 bytes total). Other slots have 65 inputs and 15 outputs (800,324 bytes). All values
+must be finite with magnitude at most 1,000 and divisors at least 0.000001.
 
 ## Inputs (float32, batch dimension 1)
 
@@ -77,9 +117,8 @@ icy downhill and coasts on the flat; on rock and deck the wheels barely roll. Li
 skater, it cannot walk forward on free wheels: it moves by pushing sideways off an edge or by
 rolling downhill. The walking skills were trained without skates and lose their balance once
 the duck is rolling, so with the blades down a `skills` duck's `walk` and `trail` are driven by
-the stock `skate` skill instead (`policies/skate-run1-r499.onnx`, trained on wheels on icy
-flats, descents and banks; it follows the command like the walkers). `jump` stays the stock
-jump. A `joints` duck drives its own joints either way. Results
+the equipped `skate` skill instead (by default `policies/skate-run1-r499.onnx`, trained on wheels on icy
+flats, descents and banks; it follows the command like the walkers). `jump` uses the equipped jump model. A `joints` duck drives its own joints either way. Results
 show a `blades` event each time they change and the body `skates`.
 
 ## Checks before racing

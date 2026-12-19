@@ -1,3 +1,5 @@
+import { skillSlots, readSkill, motors } from '../../sim/web/skills.js'
+import { communitySkills, openBuilder, takeBuild } from './builder'
 import { liveDuck, liveEvents, localRaces, trail, type LiveDuck } from '../../render/island/island'
 import { $ } from '../shared'
 import { badges, element, loadSeason, profile, type Capabilities, type Duck } from '../season'
@@ -27,7 +29,6 @@ const dodger: LiveDuck = { kind: 'dodger', name: 'Dodger v2', color: 'blue' }
 const house = (id: string) =>
   id === 'house/dodger-v2' ? dodger : id === 'house/straight-line' ? straight : null
 const local: LiveDuck[] = []
-let tab = 'pilots'
 let pending: AbortController | undefined
 let trying: { model: LiveDuck; file: boolean } | undefined
 let version = 0
@@ -47,7 +48,7 @@ badge(liveDuck.name)
 swap.disabled = false
 swap.onclick = () => {
   dialog.showModal()
-  show(tab)
+  show('skills')
 }
 dialog.onclose = () => {
   trying = undefined
@@ -59,10 +60,19 @@ dialog.onclick = (e) => {
 }
 for (const button of tabs) button.onclick = () => show(button.dataset.list!)
 
+liveEvents.addEventListener('motor', (event) => {
+  const slot = (event as CustomEvent).detail as keyof typeof motors | 'joints' | ''
+  swap.querySelector('small')!.textContent = !slot
+    ? 'Build duck'
+    : slot === 'joints'
+      ? 'Direct joints'
+      : 'Motor · ' + (liveDuck.motors?.[slot]?.name ?? motors[slot].stock)
+})
 liveEvents.addEventListener('loading', () => badge('Starting…'))
 liveEvents.addEventListener('ready', () => {
   badge(liveDuck.name)
   if (trying?.model === liveDuck) {
+    takeBuild(liveDuck)
     if (liveDuck.repo) rememberDuck(liveDuck.repo)
     if (trying.file) {
       local.unshift(liveDuck)
@@ -142,28 +152,48 @@ async function download(url: string, signal: AbortSignal, max = 25 * 1024 * 1024
     size += value.length
     if (size > max) {
       await reader.cancel()
-      throw Error('Model files are too large. Choose a duck under 25 MB.')
+      throw Error('File exceeds the ' + max + ' byte limit.')
     }
     parts.push(value)
   }
   return new Blob(parts).arrayBuffer()
 }
+async function modelRoot(id: string, signal: AbortSignal, commit?: string) {
+  if (!/^[\w-]+\/[\w-][\w.-]*$/.test(id)) throw Error('Enter a public model as owner/duck-name.')
+  const json = async (url: string) =>
+    JSON.parse(new TextDecoder().decode(await download(url, signal, 512 * 1024)))
+  const { sha } = await json('https://huggingface.co/api/models/' + id)
+  if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha))
+    throw Error('Could not resolve the model version.')
+  if (commit && sha.slice(0, 7) !== commit)
+    throw Error('This repo changed since it raced. Try the latest version in My ducks.')
+  return 'https://huggingface.co/' + id + '/resolve/' + sha + '/'
+}
+async function motorFile(url: string, signal: AbortSignal) {
+  if (!url.startsWith('/skills/')) {
+    const [id, spec] = url.split('@')
+    const [commit, slot] = spec.split('/')
+    if (!/^[a-f0-9]{7}$/.test(commit) || !Object.hasOwn(motors, slot)) throw Error('Unknown skill source.')
+    url = (await modelRoot(id, signal, commit)) + slot + '.skill.json'
+  }
+  return JSON.parse(new TextDecoder().decode(await download(url, signal, 1500000)))
+}
 function fromHub(id: string, entry?: Duck) {
   pick(async (signal) => {
-    if (!/^[\w-]+\/[\w-][\w.-]*$/.test(id)) throw Error('Enter a public model as owner/duck-name.')
-    const json = async (url: string) =>
-      JSON.parse(new TextDecoder().decode(await download(url, signal, 512 * 1024)))
-    const { sha } = await json('https://huggingface.co/api/models/' + id)
-    if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha))
-      throw Error('Could not resolve the model version.')
-    if (entry && sha.slice(0, 7) !== entry.commit)
-      throw Error('This repo changed since it raced. Try the latest version in My ducks.')
-    const root = 'https://huggingface.co/' + id + '/resolve/' + sha + '/'
-    const manifest = await json(root + 'manifest.json')
+    const root = await modelRoot(id, signal, entry?.commit)
+    const manifest = JSON.parse(
+      new TextDecoder().decode(await download(root + 'manifest.json', signal, 512 * 1024)),
+    )
+    const motors: NonNullable<LiveDuck['motors']> = {}
+    for (const slot of skillSlots(manifest.wipeout)) {
+      const data = await download(root + slot + '.skill.json', signal, 1500000)
+      motors[slot] = readSkill(JSON.parse(new TextDecoder().decode(data)), slot)
+    }
     const { file, name } = modelInfo(manifest, id)
     return {
       kind: 'network',
       repo: id,
+      motors,
       name: entry?.name || name,
       color: 'purple',
       manifest,
@@ -187,15 +217,24 @@ files.onchange = () => {
   if (!chosen.length) return
   pick(async () => {
     const card = chosen.find((f) => f.name === 'manifest.json')
-    if (!card || chosen.length !== 2 || card.size > 512 * 1024)
+    if (!card || chosen.length > 6 || card.size > 512 * 1024)
       throw Error('Select manifest.json and the ONNX file together.')
     const manifest = JSON.parse(await card.text())
     const { file, name } = modelInfo(manifest)
+    const motors: NonNullable<LiveDuck['motors']> = {}
+    for (const slot of skillSlots(manifest.wipeout)) {
+      const source = chosen.find((f) => f.name === slot + '.skill.json')
+      if (!source || source.size > 1500000) throw Error('Choose ' + slot + '.skill.json with the pilot.')
+      motors[slot] = readSkill(JSON.parse(await source.text()), slot)
+    }
+    if (chosen.length !== 2 + Object.keys(motors).length)
+      throw Error('Choose only the files listed by this duck.')
     const model = chosen.find((f) => f.name === file)
     if (!model || model.size > 25 * 1024 * 1024) throw Error('Choose ' + file + ' (up to 25 MB).')
     return {
       kind: 'network',
       name,
+      motors,
       color: 'blue',
       manifest,
       weights: await model.arrayBuffer(),
@@ -240,16 +279,19 @@ export function liveChoice(duck: Duck, sample: boolean) {
 }
 
 async function show(page: string) {
-  tab = page
   follow = false
   trying = undefined
   const request = ++version
   pending?.abort()
   for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.list === page))
+  $('motorBuilder').hidden = page !== 'skills'
   $('myDuck').hidden = page !== 'mine'
   list.replaceChildren()
   status.textContent = ''
-  if (page === 'pilots') {
+  if (page === 'skills') {
+    openBuilder((model) => pick(() => model), motorFile)
+    void communitySkills()
+  } else if (page === 'pilots') {
     for (const [pilot, note] of [
       [trail, 'Varies its running speed each heat'],
       [dodger, 'Times obstacles and changes lanes'],
@@ -286,7 +328,14 @@ async function show(page: string) {
         undefined,
         model === liveDuck,
       )
-      info.append(badges((model.manifest as { wipeout: Capabilities }).wipeout))
+      info.append(
+        badges({
+          ...(model.manifest as { wipeout: Capabilities }).wipeout,
+          skills: Object.fromEntries(
+            Object.entries(model.motors ?? {}).map(([key, pack]) => [key, pack.name]),
+          ),
+        }),
+      )
     }
     const ids = savedDucks()
     const season = ids.length ? await loadSeason().catch(() => null) : null

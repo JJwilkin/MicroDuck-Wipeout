@@ -28,12 +28,12 @@ python starter/wipeout.py check starter/examples/course-pilot
 
 ### 2. Pick what your duck senses and drives
 
-A duck is one ONNX network plus a manifest (`contracts/duck-file.md` has every number).
+A duck has a pilot or joint network, a manifest and optional motor skill files (`contracts/duck-file.md` has every number).
 
 - **Senses**, any mix: `body` (joints and IMU), `camera` (64 x 64 head camera, RGB or
   depth), `terrain` (a height map around the feet), `course` (exact obstacle positions and
   timing from the simulator).
-- **Drives**: `skills` (send a speed and pick walk, trail or jump; our policies move the legs:
+- **Drives**: `skills` (send a speed and pick walk, trail or jump; the equipped motors move the legs,
   the quickest start) or `joints` (all 14 joints, end to end).
 
 Every result on the leaderboard shows the senses the duck used, so a camera-only duck and a
@@ -51,7 +51,7 @@ course-sense duck are compared fairly.
 ### 4. Train
 
 **On the game's levels, with RL, on your CPU.** One command trains a pilot (it reads the senses
-you pick and drives the stock skills) on the courses you name, with PPO:
+you pick and drives stock or equipped skills) on the courses you name, with PPO:
 
 ```bash
 python starter/wipeout.py train --courses island --name my-duck
@@ -106,6 +106,34 @@ the surface ahead and learns when to lower the blades.
 
 To train the walking skill itself on the levels with a GPU, see
 [`training/README.md`](../training/README.md).
+
+#### Install a motor skill
+
+The **pilot** decides where to go and when to jump. A **motor skill** controls how the joints
+move. Use **Build duck → Skills** on the island to try a local file with **You** or a compatible
+autonomous pilot. The down arrow saves a lab or community skill. Browser experiments are
+unranked and stay in the current tab.
+
+From the repository root, package a compatible checkpoint, then equip it on a pilot.
+If you already downloaded a pack, skip the first command and use its filename.
+
+```sh
+python starter/wipeout.py pack-skill trail sim/python/policies/dash-run2-r500.onnx --name Dash --out dash.skill.json
+python starter/wipeout.py equip starter/examples/course-pilot dash.skill.json --out my-dash
+python starter/wipeout.py race my-dash drill-sweeper-d3
+```
+
+Pass multiple packs to `equip` to replace different slots in one new folder. Or train a pilot
+with the same skill throughout training and evaluation.
+
+```sh
+python starter/wipeout.py train --name dash-pilot --skill dash.skill.json --courses island
+```
+
+Repeat `--skill` for different slots. A skate pack needs `--gear skates`. Resuming uses the
+run's saved files. The best duck includes the packs for publication. Check redistribution
+rights and credit the authors before publishing. Only a submitted autonomous duck can rank.
+See the [file format](../contracts/duck-file.md#pilot-and-motor-skills) for supported slots.
 
 ### 5. Check and evaluate
 

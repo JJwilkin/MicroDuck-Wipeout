@@ -177,7 +177,7 @@ def enter_from_hub(duck_id: str) -> dict:
     info = api().model_info(duck_id, files_metadata=True)
     size = sum((s.size or 0) for s in info.siblings or [])
     if size > MAX_REPO_MB * 1e6:
-        raise ValueError(f"The repo is over {MAX_REPO_MB} MB; a duck needs only manifest.json and its ONNX file.")
+        raise ValueError(f"The repo is over {MAX_REPO_MB} MB; include only the pilot, manifest, motor skills and model card.")
     names = {s.rfilename for s in info.siblings or []}
     if "manifest.json" not in names:
         raise ValueError("No manifest.json at the top of that repo. See starter/README.md for the duck format.")
@@ -265,7 +265,7 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
         target = DIR / "ducks" / key(duck_id) / duck["sha"]
         try:
             snapshot_download(duck_id, revision=duck["sha"], local_dir=target,
-                              allow_patterns=["manifest.json", "*.onnx", "README.md"])
+                              allow_patterns=["manifest.json", "*.onnx", "*.skill.json", "README.md"])
             checked, _ = check_duck(target)
         except DuckError as e:
             with lock:
@@ -282,7 +282,7 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
         folder = str(target)
         with lock:
             duck.update(name=checked.name, about=checked.about[:200], senses=checked.senses,
-                        drives=checked.drives, gear=checked.gear, camera=checked.camera)
+                        drives=checked.drives, gear=checked.gear, camera=checked.camera, skills=checked.skills)
     with lock:
         duck.update(status="racing", used=[], gear=duck.get("gear", []), progress={"done": 0, "total": len(COURSES)})
         event("racing", duck, courses=len(COURSES))
