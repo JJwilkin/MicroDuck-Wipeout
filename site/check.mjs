@@ -159,6 +159,22 @@ try {
     'Season progress · 4/4 courses',
     'Finished · 173.5 pts',
   ])
+  // The Playground builds any course's physics scene in the browser. It must match the scenes
+  // Python exported for the practice courses, then run a pasted course end to end.
+  const { sceneXml } = await import('../sim/web/scene.js')
+  const scenes = JSON.parse(await readFile('sim/web/scenes.json', 'utf8'))
+  for (const course of JSON.parse(await readFile('sim/web/courses.json', 'utf8')))
+    assert.equal(sceneXml(course), scenes[course.name], course.name)
+  await page.goto(url + 'playground.html')
+  await page.getByText('Ready.', { exact: false }).waitFor({ timeout: 60000 })
+  await page.fill(
+    '#paste',
+    '{"title": "Two planks", "segments": [{"type": "flat", "length": 0.2}, {"type": "gap", "length": 0.03}]}',
+  )
+  await page.click('#load')
+  assert.equal(await page.textContent('#length'), '2 pieces, 0.58 m to the finish, 29.7 s limit.')
+  await page.click('#auto')
+  await page.locator('#result:not(:empty)').waitFor({ timeout: 90000 })
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

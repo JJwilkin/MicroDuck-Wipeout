@@ -570,6 +570,10 @@ pre {
   nav {
     gap: 0;
   }
+  /* The Playground is built for a keyboard and a wide screen; keep the phone nav on one line. */
+  nav .wide {
+    display: none;
+  }
   nav a {
     padding: 0 8px;
     font-size: 13px;

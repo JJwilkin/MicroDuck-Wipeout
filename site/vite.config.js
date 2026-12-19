@@ -15,6 +15,8 @@ export default {
             let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
             if (ctx.filename.endsWith('/index.html'))
               mast = mast.replace('href="./?watch">Watch', 'href="./?watch" aria-current="page">Watch')
+            if (ctx.filename.endsWith('/playground.html'))
+              mast = mast.replace('href="playground.html"', 'href="playground.html" aria-current="page"')
             if (ctx.filename.endsWith('/tracker.html'))
               mast = mast.replace('href="tracker.html"', 'href="tracker.html" aria-current="page"')
             return html.replace('<!-- mast -->', mast)
@@ -32,7 +34,14 @@ export default {
     emptyOutDir: true,
     target: 'es2022',
     rollupOptions: {
-      input: { watch: 'index.html', train: 'train.html', duck: 'duck.html', tracker: 'tracker.html', island: 'island/index.html' },
+      input: {
+        watch: 'index.html',
+        train: 'train.html',
+        duck: 'duck.html',
+        tracker: 'tracker.html',
+        playground: 'playground.html',
+        island: 'island/index.html',
+      },
       output: {
         // Play is copied without Vite and links the shared stylesheet and logo directly.
         assetFileNames: (asset) =>

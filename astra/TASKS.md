@@ -29,5 +29,6 @@ You may edit only the Status and PR columns of this file.
 | SK | Skates: blade meshes, retracting holder, ice spray, HUD badge | `prompts/SK-skates.md` | `astra/fixtures/` holds a replay whose duck `bodies` include `skate_l` | todo | |
 | MAP | World map and the gondola trip between worlds | `prompts/MAP-worlds.md` | W2 is `in review` or `done` | todo | |
 | C1 | Hills, gaps and ice: draw `slope`, `gap`, `surface` and `walls`; island courses 7 and 8 become the hill courses | `prompts/C1-hills.md` | `astra/fixtures/gap-splash.replay.json` exists on `main` | in review | [#37](https://github.com/JJwilkin/MicroDuck-Wipeout/pull/37) |
+| PG | Playground page design: builder panel, piece palette, run controls, agent prompt card | `prompts/PG-playground.md` | `site/playground.html` exists on `main` | todo | |
 
 More worlds are added as rows that use `prompts/world-template.md`.
