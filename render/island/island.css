@@ -693,6 +693,8 @@ body[data-mode='flight'] :is(#status, #sound) {
   font-size: 10px;
   letter-spacing: 1px;
 }
+body[data-world='snow-peak'] #visitPeak .gondola,
+body:not([data-world='snow-peak']) #visitPeak .palm,
 body:not([data-world='snow-peak']) #lighting,
 body[data-mode='flight'] #status {
   display: none;
