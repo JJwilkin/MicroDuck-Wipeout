@@ -50,7 +50,7 @@ DEFAULTS = dict(senses="course", gear="", iterations=150, steps=2048, eval_every
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--courses", default="island",
-                        help="sets (island, cup, drills, practice), practice course names and "
+                        help="sets (island, peak, cup, drills, practice), practice course names and "
                              ".json course files, joined by commas (default island)")
     parser.add_argument("--name", default="my-duck", help="the duck's name; also names the run")
     parser.add_argument("--out", help="folder for the best duck (default: the name, as a folder)")
@@ -64,6 +64,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--workers", type=int, default=None, help="CPU processes (default: all cores)")
     parser.add_argument("--runs", default="runs", help="folder that holds training runs")
     parser.add_argument("--hub", help="mirror the run to this Hugging Face dataset, <user>/<name>")
+    parser.add_argument("--start-from", help="begin a new run with the pilot another run ended on: that run's "
+                        "folder. It must have the same senses and gear")
     parser.add_argument("--resume", help="continue this run id (from the --runs folder, or from --hub)")
     parser.add_argument("--on", choices=["here", "hf"], default="here",
                         help="where to train: this machine, or a Hugging Face Job (needs --hub)")
@@ -343,6 +345,10 @@ def open_run(args: argparse.Namespace):
         raise SystemExit(f"This trainer reads course, terrain, body and surface; not {', '.join(sorted(unknown))}.")
     if config["gear"] not in ("", "skates"):
         raise SystemExit("--gear takes skates.")
+    if args.start_from:
+        if not (Path(args.start_from) / "state.npz").exists():
+            raise SystemExit(f"{args.start_from} is not a training run folder with a saved pilot.")
+        config["start_from"] = str(args.start_from)
     return TrainingRun.create(args.name, "ppo-pilot", resolve_courses(args.courses), senses, "skills",
                               config, root=args.runs, hub=args.hub)
 
@@ -367,6 +373,11 @@ def train(args: argparse.Namespace) -> int:
         optimiser.m = {k: state["m_" + k] for k in LEARNED}
         optimiser.v = {k: state["v_" + k] for k in LEARNED}
         optimiser.t, done_iterations, decisions = int(state["t"]), int(state["iteration"]), int(state["decisions"])
+    elif cfg.get("start_from"):
+        state = np.load(Path(cfg["start_from"]) / "state.npz")
+        if any(state[k].shape != v.shape for k, v in params.items()):
+            raise SystemExit(f"{cfg['start_from']} was trained with other senses or gear than this run.")
+        params = {k: state[k] for k in params}
     workers = args.workers or os.cpu_count() or 1
     per_worker = max(cfg["steps"] // workers, 16)
     print(f"Run {run.meta['id']}: {len(run.courses)} courses, senses {', '.join(senses)}, "

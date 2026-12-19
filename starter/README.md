@@ -58,7 +58,7 @@ python starter/wipeout.py train --courses island --name my-duck
 ```
 
 `--courses` takes any mix, joined by commas, of sets (`island` is the eight courses of the island
-map; also `cup`, `drills`, `practice`), practice course names, and course files ending in
+map, `peak` the eight of Snow Peak; also `cup`, `drills`, `practice`), practice course names, and course files ending in
 `.json`, such as one saved from the playground. Every ten iterations the current pilot is saved
 as a duck folder and raced three times on each course, so you see where it stands course by
 course:
