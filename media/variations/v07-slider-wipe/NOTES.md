@@ -1,0 +1,3 @@
+- One fixed camera wipes between two pilots on the same sweeper clock.
+- Fixtures under `astra/fixtures/training/` — `skate-walker/progress.jsonl`, `island-skater/drill-sweeper-d3-c00.replay.json`, `island-skater/drill-sweeper-d3-c11.replay.json`
+- Can you see how their timing differs as the wipe passes?

@@ -1,0 +1,3 @@
+- A vertical three-beat edit moves from fall to stall to finish.
+- Fixtures under `astra/fixtures/training/` — `skate-walker/progress.jsonl`, `skate-walker/glacier-slide-r000.replay.json`, `skate-walker/glacier-slide-r250.replay.json`, `skate-walker/glacier-slide-r499.replay.json`
+- Can you read the whole story muted on a phone?
