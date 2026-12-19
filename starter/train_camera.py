@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import time
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -65,6 +66,11 @@ def _pilot_race(job: tuple[str, str, int]) -> tuple[str, dict]:
     return name, record_replay(Course.from_dict(courses()[name]), load_pilot(pilot), seed)["results"][0]
 
 
+def workers() -> ProcessPoolExecutor:
+    """A fresh pool. Spawned, not forked: a fork after torch has trained can deadlock."""
+    return ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn"))
+
+
 def evaluate(pool: ProcessPoolExecutor, folder: Path, names: list[str]) -> dict[str, dict]:
     return dict(pool.map(_race, [(str(folder), n, 0) for n in names]))
 
@@ -97,7 +103,7 @@ def main() -> None:
     data = Dataset.empty()
     for r in range(args.rounds):
         # Fresh workers each round: every race builds a MuJoCo model and a camera context.
-        with ProcessPoolExecutor() as pool:
+        with workers() as pool:
             beta = 1.0 if r == 0 else 0.5 ** r
             weights = None if r == 0 else {k: v.clone() for k, v in student.state_dict().items()}
             t0 = time.time()
@@ -114,7 +120,7 @@ def main() -> None:
             with log.open("a") as f:
                 f.write(json.dumps(line) + "\n")
     if test:
-        with ProcessPoolExecutor() as pool:
+        with workers() as pool:
             results = evaluate(pool, out, test)
             (out / "test.json").write_text(json.dumps(results, indent=1) + "\n")
             print(f"held-out, camera duck: {summary(results)}", flush=True)
