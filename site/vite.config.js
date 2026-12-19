@@ -11,7 +11,8 @@ export default {
       transformIndexHtml: {
         order: 'pre',
         handler(html, ctx) {
-          if (!ctx.filename.endsWith('/island/index.html')) {
+          const challenge = ctx.filename.endsWith('/challenge.html')
+          if (!challenge && !ctx.filename.endsWith('/island/index.html')) {
             let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
             if (ctx.filename.endsWith('/playground.html'))
               mast = mast.replace('href="playground.html"', 'href="playground.html" aria-current="page"')
@@ -21,10 +22,19 @@ export default {
               mast = mast.replace('href="training.html"', 'href="training.html" aria-current="page"')
             return html.replace('<!-- mast -->', mast)
           }
+          const base = challenge ? '../render/' : '../../render/'
+          const hub = challenge
+            ? readFileSync(new URL('./island/index.html', import.meta.url), 'utf8').replaceAll(
+                '"./hub.',
+                '"./island/hub.',
+              )
+            : html
           return readFileSync(new URL('../render/island/index.html', import.meta.url), 'utf8')
-            .replace('"./island.css"', '"../../render/island/island.css"')
-            .replace('<script type="module" src="./island.ts"></script>', html)
-            .replace('"../design/', '"../../render/design/')
+            .replace('</head>', challenge ? html + '</head>' : '</head>')
+            .replace('<body ', challenge ? '<body data-challenge="drill-sweeper-d3" ' : '<body ')
+            .replace('"./island.css"', '"' + base + 'island/island.css"')
+            .replace('<script type="module" src="./island.ts"></script>', hub)
+            .replace('"../design/', '"' + base + 'design/')
         },
       },
     },
@@ -36,6 +46,7 @@ export default {
     rollupOptions: {
       input: {
         watch: 'index.html',
+        challenge: 'challenge.html',
         train: 'train.html',
         duck: 'duck.html',
         tracker: 'tracker.html',

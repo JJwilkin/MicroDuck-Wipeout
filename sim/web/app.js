@@ -8,7 +8,9 @@ import { ReplayRecorder } from './replay.js'
 
 const panel = document.getElementById('driver')
 const $ = (id) => panel.shadowRoot.getElementById(id)
+const challenge = panel.hasAttribute('data-challenge')
 const RIVAL = 'dodge-v2'
+let ghostTime
 const SAMPLE_EVERY = 5, STEP = 1 / CONTROL_HZ
 const TRACK_COLORS = {
   flat: '#f7c531', steps: '#e2553f', ramp: '#e2553f', rubble: '#8c8377', slick: '#bfeaff',
@@ -30,6 +32,41 @@ function display(recorder) {
 
 // ---------- input ----------
 const held = new Set()
+// A short tap can start and end between two 50 Hz input samples.
+const taps = new Set()
+const stick = $('stick')
+let pointer = null, forward = 0, turn = 0
+function moveStick(e) {
+  if (pointer !== e.pointerId) return
+  const rect = stick.getBoundingClientRect(), radius = rect.width * 0.32
+  const x = (e.clientX - rect.left - rect.width / 2) / radius
+  const y = (e.clientY - rect.top - rect.height / 2) / radius
+  const scale = Math.max(1, Math.hypot(x, y))
+  forward = Math.abs(y / scale) > 0.16 ? -y / scale : 0
+  turn = Math.abs(x / scale) > 0.18 ? -x / scale : 0
+  stick.firstElementChild.style.transform = `translate(${radius * x / scale}px,${radius * y / scale}px)`
+  stick.classList.toggle('sprint', forward >= 0.85 && !sim?.blades?.down)
+}
+function centerStick() {
+  pointer = null
+  forward = turn = 0
+  stick.firstElementChild.style.transform = ''
+  stick.classList.remove('sprint')
+}
+stick.onpointerdown = (e) => {
+  if (pointer !== null || e.button !== 0) return
+  device = 'touch'
+  pointer = e.pointerId
+  stick.setPointerCapture(pointer)
+  moveStick(e)
+}
+stick.onpointermove = moveStick
+stick.onlostpointercapture = (e) => {
+  if (pointer !== e.pointerId) return
+  centerStick()
+}
+function resetInput() { held.clear(); taps.clear(); centerStick() }
+
 let device = 'keyboard'
 const DRIVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']
 /** What the driver asks for this step: a walker command, and whether to sprint or jump. */
@@ -40,7 +77,12 @@ function command() {
   let vx = on('KeyW', 'ArrowUp') ? 0.35 : on('KeyS', 'ArrowDown') ? -0.5 : 0
   let wz = (on('KeyA', 'ArrowLeft') ? 1 : 0) - (on('KeyD', 'ArrowRight') ? 1 : 0)
   let vy = (on('KeyQ') ? 0.3 : 0) - (on('KeyE') ? 0.3 : 0)
-  const pad = [...(navigator.getGamepads?.() ?? [])].find(Boolean)
+  if (pointer !== null) {
+    vx = forward * (forward >= 0 ? 0.5 : 0.6)
+    wz = turn
+    sprint = forward >= 0.85
+  }
+  const pad = !challenge && [...(navigator.getGamepads?.() ?? [])].find(Boolean)
   if (pad) {
     const axis = (i) => (Math.abs(pad.axes[i] ?? 0) > 0.15 ? pad.axes[i] : 0)
     const fwd = -axis(1), turn = -axis(0), slide = -axis(2)
@@ -55,6 +97,8 @@ function command() {
       blades ||= pressed(3)
     }
   }
+  if (taps.delete('Space')) jump = true
+  if (taps.delete('KeyB')) blades = true
   // The trail policy tops out near a 0.8 command and does not sidestep.
   if (sprint) [vx, vy] = [0.8, 0]
   return { vx, vy, wz, sprint, jump, blades }
@@ -66,7 +110,7 @@ let courses = [], index = 0, sim = null, phase = 'loading', speed = 1, clock = 0
 // The run in progress: its samples so far and how it ended.
 let run = null
 /** Whether the duck wears skates. Kept between visits. */
-let skates = (() => { try { return localStorage.getItem('splash-skates') === '1' } catch { return false } })()
+let skates = challenge || (() => { try { return localStorage.getItem('splash-skates') === '1' } catch { return false } })()
 let runs = [], db = null, downloads = null
 /** The last finished run as a Replay (contracts/replay.schema.json), for the renderer and re-simulation. */
 let lastReplay = null
@@ -110,7 +154,9 @@ function newRun() {
 function load(i) {
   index = (i + courses.length) % courses.length
   const course = courses[index]
-  try { localStorage.setItem('splash-course', course.name) } catch {}
+  resetInput()
+  if (course.name !== panel.dataset.challenge) ghostTime = undefined
+  if (!challenge) try { localStorage.setItem('splash-course', course.name) } catch {}
   sim?.dispose()
   sim = new DuckSim(mujoco, duck, duck.policies, course, scenes[course.name], { skates })
   showGear()
@@ -129,6 +175,7 @@ function load(i) {
   const [outcome, time, progress] = course.bot ?? []
   $('rival').textContent = !outcome ? '' : outcome === 'finished'
     ? `${RIVAL} finished in ${time.toFixed(1)} s` : `${RIVAL} got ${Math.round(progress * 100)}% of the way`
+  if (ghostTime) $('rival').textContent = 'Ghost · ' + ghostTime.toFixed(2) + ' s'
   $('botpin').style.left = 100 * (progress ?? 0) + '%'
   $('botpin').hidden = !outcome
   const what = course.segments.filter((s) => s.type !== 'flat').map((s) => NAMES[s.type])
@@ -196,6 +243,14 @@ function drive({ vx, vy, wz, sprint, jump, blades }) {
 
 /** Shows whether the duck wears skates and where its blades are. */
 function showGear() {
+  const down = !!sim?.blades?.down
+  $('equip').textContent = skates ? 'Skates equipped ✓' : 'Equip skates'
+  $('equip').setAttribute('aria-pressed', String(skates))
+  $('skate').hidden = !skates
+  $('skate').textContent = down ? 'Walk' : 'Skate'
+  $('skate').setAttribute('aria-pressed', String(down))
+  $('jump').disabled = down
+  stick.classList.toggle('sprint', forward >= 0.85 && !down)
   $('gear').textContent = !sim?.blades ? '' : sim.blades.down ? 'Skates: blades down' : 'Skates: blades up'
 }
 
@@ -243,6 +298,7 @@ function controlStep() {
 }
 
 function finish() {
+  resetInput()
   phase = 'over'
   const course = courses[index], score = run.score
   const [botOutcome, botTime, botProgress] = course.bot ?? []
@@ -267,7 +323,7 @@ function finish() {
   $('recorded').textContent = ''
   $('watch3d').hidden = true
   $('verdict').textContent = { finished: 'Finished!', splashed: 'Splash!', fell: 'Fell over', timed_out: 'Out of time' }[score.outcome]
-  $('rTime').textContent = (score.finish_time_s ?? score.duration_s).toFixed(1) + ' s'
+  $('rTime').textContent = (score.finish_time_s ?? score.duration_s).toFixed(challenge ? 2 : 1) + ' s'
   $('rPoints').textContent = Math.round(score.points)
   $('rCleared').textContent = `${score.obstacles_cleared}/${score.obstacles_total}`
   $('versus').textContent = beat === null ? '' : beat
@@ -281,6 +337,14 @@ function finish() {
     build: { body: 'stock', pilot: 'human', skills: row.policies },
   }, score) ?? null
   $('replay').hidden = !lastReplay
+  if (challenge) {
+    if (ghostTime) {
+      $('versus').textContent = 'Ghost · ' + ghostTime.toFixed(2) + ' s'
+      if (score.finished) $('verdict').textContent = score.finish_time_s < ghostTime ? 'You win!' :
+        score.finish_time_s === ghostTime ? 'Dead heat!' : 'Ghost wins'
+    }
+    return
+  }
   if (score.duration_s < 1) { $('recorded').textContent = 'Too short to record.'; return }
   keepForWatchPage(course, score, lastReplay)
   runs.push(row)
@@ -401,7 +465,7 @@ function draw(dt) {
     }
     const pose = sim.pose()
     const shown = phase === 'ready' ? 0 : run.sealed ? run.score.duration_s : pose.t
-    $('time').textContent = shown.toFixed(1)
+    $('time').textContent = shown.toFixed(challenge ? 2 : 1)
     $('mepin').style.left = 100 * Math.max(0, Math.min(1, pose.x / sim.course.finish_x)) + '%'
     const q = data.xquat, b = sim.trunk
     const upright = 1 - 2 * (q[4 * b + 1] ** 2 + q[4 * b + 2] ** 2)
@@ -410,7 +474,7 @@ function draw(dt) {
 }
 
 function advance(dt) {
-  if (phase === 'ready' && DRIVE.some((c) => held.has(c))) start()
+  if (phase === 'ready' && ((challenge && (pointer !== null || taps.size)) || DRIVE.some((c) => held.has(c)))) start()
   if (phase === 'run') {
     carry = Math.min(carry + Math.min(dt, 0.1) * speed, 0.2)
     while (carry >= STEP && phase === 'run') {
@@ -436,20 +500,20 @@ addEventListener('keydown', (e) => {
   if (DRIVE.includes(e.code)) { device = 'keyboard'; e.preventDefault() }
   if (e.repeat || phase === 'loading') return
   if (e.code === 'Enter') start()
+  if (challenge) return
   if (e.code === 'KeyR') { phase = 'ready'; start() }
   if (e.code === 'KeyN') nextCourse()
   if (e.code === 'KeyK') toggleSkates()
 })
 addEventListener('keyup', (e) => held.delete(e.code))
-addEventListener('blur', () => held.clear())
+addEventListener('blur', resetInput)
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput() })
+$('equip').onclick = toggleSkates
 for (const b of panel.shadowRoot.querySelectorAll('.pad button')) {
-  const set = (on) => (e) => {
-    e.preventDefault()
+  b.onclick = () => {
     device = 'touch'
-    on ? held.add(b.dataset.key) : held.delete(b.dataset.key)
+    taps.add(b.dataset.key)
   }
-  b.addEventListener('pointerdown', set(true))
-  for (const up of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(up, set(false))
 }
 $('go').onclick = start
 $('retry').onclick = start
@@ -469,8 +533,9 @@ $('speed').onclick = () => {
 
 export const game = {
   get frame() { return frame },
-  show(name, gates) {
-    held.clear()
+  show(name, gates, target) {
+    ghostTime = target
+    resetInput()
     route = gates
     fillPicker()
     load(Math.max(0, courses.findIndex((c) => c.name === name)))
