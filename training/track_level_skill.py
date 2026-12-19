@@ -51,7 +51,7 @@ def export(args, where: str, onnx: Path) -> None:
     onnx.parent.mkdir(parents=True, exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k != "MUJOCO_GL"}
     subprocess.run(
-        ["uv", "run", "python", "scripts/export.py", TASK, "--checkpoint-file", str(checkpoint),
+        [*os.environ.get("TRAIN_PYTHON", "uv run python").split(), "scripts/export.py", args.task, "--checkpoint-file", str(checkpoint),
          "--onnx-file", str(onnx.resolve()), "--device", "cpu"],
         cwd=args.trainer, env=env, check=True, stdout=subprocess.DEVNULL)
 
@@ -80,6 +80,7 @@ def main() -> int:
     parser.add_argument("--pilot", type=Path, default=ROOT / "starter" / "examples" / "course-pilot",
                         help="the duck that drives the skill")
     parser.add_argument("--skill", default="trail", help="the stock skill the checkpoint stands in for")
+    parser.add_argument("--task", default=TASK, help="the mjlab task the checkpoints come from")
     parser.add_argument("--name", help="name of the training run (default: the repo's name)")
     parser.add_argument("--every", type=int, default=1, help="score every Nth checkpoint")
     parser.add_argument("--seeds", type=int, default=3, help="races per course")

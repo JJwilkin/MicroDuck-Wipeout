@@ -18,7 +18,7 @@ fi
 TASKS="$POLLEN/src/mjlab_microduck/tasks"
 mkdir -p "$TASKS/duck_level/duck_rl"
 cp "$HERE/duck_level_env_cfg.py" "$TASKS/"
-cp "$ROOT/sim/python/duck_rl/course.py" "$ROOT/sim/python/duck_rl/scoring.py" "$TASKS/duck_level/duck_rl/"
+cp "$ROOT"/sim/python/duck_rl/{course,scoring,track}.py "$TASKS/duck_level/duck_rl/"
 PYTHON="$ROOT/.venv/bin/python"; [ -x "$PYTHON" ] || PYTHON=python3
 (cd "$ROOT" && PYTHONPATH=sim/python "$PYTHON" -c '
 import json, sys
