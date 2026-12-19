@@ -1,5 +1,9 @@
 <!-- Added to the shared island scene by site-pages. -->
 <link rel="stylesheet" href="./hub.css" />
+<button id="leaders" aria-label="View top ducks" class="onMap" aria-haspopup="dialog">
+  <small id="rankLabel">Leaderboard ↗</small>
+  <span id="podium" role="status">Loading scores…</span>
+</button>
 <button id="swapDuck" aria-haspopup="dialog" disabled>
   <img alt="" /><span><small>Swap duck</small><strong id="activeDuck">Trail</strong></span>
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -122,6 +126,23 @@
     </div>
     <h2 id="seasonTitle">Duck standings</h2>
     <p id="seasonNote" role="status">Loading scores…</p>
+    <details id="rules" hidden>
+      <summary>Scoring and duck capabilities</summary>
+      <p>
+        Green tags show what a duck senses. Course data reveals the path and upcoming obstacles. A blind duck
+        gets only body feedback. Purple tags show available controls and gear. “Used in races” lists commands
+        recorded during the season.
+      </p>
+      <p>
+        Each course awards 70 points for finishing, up to 20 for the fraction of time left at the finish, and
+        10 for avoiding a fall or splash. A timeout earns only those last 10 points. The overall score
+        averages all courses. Ties share a rank.
+      </p>
+      <p>
+        Each duck gets one run per course. Averages include finish times only. Falls exclude splashes. Season
+        points use the original scoring system.
+      </p>
+    </details>
     <div id="entries"></div>
   </div>
 </section>

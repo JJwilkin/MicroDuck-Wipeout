@@ -134,7 +134,9 @@ try {
     await page.evaluate(() => ({
       tab: document.querySelector('#dock [aria-current]')?.id,
       title: document.querySelector('#panelTitle').textContent,
-      camera: document.querySelector('#workspace iframe:not([hidden])').contentDocument.querySelector('#camera [aria-pressed=true]').textContent,
+      camera: document
+        .querySelector('#workspace iframe:not([hidden])')
+        .contentDocument.querySelector('#camera [aria-pressed=true]').textContent,
     })),
     { tab: 'replays', title: 'Replay Studio', camera: 'chase' },
   )
@@ -157,7 +159,9 @@ try {
   await page.waitForFunction(() => window.splashGame.sim.course.name === 'peak-base-camp')
   assert.deepEqual(await course(), ['peak-base-camp', 'Base Camp'])
   // The island updates the course selector on its next rendered frame.
-  await driver.locator('#mountainCourse option:checked[value="peak-base-camp"]').waitFor({ state: 'attached' })
+  await driver
+    .locator('#mountainCourse option:checked[value="peak-base-camp"]')
+    .waitFor({ state: 'attached' })
   assert.equal(await driver.locator('#mountainCourse').inputValue(), 'peak-base-camp')
   await driver.locator('#map').click()
   await page.click('#visitPeak')
@@ -168,6 +172,64 @@ try {
   await page.locator('#entries a').first().waitFor()
   assert.equal(await page.locator('#seasonTitle').textContent(), 'Season 1 · Preview')
   await page.click('#close')
+  // The map, skill labels and comparison must all reflect the arena's separate overall ranking.
+  const duck = JSON.parse(await readFile('astra/fixtures/site/ducks.json', 'utf8')).ducks[0]
+  const stats = {
+    attempts: 1,
+    completion_pct: 100,
+    avg_finish_s: 12,
+    total_finish_s: 12,
+    falls: 0,
+    falls_per_run: 0,
+  }
+  await page.route('**/api/overall', (route) =>
+    route.fulfill({
+      json: {
+        season: { name: 'Sprint', courses: 1 },
+        ducks: [
+          {
+            ...duck,
+            name: 'Glider',
+            house: false,
+            senses: ['camera', 'surface'],
+            camera: 'depth',
+            gear: ['skates'],
+            used: ['skates', 'walk'],
+            finished: 1,
+            fell: 0,
+            splashed: 0,
+            timed_out: 0,
+            rank: 1,
+            points: 118,
+            progress: { done: 1, total: 1 },
+          },
+        ],
+        overall: {
+          rankings: [
+            { ...stats, id: duck.id, rank: 1, score: 92, results: [{ outcome: 'finished', time_s: 12 }] },
+          ],
+          courses: [{ ...stats, title: 'Season course 1' }],
+        },
+      },
+    }),
+  )
+  await page.click('#leaders')
+  await page.click('.comparison summary')
+  assert.deepEqual(
+    {
+      podium: await page.locator('#podium > span > *').allTextContents(),
+      controls: await page.locator('#entries .badges > *').allTextContents(),
+      metrics: await page.locator('#entries .totals dd').allTextContents(),
+      courses: await page.locator('.comparison tbody tr > *').allTextContents(),
+    },
+    {
+      podium: ['1', 'Glider', '92.00'],
+      controls: ['Depth camera', 'Surface grip', 'Walk · Trail · Jump', 'Skates', 'Used in races · blades down, walk'],
+      metrics: ['100%', '12.00 s', '0', '0'],
+      courses: ['#1', '12.00 s', '100%', '12.00 s', '0'],
+    },
+  )
+  await page.click('#worldTab')
   await page.getByRole('button', { name: 'Course 1 · Spin Pier' }).click()
   await page.getByRole('button', { name: 'Play course', exact: true }).click()
   assert.deepEqual(await course(), ['drill-turntable-d1', 'Spin Pier'])

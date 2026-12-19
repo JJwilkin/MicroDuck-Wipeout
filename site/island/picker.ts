@@ -1,6 +1,7 @@
 import { liveDuck, liveEvents, localRaces, trail, type LiveDuck } from '../../render/island/island'
 import { $ } from '../shared'
-import { element, loadSeason, profile, type Duck } from '../season'
+import { badges, element, loadSeason, profile, type Capabilities, type Duck } from '../season'
+import { standings } from './rankings'
 import { rememberDuck, savedDucks } from '../arena'
 import yellow from '../../render/design/pilot-0.webp'
 import blue from '../../render/design/pilot-1.webp'
@@ -210,6 +211,7 @@ function row(name: string, note: string, color: string, action?: () => void, ent
   pic.alt = ''
   const info = element('span')
   info.append(element('strong', name), element('small', note))
+  if (entry) info.append(badges(entry))
   button.append(pic, info)
   if (action) {
     button.onclick = action
@@ -228,11 +230,12 @@ function row(name: string, note: string, color: string, action?: () => void, ent
     line.append(link)
   }
   list.append(line)
+  return info
 }
 export function liveChoice(duck: Duck, sample: boolean) {
   const pilot = house(duck.id)
   if (pilot) return () => pick(() => pilot)
-  if (sample || duck.house || duck.senses.includes('camera') || duck.senses.includes('surface')) return
+  if (sample || duck.house || duck.senses.includes('camera')) return
   return () => fromHub(duck.id, duck)
 }
 
@@ -253,13 +256,13 @@ async function show(page: string) {
       [straight, 'Walks down the center'],
     ] as const)
       row(pilot.name, note, pilot.color, () => pick(() => pilot), undefined, liveDuck === pilot)
-    for (const [manifest, url, color, note] of [
-      [course, courseFile, 'blue', 'Reads the course · ONNX'],
-      [walker, walkerFile, 'yellow', 'Uses body sensors · ONNX'],
+    for (const [manifest, url, color] of [
+      [course, courseFile, 'blue'],
+      [walker, walkerFile, 'yellow'],
     ] as const)
       row(
         manifest.name,
-        note,
+        'ONNX',
         color,
         () =>
           pick(async (signal) => ({
@@ -271,21 +274,40 @@ async function show(page: string) {
           })),
         undefined,
         liveDuck.manifest === manifest,
-      )
+      ).append(badges(manifest.wipeout))
   } else if (page === 'mine') {
-    for (const model of local)
-      row(model.name, 'Local · this tab', model.color, () => pick(() => model), undefined, model === liveDuck)
-    for (const id of savedDucks())
-      row(id, 'Hugging Face · latest version', 'purple', () => fromHub(id), undefined, id === liveDuck.repo)
+    // These models already passed the island worker's manifest checks.
+    for (const model of local) {
+      const info = row(
+        model.name,
+        'Local · this tab',
+        model.color,
+        () => pick(() => model),
+        undefined,
+        model === liveDuck,
+      )
+      info.append(badges((model.manifest as { wipeout: Capabilities }).wipeout))
+    }
+    const ids = savedDucks()
+    const season = ids.length ? await loadSeason().catch(() => null) : null
+    if (request !== version) return
+    for (const id of ids) {
+      const duck = season?._note ? undefined : season?.ducks.find((d) => d.id === id && d.status === 'scored')
+      row(
+        duck?.name ?? id,
+        duck ? id + ' · Stats from ' + duck.commit + ' · Try latest' : 'Hugging Face · latest version',
+        'purple',
+        duck?.senses.includes('camera') ? undefined : () => fromHub(id),
+        duck,
+        id === liveDuck.repo,
+      )
+    }
   } else {
     status.textContent = 'Loading standings…'
-    const season = await loadSeason().catch(() => null)
+    const season = await loadSeason(true).catch(() => null)
     if (request !== version) return
-    const ranked =
-      season?.ducks
-        .filter((d) => d.status === 'scored' && d.rank !== null)
-        .sort((a, b) => a.rank! - b.rank!)
-        .slice(0, 10) ?? []
+    const { ducks, rankings, rank } = standings(season)
+    const ranked = ducks.filter((d) => Number.isFinite(rank(d))).slice(0, 10)
     status.textContent = !ranked.length
       ? 'No standings available. Try Pilots or My ducks.'
       : season?._note
@@ -294,9 +316,11 @@ async function show(page: string) {
     for (const d of ranked) {
       const ref = house(d.id)
       const action = liveChoice(d, !!season?._note)
+      const record = rankings.get(d.id)
+      const score = record ? record.score.toFixed(2) + ' / 100' : d.points + ' pts'
       row(
-        '#' + d.rank + '  ' + d.name,
-        d.points + ' pts · ' + (d.house ? 'House' : '@' + d.author) + (action ? '' : ' · Replay only'),
+        '#' + rank(d) + '  ' + d.name,
+        score + ' · ' + (d.house ? 'House' : '@' + d.author) + (action ? '' : ' · Replay only'),
         ref?.color ?? 'purple',
         action,
         d,

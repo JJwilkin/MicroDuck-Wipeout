@@ -5,6 +5,7 @@ import { bindEntry, isReplay } from '../arena'
 import prompt from '../../starter/PROMPT.md?raw'
 import controls from '../../sim/web/index.html?raw'
 import { liveChoice, tryLive } from './picker'
+import { leaders, breakdown } from './rankings'
 
 const panel = $('driver')
 const driveButton = $<HTMLButtonElement>('drive')
@@ -75,7 +76,7 @@ function menu(register: boolean) {
   board.scrollTop = 0
   syncDock()
 }
-scores.onclick = () => menu(false)
+$('leaders').onclick = scores.onclick = () => menu(false)
 train.onclick = () => menu(true)
 function returnWorld() {
   workspace.close()
@@ -176,48 +177,69 @@ duckPicker.addEventListener('click', navigate)
 bindEntry('../duck.html', (path) => showTool(new URL(path, location.href)))
 
 let timer = 0
+let loading = false
 async function refresh() {
-  const season = await loadSeason().catch(() => null)
-  if (!board.open || $('standings').hidden) return
+  if (loading || document.hidden) return
+  clearTimeout(timer)
+  loading = true
+  const season = await loadSeason(true).catch(() => null)
+  loading = false
+  const racing = season?.ducks.some((duck) => ['found', 'checking', 'racing'].includes(duck.status))
+  timer = window.setTimeout(refresh, racing && !season?._note ? 10000 : 60000)
   if (!season) {
+    $('podium').textContent = 'Scores unavailable'
     $('seasonNote').textContent = 'The race server is unavailable. Try again shortly.'
+    $('entries').replaceChildren()
+    $('rules').hidden = true
     return
   }
+  const { ducks, rankings } = leaders(season)
+  if (!board.open || $('standings').hidden) return
   const sample = !!season._note
-  $('seasonTitle').textContent = season.season.name + (sample ? ' · Preview' : ' · Duck standings')
+  $('seasonTitle').textContent =
+    season.season.name + (sample ? ' · Preview' : season.overall ? ' · Overall ranking' : ' · Season points')
+  $('rules').hidden = !season.overall
   $('seasonNote').textContent =
-    season.season.courses + ' hidden courses · Ranked by average points. Live practice is unranked.'
-  const rows = season.ducks
-    .toSorted((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity))
-    .map((duck) => {
-      const row = element('div', '', 'competitor')
-      row.append(entry(duck, sample, '../'))
-      const run = duck.best_run ?? duck.worst_run
-      const practice = !driving() && duck.status === 'scored' && liveChoice(duck, sample)
-      if (run && isReplay(run.replay)) {
-        const replay = element('a', duck.best_run ? '▶ Best run' : '▶ Replay')
-        replay.href = '../?run=' + encodeURIComponent(run.replay)
-        replay.setAttribute('aria-label', 'Replay Studio · ' + duck.name)
-        row.append(replay)
+    season.season.courses +
+    ' hidden courses · ' +
+    (season.overall ? 'Completion, speed and stability.' : 'Ranked by average points.') +
+    ' Live practice is unranked.'
+  const open = new Set(
+    Array.from(board.querySelectorAll<HTMLElement>('.comparison[open]'), (el) => el.dataset.duck),
+  )
+  const rows = ducks.map((duck) => {
+    const row = element('div', '', 'competitor')
+    const record = rankings.get(duck.id)
+    row.append(entry(duck, sample, '../', record))
+    if (record && season.overall) {
+      const [totals, details] = breakdown(duck, record, season.overall.courses)
+      if (open.has(duck.id)) details.setAttribute('open', '')
+      row.append(totals, details)
+    }
+    const run = duck.best_run ?? duck.worst_run
+    const practice = !driving() && duck.status === 'scored' && liveChoice(duck, sample)
+    if (run && isReplay(run.replay)) {
+      const replay = element('a', duck.best_run ? '▶ Best run' : '▶ Replay')
+      replay.href = '../?run=' + encodeURIComponent(run.replay)
+      replay.setAttribute('aria-label', 'Replay Studio · ' + duck.name)
+      row.append(replay)
+    }
+    if (practice) {
+      const button = element('button', 'Try live')
+      button.setAttribute('aria-label', 'Try ' + duck.name + ' live')
+      button.onclick = () => {
+        board.close()
+        tryLive(practice)
       }
-      if (practice) {
-        const button = element('button', 'Try live')
-        button.setAttribute('aria-label', 'Try ' + duck.name + ' live')
-        button.onclick = () => {
-          board.close()
-          tryLive(practice)
-        }
-        row.append(button)
-      }
-      return row
-    })
+      row.append(button)
+    }
+    return row
+  })
   $('entries').replaceChildren(...rows)
   if (!rows.length) $('entries').textContent = 'Waiting for the first duck.'
-  if (!sample && season.ducks.some((duck) => ['found', 'checking', 'racing'].includes(duck.status))) {
-    clearTimeout(timer)
-    timer = window.setTimeout(refresh, 10000)
-  }
 }
+refresh()
+document.addEventListener('visibilitychange', refresh)
 board.addEventListener('toggle', () => {
   if (board.open) {
     if (!$('standings').hidden) refresh()
@@ -225,7 +247,6 @@ board.addEventListener('toggle', () => {
 })
 if (location.hash === '#ducks') scores.click()
 board.addEventListener('close', () => {
-  clearTimeout(timer)
   if (board.open) return
   training.open = false
   if (location.hash === '#ducks') history.replaceState(null, '', location.search)
