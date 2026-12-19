@@ -67,7 +67,8 @@ def cmd_check(args) -> int:
     except DuckError as e:
         print(f"Not ready to race: {e}")
         return 1
-    print(f"{duck.name}: ready to race. Senses {', '.join(duck.senses)}; drives {duck.drives}; "
+    gear = f"; gear {', '.join(duck.gear)}" if duck.gear else ""
+    print(f"{duck.name}: ready to race. Senses {', '.join(duck.senses)}; drives {duck.drives}{gear}; "
           f"{ms:.2f} ms per step.")
     return 0
 
@@ -153,7 +154,8 @@ def cmd_publish(args) -> int:
             f"# {manifest.get('name', folder.name)}\n\n"
             f"{manifest.get('description', '')}\n\n"
             f"A duck for [MicroDuck Wipeout](https://huggingface.co/spaces/jjwilkin/microduck-wipeout). "
-            f"Senses: {', '.join(block['senses'])}. Drives: {block['drives']}.\n")
+            f"Senses: {', '.join(block['senses'])}. Drives: {block['drives']}."
+            + (f" Gear: {', '.join(block['gear'])}." if block.get("gear") else "") + "\n")
     elif TAG not in card.read_text():
         print(f"README.md exists but does not carry the {TAG} tag; add it under tags: in its front matter.")
         return 1

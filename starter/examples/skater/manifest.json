@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "model_api": 1,
+  "obs_len": 61,
+  "action_len": 14,
+  "robot": {
+    "model": "microduck",
+    "hw_rev": 1,
+    "servos": "xl330",
+    "control_hz": 50
+  },
+  "name": "Skater",
+  "description": "Lowers its skate blades and walks slowly on ice; trail walker elsewhere.",
+  "policies": [
+    {
+      "file": "duck.onnx",
+      "kind": "perpetual",
+      "slot": "wipeout"
+    }
+  ],
+  "wipeout": {
+    "version": 1,
+    "senses": [
+      "course",
+      "surface"
+    ],
+    "drives": "skills",
+    "gear": [
+      "skates"
+    ]
+  }
+}

@@ -50,7 +50,7 @@ class _Seat(Duck):
 class LevelEnv:
     """One duck on one course at a time, drawn from ``courses`` (CourseSpec dicts).
 
-    ``senses``, ``drives``, ``camera`` and ``memory`` mean what they mean in a duck's manifest
+    ``senses``, ``drives``, ``camera``, ``memory`` and ``gear`` mean what they mean in a duck's manifest
     (``contracts/duck-file.md``); observations and actions are the duck's ONNX inputs and
     outputs, as dicts of arrays without the batch axis. ``repeat`` holds each action for
     that many 20 ms control steps. ``skill_files`` swaps the ONNX behind a stock skill.
@@ -58,13 +58,15 @@ class LevelEnv:
 
     def __init__(self, courses: Sequence[dict], senses: Sequence[str] = ("course",),
                  drives: str = "skills", camera: Optional[str] = None, memory: int = 0,
-                 repeat: int = 1, seed: int = 0, skill_files: Optional[dict] = None):
+                 repeat: int = 1, seed: int = 0, skill_files: Optional[dict] = None,
+                 gear: Sequence[str] = ()):
         self.courses = list(courses)
         self.repeat = repeat
         self.skill_files = skill_files
         self.rng = np.random.default_rng(seed)
         self.seat = _Seat(Path("."), "trainee", "", list(senses), drives,
-                          (camera or "rgb") if "camera" in senses else None, memory, None)
+                          (camera or "rgb") if "camera" in senses else None, memory, None,
+                          list(gear))
         self.seat.bind(self)
         self.observation_shapes = self.seat.input_shapes()
         self.action_shapes = self.seat.outputs
