@@ -9,7 +9,8 @@
   holds the centre line at walking pace. `starter/train_pilot.py` tunes these weights.
 - skater: wears skates. Reads the course and surface senses; on ice (friction under 0.3
   just ahead) it lowers its blades and walks slowly, elsewhere it raises them and uses the
-  trail walker. Glacier Slide needs this.
+  trail walker. It shows the gear wiring; the stock walker cannot keep its balance once the
+  blades roll downhill, so it falls on steep ice until a trained skating skill drives it.
 - camera-template: shows the wiring for the camera sense plus a memory. It walks like
   blind-walker and ignores what it sees; replace the network with one you trained.
 """

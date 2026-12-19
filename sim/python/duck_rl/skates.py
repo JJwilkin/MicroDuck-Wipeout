@@ -41,7 +41,9 @@ def _holder(side: str, site_pos: str, site_quat: str) -> str:
     z = WHEEL_RADIUS_M + RAISED_CLEARANCE_M
     wheels = "".join(
         f'<body name="skate_{s}_w{k}" pos="{x} 0 {z}">'
-        f'<joint name="skate_{s}_w{k}_spin" type="hinge" axis="0 1 0" limited="false" damping="2e-6" armature="1e-6"/>'
+        # frictionloss="0": the wheels inherit Pollen's joint defaults, whose 0.1 N m of dry
+        # friction would hold them still, so the blade would slide instead of rolling.
+        f'<joint name="skate_{s}_w{k}_spin" type="hinge" axis="0 1 0" limited="false" damping="2e-6" armature="1e-6" frictionloss="0"/>'
         # A sphere on a hinge rolls like a thin wheel and touches at a single point; a cylinder
         # lying on a box gets several contacts across its width, which jam the rolling.
         f'<geom name="skate_{s}_w{k}_geom" type="sphere" size="{WHEEL_RADIUS_M}" '

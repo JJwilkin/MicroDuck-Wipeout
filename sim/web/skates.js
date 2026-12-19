@@ -14,7 +14,8 @@ function holder(side, pos, quat) {
   const s = SIDES[side], z = WHEEL_RADIUS + RAISED_CLEARANCE
   const wheels = WHEEL_X.map((x, k) =>
     `<body name="skate_${s}_w${k}" pos="${x} 0 ${z}">` +
-    `<joint name="skate_${s}_w${k}_spin" type="hinge" axis="0 1 0" limited="false" damping="2e-6" armature="1e-6"/>` +
+    // frictionloss="0": Pollen's joint defaults would otherwise hold the wheels still.
+    `<joint name="skate_${s}_w${k}_spin" type="hinge" axis="0 1 0" limited="false" damping="2e-6" armature="1e-6" frictionloss="0"/>` +
     `<geom name="skate_${s}_w${k}_geom" type="sphere" size="${WHEEL_RADIUS}" mass="0.004" contype="0" conaffinity="0" group="3"/></body>`,
   ).join('')
   return (
