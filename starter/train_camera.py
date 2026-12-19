@@ -15,7 +15,6 @@ import json
 import os
 import sys
 import time
-import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -96,10 +95,9 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     student = CameraStudent()
     data = Dataset.empty()
-    # Fresh workers every few races: each race builds a MuJoCo model and a camera context.
-    workers = ProcessPoolExecutor(mp_context=multiprocessing.get_context("forkserver"), max_tasks_per_child=4)
-    with workers as pool:
-        for r in range(args.rounds):
+    for r in range(args.rounds):
+        # Fresh workers each round: every race builds a MuJoCo model and a camera context.
+        with ProcessPoolExecutor() as pool:
             beta = 1.0 if r == 0 else 0.5 ** r
             weights = None if r == 0 else {k: v.clone() for k, v in student.state_dict().items()}
             t0 = time.time()
@@ -115,7 +113,8 @@ def main() -> None:
             print(json.dumps(line), flush=True)
             with log.open("a") as f:
                 f.write(json.dumps(line) + "\n")
-        if test:
+    if test:
+        with ProcessPoolExecutor() as pool:
             results = evaluate(pool, out, test)
             (out / "test.json").write_text(json.dumps(results, indent=1) + "\n")
             print(f"held-out, camera duck: {summary(results)}", flush=True)
