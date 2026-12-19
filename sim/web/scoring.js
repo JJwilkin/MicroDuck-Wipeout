@@ -9,6 +9,7 @@ export function layout(course) {
     const seg = { ...s, x0: x, x1: x + s.length, base: z }
     x += s.length
     if (s.type === 'slope') z += s.size * s.length
+    else if (s.type === 'bend') z += (s.rate ?? 0) * s.length
     else if (s.type === 'gap') z += s.size
     return seg
   })
@@ -27,16 +28,18 @@ function halfWidth(segs, x) {
  * Height of the walkable surface at (x, y), and whether only water is under it (a gap's lower
  * lip). A banked slick sheet is level with the deck on the centre line.
  */
-function surface(course, segs, x, y) {
+export function surface(course, segs, x, y) {
   for (const s of segs)
     if (x >= s.x0 && x < s.x1) {
       if (s.type === 'slope') return { z: DECK_TOP + s.base + s.size * (x - s.x0), gap: false }
+      if (s.type === 'bend') return { z: DECK_TOP + s.base + (s.rate ?? 0) * (x - s.x0), gap: false }
       if (s.type === 'gap') return { z: DECK_TOP + s.base + Math.min(s.size, 0), gap: true }
       if (s.type === 'slick') return { z: DECK_TOP + s.base + (s.rate ?? 0) * y, gap: false }
       return { z: DECK_TOP + s.base, gap: false }
     }
   const last = segs.at(-1)
-  const finishBase = last ? last.base + (last.type === 'slope' ? last.size * last.length : last.type === 'gap' ? last.size : 0) : 0
+  const finishBase = last ? last.base + (last.type === 'slope' ? last.size * last.length
+    : last.type === 'bend' ? (last.rate ?? 0) * last.length : last.type === 'gap' ? last.size : 0) : 0
   return { z: DECK_TOP + (x >= course.finish_x ? finishBase : 0), gap: false }
 }
 

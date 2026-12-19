@@ -121,6 +121,7 @@ export async function createRenderer(
   const fill = new T.HemisphereLight(0xf8fbff, 0xffe3ca, world.lighting.fill)
   scene.add(root, sun, sun.target, fill)
   let mountain: ReturnType<typeof snowPeak> | undefined
+  let valleySide = 1
   const orbit = new OrbitControls(camera, canvas)
   orbit.enabled = false
   orbit.minDistance = 0.13
@@ -195,7 +196,10 @@ export async function createRenderer(
     }
     const { x, z } = target
     built.animate?.(time, x, view)
-    mountain?.update(time)
+    if (mountain) {
+      mountain.nearCable.visible = view !== 'side'
+      mountain.update(time)
+    }
     const bump = fx(runs, time, intensity)
     sun.target.position.copy(target)
     sun.position.set(x - 1.5, 3, 2)
@@ -209,11 +213,10 @@ export async function createRenderer(
         // Pull wide enough to see the snowfield beneath a recorded drop.
         const drop = mountain && runs[0].events.find((e) => e.type === 'splash')
         const widen = drop ? T.MathUtils.smoothstep(time, drop.t - 0.95, drop.t) : 0
-        const side = mountain && mountain.mountain.rotation.z ? -1 : 1
         camera.position.set(
           x - 0.08,
           target.y + 0.4625 * distance + 1.78 * widen,
-          (distance + 0.49 * widen) * side + z,
+          (distance + 0.49 * widen) * valleySide + z,
         )
         target.y -= widen * 0.54
       }
@@ -316,11 +319,13 @@ export async function createRenderer(
     fill.intensity = pack.lighting.fill
     fx = effects(root, pack)
     built = course(root, first.course, pack)
+    valleySide = 1
     mountain = pack.snow ? snowPeak(root) : undefined
     scene.fog = mountain ? new T.Fog(pack.sky, 5, 23) : null
     if (mountain) {
-      mountain.dress()
-      const [, , x, y, rotation, z] = trails.find(([id]) => id === first.course.name) ?? trails[0]
+      mountain.dress([first.course])
+      const [, , x, y, rotation, z, side] = trails.find(([id]) => id === first.course.name) ?? trails[0]
+      valleySide = side
       mountain.mountain.rotation.z = -rotation
       mountain.mountain.position.set(-x, -y, -z).applyAxisAngle(new T.Vector3(0, 0, 1), -rotation)
     }

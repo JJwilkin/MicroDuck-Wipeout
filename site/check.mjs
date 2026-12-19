@@ -93,8 +93,22 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'Reset Pool Party Island view' }).click()
   const islandURL = page.url()
+  // Start a real local network and keep it in control on the next world's lanes.
+  await page.click('#swapDuck')
+  await page.click('[data-list="mine"]')
+  await page.setInputFiles('#modelFiles', [
+    'starter/examples/course-pilot/manifest.json',
+    'starter/examples/course-pilot/duck.onnx',
+  ])
+  await page.waitForSelector('#picker', { state: 'hidden', timeout: 60000 })
   await page.click('#visitPeak')
   await page.getByText('World 02 · Live local races', { exact: true }).waitFor({ timeout: 90000 })
+  await page.getByRole('button', { name: 'Swap duck Course Pilot', exact: true }).waitFor()
+  assert.deepEqual(await page.locator('#world, #worldName, #activeDuck').allTextContents(), [
+    'World 02 · Live local races',
+    'Snow Peak',
+    'Course Pilot',
+  ])
   await page.click('#night')
   assert.deepEqual(
     await page

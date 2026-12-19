@@ -100,13 +100,14 @@
               "turntable",
               "pusher",
               "slope",
-              "gap"
+              "gap",
+              "bend"
             ]
           },
           "length": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Length along x, metres."
+            "description": "Length along the course centre line, metres (a bend's arc length)."
           },
           "size": {
             "type": "number",

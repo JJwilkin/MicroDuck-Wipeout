@@ -36,10 +36,11 @@ Pollen's existing format, so a duck repo is also a normal Microduck policy repo.
 | --- | --- | --- |
 | `version` | `1` | This document |
 | `file` | default `duck.onnx` | The network |
-| `senses` | one or more of `body`, `camera`, `terrain`, `course` | Each becomes an input of the same name |
+| `senses` | one or more of `body`, `camera`, `terrain`, `course`, `surface` | Each becomes an input of the same name |
 | `drives` | `joints` or `skills` | What the outputs control |
 | `camera` | `rgb` (default) or `depth` | Only with the `camera` sense |
 | `memory` | 0 (default) to 1024 | Size of a state vector carried between steps |
+| `gear` | `[]` (default) or `["skates"]` | Gear the duck wears for every run; each item adds an output |
 
 ## Inputs (float32, batch dimension 1)
 
@@ -48,7 +49,8 @@ Pollen's existing format, so a duck repo is also a normal Microduck policy repo.
 | `body` | [1, 61] | Pollen's walker observation: trunk angular velocity (3), gravity in the trunk frame (3), joint positions relative to the default pose (14), joint velocities (14), last action (14), command (13). The servo encoders read after the gear backlash, as on the real robot. In a `joints` duck the command part is all zero; in a `skills` duck it is the command your duck sent last step. |
 | `course` | [1, 34] | The simulator's view of the course (what Dodger v2 sees): 0 sideways offset y (m), 1 heading (rad), 2 distance to the finish (m, capped at 2), 3 deck height (constant), 4-9 deck half-width and obstacle type code at 0.10, 0.25 and 0.40 m ahead, 10-27 the next three moving obstacles (present flag, then five numbers each: distance ahead, sideways offset, and where it is in its cycle), 28 x / finish x, 29 share of time left, 30 trunk height above the surface under it, 31-33 turntable spin rate at 0.10, 0.25 and 0.40 m ahead. Zeros where there is nothing. |
 | `terrain` | [1, 81] | A 9 x 9 height map, 4 cm apart, centred 8 cm ahead of the trunk and turned with the duck's heading; row index runs from behind to ahead, column index from right to left. Heights in metres relative to the surface under the trunk (the deck top on a flat course), clipped to ±0.1; -0.1 or below means no deck. |
-| `camera` | [1, 3, 64, 64] or [1, 1, 64, 64] | The head camera (`head_camera` in Pollen's model), refreshed every second step (25 Hz). RGB in 0-1, channels first; depth in metres, capped at 2. |
+| `camera` | [1, 3, 64, 64] or [1, 1, 64, 64] | The head camera (`head_camera` in Pollen's model), looking forward out of the face with a 45 degree vertical field of view, refreshed every second step (25 Hz). RGB in 0-1, channels first; depth in metres, capped at 2. |
+| `surface` | [1, 3] | Sliding friction of the walkable surface at 0.10, 0.25 and 0.40 m ahead along the course: 1 is plain deck, 0.5 packed snow, about 0.05 ice. |
 | `memory` | [1, M] | Your previous `memory_next` (zeros at the start). |
 
 ## Outputs (float32, batch dimension 1)
@@ -58,10 +60,21 @@ Pollen's existing format, so a duck repo is also a normal Microduck policy repo.
 | `joints` | `joints` | [1, 14] | Joint actions in Pollen's convention (target = default pose + action, same order as `body`). Clipped to ±10. |
 | `skills` | `command` | [1, 3] | Forward m/s (-0.5 to 0.8), sideways m/s (±0.3), turn rad/s (±1.5) for the walking skills |
 | `skills` | `skill` | [1, 3] | Scores for `walk` (Pollen's velstand: stands, turns, sidesteps), `trail` (our fast walker, forward and back only), `jump` (one jump; the walker takes over again on landing or after 2 s) |
+| any, with `gear: ["skates"]` | `blades` | [1, 1] | Above 0 lowers the skate blades (wheels on the snow, the duck glides along its feet); 0 or below raises them (soles on the snow). Read every step, so the duck can switch mid-run. |
 | any, with `memory` | `memory_next` | [1, M] | State for the next step |
 
 Every duck runs on the stock Microduck: Pollen's model with servo dynamics, command delay and
-gear backlash. Bodies and gear (rollers, stilts) come in a later version of this file.
+gear backlash. Other bodies and gear (rollers, stilts) come in a later version of this file.
+
+## Skates
+
+With `gear: ["skates"]` the duck wears skates on every course (see `sim/python/duck_rl/skates.py`):
+each foot carries a blade of three passive wheels on a holder that slides 15 mm. Blades down,
+the wheels touch the snow and roll freely along the foot but grip across it, so the duck glides
+forward and holds a sideways tilt on ice. Blades up, the soles touch as usual. They start up.
+The stock skills were trained without skates, so a skates duck usually lowers the blades on ice
+(read `surface`) and walks slowly there (`walk` at about 0.15 m/s), then raises them for rock,
+deck and climbs. Results show a `blades` event each time they change and the body `skates`.
 
 ## Checks before racing
 

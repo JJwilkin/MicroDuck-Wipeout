@@ -2,11 +2,13 @@
 // the ones exported to scenes.json. A port of duck_rl/course.py's course_xml and
 // build_scene_xml: for every exported course it writes the same XML, character for character.
 import { layout } from './scoring.js'
+import { Track } from './track.js'
 
 const DECK_TOP = 0.03, HALF = 0.22, RUNUP = 0.35, RUNOUT = 0.3
 const DECK_RGBA = '0.95 0.8 0.25 1', WATER_RGBA = '0.15 0.45 0.85 1', WALL_RGBA = '1 1 1 1'
 const RED = '0.85 0.35 0.3 1', WALL_HALF_THICKNESS = 0.006
 const COLLIDES = 'contype="1" conaffinity="1" condim="3" '
+const BEND_PIECE_DEG = 3
 
 /** Python's `f"{x:.nf}"`: round half to even on exact ties, and keep the sign of -0. */
 function f(x, n) {
@@ -80,16 +82,19 @@ function slab(name, x0, length, z0, z1, rgba, { extra = '', half = HALF, y = 0, 
 export function courseXml(course) {
   const geoms = [deck('deck_start', -0.2, RUNUP + 0.2)], bodies = []
   const random = pythonRandom(course.seed)
-  const segs = layout(course)
+  const segs = layout(course), track = new Track(course)
   segs.forEach((seg, i) => {
     const p = 's' + i, x = seg.x0, e = seg.base, top = DECK_TOP + e
     const size = seg.size ?? 0, count = seg.count ?? 0, rate = seg.rate ?? 0
     const surface = seg.surface ? friction(seg.surface.friction) : ''
-    if (seg.type === 'slope') {
+    const mark = [geoms.length, bodies.length]
+    if (seg.type === 'bend') {
+      geoms.push(...bend(p, seg, x, top, e, surface))
+    } else if (seg.type === 'slope') {
       const rise = size * seg.length
       geoms.push(deck(p + '_deck', x, seg.length, { base: e + Math.min(rise, 0) }))
       geoms.push(slab(p + '_slope', x, seg.length, top, top + rise, seg.surface ? '0.75 0.93 1 1' : RED, { extra: surface }))
-    } else if (!['beam', 'turntable', 'gap'].includes(seg.type)) {
+    } else if (!['beam', 'turntable', 'gap', 'bend'].includes(seg.type)) {
       let extra = surface, rgba = DECK_RGBA
       if (seg.type === 'slick') {
         extra = friction(size)
@@ -163,9 +168,11 @@ export function courseXml(course) {
           `<body name="${p}_ball${k}" mocap="true" pos="${f(x + (seg.length * (k + 1)) / (count + 1), 4)} 0 ${f(top + 0.13, 4)}">` +
           `<geom type="sphere" size="0.07" rgba="0.9 0.15 0.15 1" contype="1" conaffinity="1"/></body>`)
     }
+    place(geoms, bodies, mark, track, i, x)
   })
   segs.forEach((seg, i) => {
     if (seg.type !== 'pusher') return
+    const mark = [geoms.length, bodies.length]
     for (let k = 0; k < (seg.count ?? 0); k++) {
       const side = k % 2 === 0 ? 1 : -1
       bodies.push(
@@ -173,12 +180,54 @@ export function courseXml(course) {
         `pos="${f(seg.x0 + (seg.length * (k + 1)) / (seg.count + 1), 4)} ${f(side * (HALF + 0.03), 4)} ${f(DECK_TOP + seg.base + 0.07, 4)}">` +
         `<geom type="box" size="0.05 0.02 0.07" rgba="0.15 0.35 0.95 1" contype="1" conaffinity="1"/></body>`)
     }
+    place(geoms, bodies, mark, track, i, seg.x0)
   })
+  const mark = [geoms.length, bodies.length]
   const finishBase = finishHeight(segs)
   geoms.push(deck('deck_finish', course.finish_x, RUNOUT, { base: finishBase }))
   geoms.push(box('finish_line', [course.finish_x, 0, DECK_TOP + finishBase + 0.0005], [0.008, HALF, 0.0005], '1 1 1 1',
     'contype="0" conaffinity="0"'))
+  place(geoms, bodies, mark, track, segs.length, course.finish_x)
   return { geoms, bodies }
+}
+
+/** Lays the parts added since `mark`, built along +x from `x0`, at segment `i`'s pose. */
+function place(geoms, bodies, mark, track, i, x0) {
+  const [X, Y, h] = track.start(i)
+  if (Math.abs(X - x0) < 1e-9 && Math.abs(Y) < 1e-9 && Math.abs(h) < 1e-9) return
+  const frame = `<frame pos="${f(X - x0 * Math.cos(h), 5)} ${f(Y - x0 * Math.sin(h), 5)} 0" euler="0 0 ${f(h, 6)}">`
+  for (const [parts, start] of [[geoms, mark[0]], [bodies, mark[1]]])
+    if (parts.length > start) parts.splice(start, parts.length - start, frame + parts.slice(start).join('') + '</frame>')
+}
+
+/**
+ * Deck pieces that turn `seg.size` degrees over `seg.length`, built from `x0` along +x. Each piece
+ * is a short straight deck turned to the arc's heading at its middle and long enough to cover the
+ * outer edge; with a grade `rate` each is a sloped slab on a support, like a slope.
+ */
+function bend(p, seg, x0, top, base, surface) {
+  const turn = seg.size * (Math.PI / 180), rate = seg.rate ?? 0
+  const n = Math.max(1, Math.ceil(Math.abs(seg.size) / BEND_PIECE_DEG - 1e-9))
+  const radius = turn ? seg.length / Math.abs(turn) : Infinity
+  const piece = (seg.length / n) * (1 + HALF / radius) + 0.002, k = turn / seg.length
+  const rgba = seg.surface ? '0.75 0.93 1 1' : DECK_RGBA
+  const parts = []
+  for (let j = 0; j < n; j++) {
+    const u = (seg.length * (j + 0.5)) / n, h = k * u
+    const [cx, cy] = k ? [x0 + Math.sin(h) / k, (1 - Math.cos(h)) / k] : [x0 + u, 0]
+    const z0 = top + rate * (u - piece / 2), z1 = top + rate * (u + piece / 2)
+    const inner = [deck(`${p}_bend${j}`, -piece / 2, piece, {
+      extra: rate ? '' : surface, rgba, base: rate ? base + rate * u + Math.min(0, -Math.abs(rate) * piece / 2) : base,
+    })]
+    if (rate) inner.push(slab(`${p}_bend${j}_top`, -piece / 2, piece, z0, z1, rgba, { extra: surface }))
+    if (seg.walls)
+      for (const side of [-1, 1])
+        inner.push(slab(`${p}_bend${j}_wall${side > 0 ? 'l' : 'r'}`, -piece / 2, piece, z0, z1, WALL_RGBA, {
+          extra: surface, half: WALL_HALF_THICKNESS, y: side * (HALF - WALL_HALF_THICKNESS), thickness: seg.walls, lift: seg.walls,
+        }))
+    parts.push(`<frame pos="${f(cx, 5)} ${f(cy, 5)} 0" euler="0 0 ${f(h, 6)}">` + inner.join('') + '</frame>')
+  }
+  return parts
 }
 
 /** Python 3.12's `sum` of floats (compensated), so lengths add up as course.py's do. */
@@ -195,13 +244,23 @@ function sum(values) {
 function finishHeight(segs) {
   const last = segs.at(-1)
   if (!last) return 0
-  return last.base + (last.type === 'slope' ? last.size * last.length : last.type === 'gap' ? last.size : 0)
+  return last.base + (last.type === 'slope' ? last.size * last.length
+    : last.type === 'bend' ? (last.rate ?? 0) * last.length : last.type === 'gap' ? last.size : 0)
 }
 
 /** The scene that build_scene_xml writes, including robot.xml from the working directory. */
 export function sceneXml(course) {
   const { geoms, bodies } = courseXml(course)
-  const water = (RUNUP + sum(course.segments.map((s) => s.length)) + RUNOUT) / 2
+  const deckLength = RUNUP + sum(course.segments.map((s) => s.length)) + RUNOUT
+  const track = new Track(course)
+  let water = `size="${f(deckLength / 2 + 1, 2)} 1.5 0.01" pos="${f(deckLength / 2, 3)} 0 -0.01"`
+  if (track.curved) {
+    // Water under the whole course, wherever its bends take it.
+    const ends = Array.from({ length: 64 }, (_, i) => track.at(i === 63 ? deckLength : -0.2 + i * ((deckLength + 0.2) / 63)))
+    const lo = [0, 1].map((a) => Math.min(...ends.map((e) => e[a]))), hi = [0, 1].map((a) => Math.max(...ends.map((e) => e[a])))
+    water = `size="${f((hi[0] - lo[0]) / 2 + 1, 2)} ${f((hi[1] - lo[1]) / 2 + 1.5, 2)} 0.01" ` +
+      `pos="${f((lo[0] + hi[0]) / 2, 3)} ${f((lo[1] + hi[1]) / 2, 3)} -0.01"`
+  }
   const lines = (items) => items.map((g) => '        ' + g).join('\n')
   return `<mujoco model="${course.name}">
     <include file="robot.xml" />
@@ -217,7 +276,7 @@ export function sceneXml(course) {
     </asset>
     <worldbody>
         <light pos="0 0 3.5" dir="0 0 -1" directional="true" castshadow="false" />
-        <geom name="water" size="${f(water + 1, 2)} 1.5 0.01" pos="${f(water, 3)} 0 -0.01" type="box"
+        <geom name="water" ${water} type="box"
             rgba="${WATER_RGBA}" contype="0" conaffinity="0" />
         ${lines(geoms)}
         ${lines(bodies)}

@@ -14,6 +14,7 @@ import numpy as np
 from duck_rl import sim as duck_sim
 from duck_rl.course import DECK_TOP_M, Course, MovingObstacles, build_scene_xml
 from duck_rl.scoring import score_run, segment_starts, verdict
+from duck_rl.track import Track
 
 ROBOT_DIR = duck_sim.POLLEN_RL_DIR / "src/mjlab_microduck/robot/microduck"
 #: All collision geoms (head and body too), so sweepers and balls can hit the duck.
@@ -42,16 +43,29 @@ class CourseRun:
     score: dict
 
 
-def make_sim(course: Course, seed: int = 0) -> duck_sim.DuckSim:
+def make_sim(course: Course, seed: int = 0, skates: bool = False) -> duck_sim.DuckSim:
+    """A duck on ``course``; with ``skates`` it wears skates, blades raised (``sim.blades``)."""
+    robot = ROBOT_XML
+    if skates:
+        from duck_rl.skates import skates_robot_xml
+        robot = skates_robot_xml(ROBOT_DIR, ROBOT_XML, "_robot_skates.xml")
     # The scene must sit beside the robot's meshes. Each process writes its own file, so
     # processes racing the same course at once do not read each other's half-written scene.
     scene = build_scene_xml(
-        course, Path(ROBOT_XML), ROBOT_DIR / f"_course_{course.name}_{os.getpid()}.xml"
+        course, Path(robot),
+        ROBOT_DIR / f"_course_{course.name}{'_skates' if skates else ''}_{os.getpid()}.xml",
+        skates=skates,
     )
     try:
         sim = duck_sim.DuckSim(scene_xml=str(scene), seed=seed, ground_z=DECK_TOP_M)
     finally:
         scene.unlink(missing_ok=True)
+    if skates:
+        from duck_rl.skates import Blades
+        sim.blades = Blades(sim.model)
+    track = Track(course.to_dict())
+    if track.curved:
+        sim.track = track
     obstacles = MovingObstacles(course, sim.model)
     sim.on_physics_step = obstacles.update
     sim.reset()

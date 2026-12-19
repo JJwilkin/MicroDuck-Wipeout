@@ -1,0 +1,61 @@
+{
+ "note": "Suggested placement of each course's start (world x, y in metres, heading in radians, base height z of the course origin) on a mountain of base radius 4.6 m and height 4.2 m centred on the origin. Free to change.",
+ "courses": [
+  {
+   "name": "peak-camp-loop",
+   "x": 0.0,
+   "y": -4.0,
+   "heading": 0.0,
+   "z": 0.456
+  },
+  {
+   "name": "peak-mogul-traverse",
+   "x": 3.774,
+   "y": -1.38,
+   "heading": 1.4297,
+   "z": 0.469
+  },
+  {
+   "name": "peak-switchbacks",
+   "x": 1.274,
+   "y": 2.797,
+   "heading": 1.9463,
+   "z": 1.328
+  },
+  {
+   "name": "peak-ice-ring",
+   "x": -2.024,
+   "y": 2.072,
+   "heading": 3.9151,
+   "z": 1.489
+  },
+  {
+   "name": "peak-spur-ridge",
+   "x": -2.12,
+   "y": -2.163,
+   "heading": -0.217,
+   "z": 1.356
+  },
+  {
+   "name": "peak-bobsled",
+   "x": 1.891,
+   "y": -1.365,
+   "heading": 1.2248,
+   "z": 2.037
+  },
+  {
+   "name": "peak-glacier",
+   "x": 0.955,
+   "y": 1.8,
+   "heading": 2.9329,
+   "z": 2.24
+  },
+  {
+   "name": "peak-summit-spiral",
+   "x": -1.339,
+   "y": -0.596,
+   "heading": -1.2917,
+   "z": 2.652
+  }
+ ]
+}

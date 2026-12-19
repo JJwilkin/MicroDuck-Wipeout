@@ -35,7 +35,7 @@ const DRIVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'Arrow
 /** What the driver asks for this step: a walker command, and whether to sprint or jump. */
 function command() {
   const on = (...codes) => codes.some((c) => held.has(c))
-  let sprint = on('ShiftLeft', 'ShiftRight') && on('KeyW', 'ArrowUp'), jump = on('Space')
+  let sprint = on('ShiftLeft', 'ShiftRight') && on('KeyW', 'ArrowUp'), jump = on('Space'), blades = on('KeyB')
   // The walker only backs up for a firm command.
   let vx = on('KeyW', 'ArrowUp') ? 0.35 : on('KeyS', 'ArrowDown') ? -0.5 : 0
   let wz = (on('KeyA', 'ArrowLeft') ? 1 : 0) - (on('KeyD', 'ArrowRight') ? 1 : 0)
@@ -52,11 +52,12 @@ function command() {
       vy = slide * 0.3
       sprint = pressed(5, 7) && fwd > 0.3
       jump = pressed(0)
+      blades ||= pressed(3)
     }
   }
   // The trail policy tops out near a 0.8 command and does not sidestep.
   if (sprint) [vx, vy] = [0.8, 0]
-  return { vx, vy, wz, sprint, jump }
+  return { vx, vy, wz, sprint, jump, blades }
 }
 
 // ---------- game state ----------
@@ -64,6 +65,8 @@ let mujoco = null, duck = null, scenes = null
 let courses = [], index = 0, sim = null, phase = 'loading', speed = 1, clock = 0, carry = 0
 // The run in progress: its samples so far and how it ended.
 let run = null
+/** Whether the duck wears skates. Kept between visits. */
+let skates = (() => { try { return localStorage.getItem('splash-skates') === '1' } catch { return false } })()
 let runs = [], db = null, downloads = null
 /** The last finished run as a Replay (contracts/replay.schema.json), for the renderer and re-simulation. */
 let lastReplay = null
@@ -100,7 +103,7 @@ function fillPicker() {
 function newRun() {
   run = {
     steps: 0, path: [], commands: [], skills: [], jumps: [], sprinted: false, sealed: false, score: null, linger: 0,
-    cmd: [0, 0, 0], jump: null, jumpHeld: false,
+    cmd: [0, 0, 0], jump: null, jumpHeld: false, bladesHeld: false, skates: !!sim?.blades,
   }
 }
 
@@ -109,7 +112,8 @@ function load(i) {
   const course = courses[index]
   try { localStorage.setItem('splash-course', course.name) } catch {}
   sim?.dispose()
-  sim = new DuckSim(mujoco, duck, duck.policies, course, scenes[course.name])
+  sim = new DuckSim(mujoco, duck, duck.policies, course, scenes[course.name], { skates })
+  showGear()
   preview = new ReplayRecorder(sim)
   display(preview)
   newRun()
@@ -144,6 +148,7 @@ function start() {
   // A fresh seed per run; it is saved with the run so the servo-lag noise can be reproduced.
   const seed = Math.floor(Math.random() * 2 ** 32)
   sim.reset(0, 0, 0, seed)
+  showGear()
   newRun()
   run.seed = seed
   run.recorder = new ReplayRecorder(sim, { seed })
@@ -165,7 +170,17 @@ function sample(pose) {
  * left the deck and landed again (or two seconds pass), as duck_rl.jump.jump_take does, because
  * the jump policy falls over if it is left in charge.
  */
-function drive({ vx, vy, wz, sprint, jump }) {
+function drive({ vx, vy, wz, sprint, jump, blades }) {
+  if (sim.blades && blades && !run.bladesHeld && !run.jump) {
+    sim.blades.set(!sim.blades.down)
+    showGear()
+  }
+  run.bladesHeld = blades
+  if (sim.blades?.down) {
+    // On blades the walker shuffles with small, slow steps and the wheels do the gliding.
+    vx = Math.sign(vx) * Math.min(Math.abs(vx), 0.15)
+    sprint = jump = false
+  }
   if (jump && !run.jumpHeld && !run.jump && sim.grounded()) {
     run.jump = { started: sim.t, flightMs: 0, flown: false }
     run.jumps.push(+sim.t.toFixed(2))
@@ -177,6 +192,19 @@ function drive({ vx, vy, wz, sprint, jump }) {
   if (sprint && !run.jump) run.sprinted = true
   run.cmd = [+vx.toFixed(3), +vy.toFixed(3), +wz.toFixed(3)]
   sim.setCommand(vx, vy, wz)
+}
+
+/** Shows whether the duck wears skates and where its blades are. */
+function showGear() {
+  $('gear').textContent = !sim?.blades ? '' : sim.blades.down ? 'Skates: blades down' : 'Skates: blades up'
+}
+
+/** Puts skates on or takes them off between runs; the duck changes, so the course reloads. */
+function toggleSkates() {
+  if (phase !== 'ready' && phase !== 'over') return
+  skates = !skates
+  try { localStorage.setItem('splash-skates', skates ? '1' : '0') } catch {}
+  load(index)
 }
 
 function trackJump(t) {
@@ -410,6 +438,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Enter') start()
   if (e.code === 'KeyR') { phase = 'ready'; start() }
   if (e.code === 'KeyN') nextCourse()
+  if (e.code === 'KeyK') toggleSkates()
 })
 addEventListener('keyup', (e) => held.delete(e.code))
 addEventListener('blur', () => held.clear())

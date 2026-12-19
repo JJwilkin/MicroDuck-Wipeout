@@ -110,7 +110,7 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 </div></header>
 
 <div class="hud">
-  <div class="clock"><span id="time">0.0</span><span id="rival"></span></div>
+  <div class="clock"><span id="time">0.0</span><span id="gear"></span><span id="rival"></span></div>
   <div class="track" id="track"></div>
   <div class="pins"><span class="pin" id="botpin" title="dodge-v2"></span><span class="pin" id="mepin" title="You"></span></div>
 </div>
@@ -125,7 +125,7 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 </details>
 
 <div class="pad" id="padL"><button data-key="KeyA" aria-label="Turn left">&#8630;</button><button data-key="KeyD" aria-label="Turn right">&#8631;</button></div>
-<div class="pad" id="padR"><button data-key="Space" aria-label="Jump">&#10514;</button><button data-key="KeyW" aria-label="Forward">&#8593;</button><button data-key="KeyS" aria-label="Back">&#8595;</button></div>
+<div class="pad" id="padR"><button data-key="Space" aria-label="Jump">&#10514;</button><button data-key="KeyW" aria-label="Forward">&#8593;</button><button data-key="KeyS" aria-label="Back">&#8595;</button><button data-key="KeyB" aria-label="Lower or raise the skate blades">B</button></div>
 
 <section class="card" id="intro">
   <small class="eyebrow" id="practice">Practice run</small>
@@ -137,8 +137,10 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
     <kbd>Q / E</kbd><span>Step sideways</span>
     <kbd>Shift + W</kbd><span>Sprint</span>
     <kbd>Space</kbd><span>Jump while moving</span>
+    <kbd>K</kbd><span>Put skates on or off</span>
+    <kbd>B</kbd><span>Lower or raise the blades (on ice, lower them and hold W)</span>
   </div>
-  <p>On a gamepad, steer with the left stick, sidestep with the right, press A to jump and hold the right bumper to sprint.</p>
+  <p>On a gamepad, steer with the left stick, sidestep with the right, press A to jump, Y to lower or raise skate blades, and hold the right bumper to sprint.</p>
   <button class="gold" id="go" disabled>Loading physics</button>
 </section>
 <section class="card" id="result" role="status" hidden>
