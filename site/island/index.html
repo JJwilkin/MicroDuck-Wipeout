@@ -45,9 +45,40 @@
 <div id="driver" hidden></div>
 <button id="train" class="onMap" disabled>Train your duck <span>→</span></button>
 <button id="drive" class="gold" disabled>Play course</button>
-<button id="more" aria-label="World menu" title="World menu" aria-haspopup="dialog">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" /></svg>
-</button>
+<nav id="dock" aria-label="World navigation">
+  <button id="worldTab" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M2.5 12h19M12 2.5q-8 9.5 0 19 8-9.5 0-19" />
+    </svg>
+    World
+  </button>
+  <button id="replays" data-page="../?studio" aria-label="Replay Studio">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6" />
+      <path d="m11 9 5 3-5 3Z" fill="currentColor" />
+    </svg>
+    <span>Replay Studio</span><span>Replays</span>
+  </button>
+  <button id="playground" data-page="../playground.html" aria-label="Playground">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5" />
+    </svg>
+    <span>Playground</span><span>Build</span>
+  </button>
+  <button id="tracker" data-page="../tracker.html" aria-label="Live tracker">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 12h5l3-9 4 18 3-9h5" />
+    </svg>
+    <span>Live tracker</span><span>Tracker</span>
+  </button>
+  <button id="trainingTab" data-page="../training.html">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 3v18h18M7 15l5-6 3 3 6-8M15 4h6v6" />
+    </svg>
+    Training
+  </button>
+</nav>
 <dialog id="workspace" aria-labelledby="panelTitle">
   <div class="top">
     <button id="returnPanel"></button>
@@ -56,16 +87,6 @@
   </div>
 </dialog>
 <section id="competition">
-  <div id="destinations">
-    <a href="../playground.html"><strong>Playground</strong><span>Build and test a course</span></a>
-    <a href="../training.html"><strong>Training</strong><span>Compare model checkpoints</span></a>
-    <a href="../tracker.html"
-      ><strong>Live tracker</strong><span>Follow competition runs as they arrive</span></a
-    >
-    <a href="../?studio"
-      ><strong>Replay Studio</strong><span>Review the Cup, highlights and your runs</span></a
-    >
-  </div>
   <div id="registration">
     <small>Hugging Face competition</small>
     <h2>Race your own duck</h2>

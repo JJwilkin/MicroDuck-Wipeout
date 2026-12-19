@@ -127,17 +127,28 @@ try {
   await page.click('#studio')
   const studio = page.frameLocator('#workspace iframe')
   await studio.locator('#camera button[aria-pressed=true]').waitFor({ timeout: 60000 })
-  assert.equal(await page.locator('#panelTitle').textContent(), 'Replay Studio')
-  await page.click('#returnWorld')
-  await page.locator('#workspace iframe').waitFor({ state: 'detached' })
+  await studio.getByRole('button', { name: 'chase', exact: true }).click()
+  await page.click('#dock #scores')
+  await page.click('#dock #replays')
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      tab: document.querySelector('#dock [aria-current]')?.id,
+      title: document.querySelector('#panelTitle').textContent,
+      camera: document.querySelector('#workspace iframe:not([hidden])').contentDocument.querySelector('#camera [aria-pressed=true]').textContent,
+    })),
+    { tab: 'replays', title: 'Replay Studio', camera: 'chase' },
+  )
+  await page.click('#worldTab')
+  await page.locator('#workspace iframe').waitFor({ state: 'hidden' })
   assert.deepEqual(
     await page.evaluate(() => ({
       mode: document.body.dataset.mode,
       gate: document.querySelector('#watching').textContent,
       pilot: document.querySelector('#activeDuck').textContent,
-      overlays: document.querySelectorAll('dialog[open], iframe').length,
+      tab: document.querySelector('#dock [aria-current]')?.id,
+      overlays: document.querySelectorAll('dialog[open]').length,
     })),
-    { mode: 'follow', gate: '08 · Summit Run', pilot: 'Course Pilot', overlays: 0 },
+    { mode: 'follow', gate: '08 · Summit Run', pilot: 'Course Pilot', tab: 'worldTab', overlays: 0 },
   )
   await page.click('#back')
   await page.click('#drive')
@@ -145,6 +156,8 @@ try {
   await driver.locator('#next').click()
   await page.waitForFunction(() => window.splashGame.sim.course.name === 'peak-base-camp')
   assert.deepEqual(await course(), ['peak-base-camp', 'Base Camp'])
+  // The island updates the course selector on its next rendered frame.
+  await driver.locator('#mountainCourse option:checked[value="peak-base-camp"]').waitFor({ state: 'attached' })
   assert.equal(await driver.locator('#mountainCourse').inputValue(), 'peak-base-camp')
   await driver.locator('#map').click()
   await page.click('#visitPeak')

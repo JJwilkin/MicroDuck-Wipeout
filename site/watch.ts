@@ -132,7 +132,7 @@ async function show(replay: Replay, opts: { title?: string; link?: string } = {}
   if (id !== request) return
   $<HTMLInputElement>('seek').max = String(app.duration)
   app.seek(0)
-  app.play()
+  if (!window.frameElement?.hasAttribute('hidden')) app.play()
   describe(replay, opts.title)
   current = opts.link ?? ''
   $('share').hidden = !current
@@ -375,6 +375,12 @@ $<HTMLInputElement>('file').onchange = async (e) => {
   }
 }
 
+// A background studio must not advance the reel or play audio over another tab.
+window.addEventListener('suspend', () => {
+  reelIndex = null
+  app.pause()
+  audio.sync(app.time, false, app.playbackRate)
+})
 let endedAt = 0
 function tick() {
   audio.sync(app.time, app.playing, app.playbackRate)

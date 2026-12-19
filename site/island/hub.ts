@@ -10,7 +10,7 @@ const panel = $('driver')
 const driveButton = $<HTMLButtonElement>('drive')
 $('mission').append(driveButton)
 const train = $<HTMLButtonElement>('train')
-$('tools').append(train, $('more'))
+$('tools').append(train)
 $('go').firstChild!.textContent = 'Watch duck '
 train.disabled = driveButton.disabled = false
 const copyButton = $<HTMLButtonElement>('copyPrompt')
@@ -20,6 +20,8 @@ const board = $<HTMLDialogElement>('board')
 const scores = $('scores')
 scores.setAttribute('aria-label', 'Leaderboard')
 scores.querySelector('span')!.textContent = 'Leaderboard'
+scores.append(element('span', 'Ranks'))
+$('worldTab').after(scores)
 const heading = board.querySelector('h2')!
 heading.textContent = 'Leaderboard'
 const training = $<HTMLDetailsElement>('training')
@@ -28,56 +30,127 @@ local.append(element('summary', 'Course results · Local replays'), $('benchmark
 board.append($('competition'), local)
 heading.id = 'boardTitle'
 board.setAttribute('aria-labelledby', heading.id)
-function menu(section: string, title: string) {
-  heading.textContent = title
-  for (const pane of $('competition').children) (pane as HTMLElement).hidden = pane.id !== section
-  local.hidden = section !== 'standings'
-  training.open = section === 'registration'
-  if (!board.open) openBoard()
-  else if (section === 'standings') refresh()
-}
-scores.onclick = () => menu('standings', 'Leaderboard')
-train.onclick = () => menu('registration', 'Train your duck')
-$('more').onclick = () => menu('destinations', 'World menu')
-
-// Keep the live canvas, camera and any in-memory pilot mounted behind each tool.
 const workspace = $<HTMLDialogElement>('workspace')
 const duckPicker = $<HTMLDialogElement>('picker')
 const arena = new URLSearchParams(location.search).get('arena')
+const dock = $('dock')
+const tabs = Array.from(dock.querySelectorAll('button'))
+const pages = tabs.filter((button) => button.dataset.page)
+const driving = () => document.body.dataset.mode === 'drive'
+
+// A native modal makes the rest of the page inert. Move the same navigation
+// into the top dialog so its controls stay usable by pointer and keyboard.
+function syncDock() {
+  const host = workspace.open ? workspace : duckPicker.open ? duckPicker : board.open ? board : document.body
+  const active = workspace.open ? workspace.dataset.tab : board.open ? board.dataset.tab : 'worldTab'
+  if (dock.parentElement !== host) host.append(dock)
+  for (const tab of tabs) {
+    if (tab.id === active) tab.setAttribute('aria-current', 'page')
+    else tab.removeAttribute('aria-current')
+  }
+  if (driving()) panel.hidden = host !== document.body
+}
+for (const modal of [board, workspace, duckPicker]) modal.addEventListener('toggle', syncDock)
+dock.onkeydown = (e) => {
+  const index = tabs.indexOf(e.target as HTMLButtonElement)
+  if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  e.stopPropagation()
+  const next =
+    e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : index + (e.key === 'ArrowRight' ? 1 : -1)
+  tabs[(next + tabs.length) % tabs.length].focus()
+}
+
+function menu(register: boolean) {
+  workspace.close()
+  duckPicker.close()
+  board.dataset.tab = register ? 'trainingTab' : 'scores'
+  heading.textContent = register ? 'Train your duck' : 'Leaderboard'
+  $('standings').hidden = register
+  $('registration').hidden = !register
+  local.hidden = register || driving()
+  training.open = register
+  if (!board.open) openBoard()
+  else if (!register) refresh()
+  board.scrollTop = 0
+  syncDock()
+}
+scores.onclick = () => menu(false)
+train.onclick = () => menu(true)
 function returnWorld() {
   workspace.close()
   duckPicker.close()
   board.close()
+  syncDock()
 }
-$('returnWorld').onclick = () => {
-  returnWorld()
-  if (document.body.dataset.mode === 'drive') leaveCourse()
-}
+$('worldTab').onclick = $('returnWorld').onclick = returnWorld
 $('returnPanel').onclick = () => workspace.close()
-workspace.onclose = () => workspace.querySelector('iframe')?.remove()
 
-function showTool(url: URL) {
-  if (arena) url.searchParams.set('arena', arena)
-  const frame = element('iframe')
-  const title = $('panelTitle')
-  title.textContent = frame.title = 'Loading…'
-  $('returnPanel').textContent =
-    '← ' + (duckPicker.open ? 'Ducks' : board.open ? heading.textContent : 'Your run')
-  frame.onload = () => {
-    const doc = frame.contentDocument
-    if (!doc) return
-    doc.querySelectorAll<HTMLElement>('.mast, .studioIntro').forEach((el) => (el.hidden = true))
-    title.textContent = frame.title = doc.title.split(' · ')[0]
-    doc.addEventListener('click', navigate)
-    doc.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) workspace.close()
-    })
-  }
-  frame.src = url.href
-  workspace.querySelector('iframe')?.remove()
-  workspace.append(frame)
-  if (!workspace.open) workspace.showModal()
+// Keep drafts and the current replay when changing tabs. The live tracker
+// polls continuously, so only mount it while the visitor is looking at it.
+function hidePage() {
+  const frame = workspace.querySelector<HTMLIFrameElement>('iframe:not([hidden])')
+  if (!frame) return
+  if (!frame.dataset.keep) return frame.remove()
+  frame.hidden = true
+  frame.contentWindow?.dispatchEvent(new Event('suspend'))
 }
+workspace.onclose = () => {
+  if (!workspace.open) hidePage()
+}
+function showTool(url: URL, direct = false) {
+  if (arena) url.searchParams.set('arena', arena)
+  const tab = pages.find((button) => new URL(button.dataset.page!, location.href).pathname === url.pathname)
+  const id = tab?.id ?? (url.pathname.endsWith('/train.html') ? 'trainingTab' : 'scores')
+  const back = $('returnPanel')
+  back.hidden = direct || (!board.open && !duckPicker.open && !driving())
+  back.textContent = '← ' + (duckPicker.open ? 'Ducks' : board.open ? heading.textContent : 'Your run')
+  if (direct) {
+    duckPicker.close()
+    board.close()
+  }
+  const previous = tab && workspace.querySelector<HTMLIFrameElement>('iframe[data-keep="' + id + '"]')
+  const reuse = previous && (direct || (id !== 'replays' && previous.src === url.href))
+  hidePage()
+  const title = $('panelTitle')
+  workspace.dataset.tab = id
+  if (reuse) {
+    previous.hidden = false
+    title.textContent = previous.title
+  } else {
+    previous?.remove()
+    const frame = element('iframe')
+    if (tab && id !== 'tracker') frame.dataset.keep = id
+    title.textContent = frame.title = 'Loading…'
+    frame.onload = () => {
+      const doc = frame.contentDocument
+      if (!doc) return
+      doc.querySelectorAll<HTMLElement>('.mast, .studioIntro').forEach((el) => (el.hidden = true))
+      frame.title = doc.title.split(' · ')[0]
+      if (!frame.hidden) title.textContent = frame.title
+      doc.addEventListener('click', navigate)
+      doc.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented) workspace.close()
+      })
+    }
+    frame.src = url.href
+    workspace.append(frame)
+  }
+  if (!workspace.open) workspace.showModal()
+  syncDock()
+}
+for (const button of pages)
+  button.onclick = () => {
+    if (
+      workspace.open &&
+      workspace.dataset.tab === button.id &&
+      (button.id === 'tracker' ||
+        workspace.querySelector('iframe:not([hidden])')?.getAttribute('data-keep') === button.id)
+    )
+      return
+    showTool(new URL(button.dataset.page!, location.href), true)
+  }
+
 function navigate(e: MouseEvent) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
   const link = (e.target as Element).closest<HTMLAnchorElement>('a[href]')
@@ -120,7 +193,7 @@ async function refresh() {
       const row = element('div', '', 'competitor')
       row.append(entry(duck, sample, '../'))
       const run = duck.best_run ?? duck.worst_run
-      const practice = duck.status === 'scored' && liveChoice(duck, sample)
+      const practice = !driving() && duck.status === 'scored' && liveChoice(duck, sample)
       if (run && isReplay(run.replay)) {
         const replay = element('a', duck.best_run ? '▶ Best run' : '▶ Replay')
         replay.href = '../?run=' + encodeURIComponent(run.replay)
@@ -147,13 +220,13 @@ async function refresh() {
 }
 board.addEventListener('toggle', () => {
   if (board.open) {
-    board.scrollTop = 0
     if (!$('standings').hidden) refresh()
   }
 })
 if (location.hash === '#ducks') scores.click()
 board.addEventListener('close', () => {
   clearTimeout(timer)
+  if (board.open) return
   training.open = false
   if (location.hash === '#ducks') history.replaceState(null, '', location.search)
 })
@@ -167,6 +240,20 @@ async function startDrive(course?: string) {
       const hud = panel.attachShadow({ mode: 'open' })
       const page = new DOMParser().parseFromString(controls, 'text/html')
       hud.append(page.querySelector('link')!, page.querySelector('style')!, page.querySelector('.game')!)
+      const layout = element(
+        'style',
+        `
+        .hud,.runs,.meter,.pad { margin-bottom: var(--dock-height); }
+        #intro, #result { translate: 0 calc(-1 * var(--dock-height)); }
+        @media(min-width:961px) and (min-height:641px) {
+          #intro { translate: 0 -28px; }
+        }
+        @media(max-height:640px) {
+          .card#intro,.card#result { max-height:calc(100dvh - 88px - var(--dock-height)); }
+        }
+      `,
+      )
+      hud.append(layout)
       hud.getElementById('map')!.onclick = leaveCourse
       hud.querySelector('nav a')!.remove()
       hud.querySelector<HTMLAnchorElement>('.brand')!.onclick = (e) => {
