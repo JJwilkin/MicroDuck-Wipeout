@@ -21,6 +21,11 @@ A course is a straight deck over water: a run-up, then segments in order, then a
   `title` (optional) is a display name for people ("Bounce House"). Show `name` when it is
   missing. Adding an optional field like this keeps `version` 1: every v1 reader still works.
 
+- `world` (optional) names the world the course belongs to, a folder in `worlds/`
+  (`snow-peak`). Missing means `pool-party`. The renderer draws the course in that world.
+  Snow Peak courses are built from the same segment types; off the deck is a long drop to
+  a snowfield instead of water (the physics is the same: below `deck.top_z` is out).
+
 - `deck`: `top_z` 0.03 (walking surface), `half_width` 0.22, `runup` 0.35 (flat deck before
   the first segment, starting at x = -0.2), `runout` 0.3 (flat deck after the finish line).
 - `water_z`: 0. A duck whose trunk drops below `deck.top_z` has splashed (see Height for gaps).

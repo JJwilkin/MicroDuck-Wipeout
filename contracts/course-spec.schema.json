@@ -26,6 +26,11 @@
       "maxLength": 40,
       "description": "Optional display name for people, e.g. \"Spin Cycle\". Runs, scores and replays key on `name`; show `name` when `title` is missing."
     },
+    "world": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "description": "Optional world the course belongs to, the name of a folder in `worlds/` (\"snow-peak\"). Missing means \"pool-party\". A world sets which pieces a course uses and how it looks; it never changes a shape."
+    },
     "kind": {
       "enum": [
         "drill",
