@@ -72,9 +72,12 @@ With `gear: ["skates"]` the duck wears skates on every course (see `sim/python/d
 each foot carries a blade of three passive wheels on a holder that slides 15 mm. Blades down,
 the wheels touch the snow and roll freely along the foot but grip across it, so the duck glides
 forward and holds a sideways tilt on ice. Blades up, the soles touch as usual. They start up.
-The stock skills were trained without skates, so a skates duck usually lowers the blades on ice
-(read `surface`) and walks slowly there (`walk` at about 0.15 m/s), then raises them for rock,
-deck and climbs. Results show a `blades` event each time they change and the body `skates`.
+Rolling drag is about 1% of the load on ice, so a duck with its blades down speeds up on any
+icy downhill and coasts on the flat; on rock and deck the wheels barely roll. Like a real
+skater, it cannot walk forward on free wheels: it moves by pushing sideways off an edge or by
+rolling downhill. The stock skills were trained without skates and lose their balance once the
+duck is rolling, so riding the ice needs joints trained on skates (`drives: "joints"`). Results
+show a `blades` event each time they change and the body `skates`.
 
 ## Checks before racing
 
