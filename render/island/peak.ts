@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import type { Course } from '../types'
 import { elevation } from '../course'
@@ -291,42 +292,91 @@ export function snowPeak(root: T.Group) {
       i,
       matrix.makeTranslation(9 * Math.sin(i * 71.9), 7 * Math.cos(i * 39.5), (i * 0.783) % 14),
     )
-  const base = new T.Vector3(3.5 - peakX, 3.3 - peakY, 1.55),
-    stop = new T.Vector3(stationX, stationY - 0.7, 9.56)
-  const cable = stop.clone().sub(base)
+  // Use the same sagging line for the wire, wheel contact and camera ride.
+  const base = new T.Vector3(5 - peakX, 3.3 - peakY, 1.55)
+  const stop = new T.Vector3(stationX, stationY - 0.62, 9.56)
+  const middle = base.clone().lerp(stop, 0.5)
+  middle.z -= 1.5
+  const cable = new T.QuadraticBezierCurve3(base, middle, stop)
+  put(new T.TubeGeometry(cable, 48, 0.009, 8), navy, 0, 0, 0)
   post(base.x, base.y, 0.8, 0.061, 1.57, navy)
   box(base.x, base.y, 1.57, 0.44, 0.18, 0.12, red)
-  put(
-    new T.CylinderGeometry(0.014, 0.014, cable.length(), 6).applyQuaternion(
-      new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), cable.clone().normalize()),
-    ),
-    navy,
-    ...base.clone().lerp(stop, 0.5).toArray(),
-  )
   batch(mountain)
+
   const car = new T.Group()
-  box(0, 0, -0.32, 0.42, 0.32, 0.28, red)
-  box(0, 0, -0.29, 0.43, 0.33, 0.14, navy)
-  box(0, 0, -0.17, 0.47, 0.35, 0.055, red)
-  box(0, 0, -0.39, 0.43, 0.33, 0.02, gold)
+  const bogie = new T.Group()
+  const seat = new T.Group()
+  car.rotation.z = Math.atan2(stop.y - base.y, stop.x - base.x)
+  seat.position.z = -0.516
+  mountain.add(car)
+  car.add(bogie, seat)
+  // The rollers follow the incline while the cabin hangs vertically.
   for (const d of [-1, 1]) {
-    box(0.101 * d, 0, -0.29, 0.166, 0.34, 0.114, 0x97e3ff)
-    box(0.216 * d, 0, -0.29, 0.014, 0.245, 0.114, 0x97e3ff)
+    for (const [radius, depth, color] of [
+      [0.037, 0.05, navy],
+      [0.026, 0.054, snow],
+    ])
+      put(new T.CylinderGeometry(radius, radius, depth, 20), color, d * 0.078, 0, 0.044)
+    box(0, 0.033 * d, 0.01, 0.18, 0.012, 0.021, navy)
+    for (const x of [-0.078, 0.078]) {
+      box(x, 0.033 * d, 0.026, 0.021, 0.012, 0.04, navy)
+      put(new T.CylinderGeometry(0.012, 0.012, 0.013, 12), gold, x, 0.036 * d, 0.044)
+    }
   }
-  post(0, 0, -0.065, 0.016, 0.15, navy)
+  box(0, 0, -0.012, 0.048, 0.078, 0.03, navy)
+  batch(bogie)
+  post(0, 0, -0.076, 0.018, 0.13, navy)
+  post(0, 0, -0.12, 0.04, 0.036, gold)
+  function shell(z: number, w: number, depth: number, h: number, r: number, tint: number) {
+    put(mergeVertices(new RoundedBoxGeometry(w, depth, h, 2, r)), tint, 0, 0, z)
+  }
+  shell(-0.153, 0.54, 0.416, 0.065, 0.031, red)
+  shell(-0.184, 0.512, 0.39, 0.025, 0.012, navy)
   batch(car)
-  const cars = [car, car.clone(), car.clone(), car.clone(), car.clone()]
-  mountain.add(...cars)
+  // Let daylight reach the duck inside the glazed cabin.
+  for (const roof of car.children) roof.castShadow = false
+  shell(-0.53, 0.5, 0.384, 0.028, 0.013, gold)
+  shell(-0.57, 0.52, 0.398, 0.076, 0.028, red)
+  shell(-0.611, 0.454, 0.352, 0.028, 0.014, navy)
+  for (const d of [-1, 1]) {
+    for (const side of [-1, 1]) post(d * 0.225, side * 0.17, -0.356, 0.016, 0.34, navy)
+    // A twin-peak insignia on both doors.
+    box(0, d * 0.2, -0.57, 0.137, 0.009, 0.062, navy)
+    for (const x of [-0.019, 0.016])
+      put(new T.CylinderGeometry(0.027, 0.027, 0.008, 3), snow, x, d * 0.206, -0.576)
+    for (const x of [-0.19, 0.19]) box(x, d * 0.199, -0.57, 0.036, 0.006, 0.014, gold)
+  }
+  batch(car)
+  const panes = new T.Mesh(
+    new T.BoxGeometry(0.456, 0.348, 0.336),
+    new T.MeshStandardMaterial({
+      color: 0x83dfff,
+      transparent: true,
+      opacity: 0.13,
+      roughness: 0.18,
+      depthWrite: false,
+    }),
+  )
+  panes.position.z = -0.355
+  car.add(panes)
+  function ride(progress: number) {
+    // Stop short of the towers by half a cabin length plus clearance.
+    const t = T.MathUtils.lerp(0.018, 0.982, progress)
+    cable.getPoint(t, car.position)
+    const tangent = cable.getTangent(t)
+    bogie.rotation.y = -Math.asin(tangent.z)
+  }
+  ride(1)
   return {
     mountain,
-    crossing: base.clone().lerp(stop, 0.5),
+    seat,
+    ride,
     detail,
     nearCable,
     dress,
     windows,
     lamps,
     update(t: number) {
-      cars.forEach((c, i) => c.position.lerpVectors(base, stop, ((i + t / 5) % cars.length) / cars.length))
       if (detail.visible && detail.children.length) {
         flakes.position.x = 0.32 * Math.sin(t)
         for (let i = 0; i < flakes.count; i++) {
