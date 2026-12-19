@@ -11,74 +11,132 @@
   <body class="watch">
     <!-- mast -->
     <main class="wrap" id="training">
-      <header class="card intro">
-        <div>
+      <header class="intro">
+        <div class="actions">
           <h1>Training</h1>
-          <p id="source">Sample run. Enter the dataset your runs are mirrored to.</p>
+          <span id="source">Sample run</span>
         </div>
         <form id="open">
           <label for="hub">Hugging Face dataset</label>
           <input id="hub" name="hub" placeholder="your-name/wipeout-training" autocomplete="off" />
-          <button class="button gold">Show runs</button>
+          <button class="gold">Show runs</button>
         </form>
+        <button id="manageRuns" aria-haspopup="dialog">Runs &amp; commands</button>
       </header>
+      <dialog id="drawer" class="card" aria-labelledby="runsTitle">
+        <div class="line">
+          <h2 id="runsTitle">Training runs</h2>
+          <form method="dialog"><button>Close</button></form>
+        </div>
+        <ol id="runs"></ol>
+        <h3>Start a run</h3>
+        <div class="command">
+          <code id="howto"></code>
+          <button id="copy">Copy</button>
+        </div>
+        <div id="manage"></div>
+      </dialog>
       <p id="message" role="status">Loading training runs…</p>
-      <div class="board">
-        <section class="card" aria-labelledby="runsTitle">
-          <h2 id="runsTitle">Runs</h2>
-          <ol id="runs"></ol>
-          <details>
-            <summary>Start a run</summary>
-            <pre id="howto">
-python starter/wipeout.py train --courses island --name my-duck --hub your-name/wipeout-training</pre
-            >
-            <button class="button" id="copy" type="button">Copy command</button>
-          </details>
-        </section>
-        <section class="card" id="run" hidden>
-          <div class="line">
-            <div>
-              <small class="eyebrow" id="facts"></small>
+      <section id="run" aria-labelledby="name" hidden>
+        <div class="scoreboard">
+          <img src="../render/design/pilot-0.webp" alt="" />
+          <div class="identity">
+            <div class="actions">
               <h2 id="name"></h2>
+              <strong id="runState" class="state"></strong>
             </div>
-            <strong id="status"></strong>
+            <p id="facts"></p>
+            <p id="summary"></p>
           </div>
-          <p id="summary"></p>
-          <p class="key">
-            Points at each checkpoint. <i class="dot full"></i> finished every race
-            <i class="dot"></i> did not <span class="rule"></span> 100 points is the finish line
-            <span class="rule ref"></span> Dodger v2
-          </p>
-          <div id="levels"></div>
-          <pre id="manage"></pre>
-        </section>
-        <section class="card stage" id="stage" hidden>
-          <div class="line">
+          <dl id="totals">
             <div>
-              <small class="eyebrow" id="clipWhen"></small>
-              <h2 id="clipTitle"></h2>
+              <dt>Mean points</dt>
+              <dd id="mean"></dd>
             </div>
-            <strong id="clipResult"></strong>
+            <div>
+              <dt>Cleared every race</dt>
+              <dd id="cleared"></dd>
+            </div>
+            <div>
+              <dt>Checkpoints</dt>
+              <dd id="count"></dd>
+            </div>
+          </dl>
+        </div>
+        <div class="board" id="progress">
+          <section class="card stage" id="stage" aria-labelledby="clipTitle">
+            <div class="line">
+              <div>
+                <small class="eyebrow" id="clipWhen"></small>
+                <h2 id="clipTitle"></h2>
+              </div>
+              <div class="actions">
+                <button id="prev" aria-label="Previous checkpoint">‹</button>
+                <button id="next" aria-label="Next checkpoint">›</button>
+              </div>
+            </div>
+            <div id="view">
+              <canvas aria-label="Checkpoint replay" tabindex="0"></canvas>
+              <p id="notice" role="status"></p>
+            </div>
+            <div class="playback" id="transport" hidden>
+              <button id="toggle" class="gold">Pause</button>
+              <input
+                id="seek"
+                aria-label="Replay time in seconds"
+                type="range"
+                min="0"
+                step="0.01"
+                value="0"
+              />
+              <span id="time"></span>
+            </div>
+            <div class="line" id="resultLine">
+              <div><small class="eyebrow">Checkpoint mean</small><strong id="clipResult"></strong></div>
+              <div>
+                <small class="eyebrow" id="recording">First race</small><strong id="outcome"></strong>
+              </div>
+            </div>
+            <div class="line compare">
+              <label><input type="checkbox" id="ghost" /> Show checkpoint 0 as a ghost</label>
+              <a href="#tableCard">Latest results ↓</a>
+            </div>
+            <p id="compareNote" role="status"></p>
+          </section>
+          <section class="card charts" aria-labelledby="progressTitle">
+            <h2 id="progressTitle">Course progress</h2>
+            <p class="note">Select a checkpoint to watch the race.</p>
+            <div class="key">
+              <span><i class="dot full"></i>All races finished</span>
+              <span><i class="dot"></i>Missed a finish</span>
+              <span><i class="rule"></i>Finish line · 100 pts</span>
+              <span><i class="rule ref"></i>Dodger v2</span>
+            </div>
+            <div id="levels"></div>
+          </section>
+        </div>
+        <section class="card" id="tableCard">
+          <div class="line">
+            <h2>Latest checkpoint</h2>
+            <span id="latest"></span>
           </div>
-          <div id="view"><canvas aria-label="Checkpoint replay" tabindex="0"></canvas></div>
+          <div class="scroll" tabindex="0" role="region" aria-label="Course results">
+            <table>
+              <thead>
+                <tr>
+                  <th>Course</th>
+                  <th>Finished</th>
+                  <th>Mean points</th>
+                  <th>Best time</th>
+                  <th>Fails on</th>
+                  <th>Since start</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
         </section>
-        <section class="card" id="tableCard" hidden>
-          <h2>Latest checkpoint</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Course</th>
-                <th>Finished</th>
-                <th>Points</th>
-                <th>Best time</th>
-                <th>Fails on</th>
-                <th>Since start</th>
-              </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-          </table>
-        </section>
-      </div>
+      </section>
       <div id="tip" role="tooltip" hidden></div>
     </main>
     <script type="module" src="./training.ts"></script>
