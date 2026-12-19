@@ -13,6 +13,7 @@ import world from '../../worlds/pool-party/world.json'
 import winter from '../../worlds/snow-peak/world.json'
 import { snowPeak, peakX, peakY, trails } from './peak'
 import { resort } from './resort'
+export { default as runtimeUrl } from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 const canvas = $<HTMLCanvasElement>('ocean'),
@@ -248,6 +249,7 @@ export type LiveDuck = {
   repo?: string
   manifest?: unknown
   weights?: ArrayBuffer
+  runtime?: Blob
   motors?: Record<string, { slot: string; version: number; name: string; weights: string }>
 }
 export const trail: LiveDuck = { kind: 'trail', name: 'Trail', color: 'yellow' }

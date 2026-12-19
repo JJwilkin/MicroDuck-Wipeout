@@ -5,6 +5,7 @@ import {
   liveDuck,
   liveEvents,
   localRaces,
+  runtimeUrl,
   trail,
   type LiveDuck,
 } from '../../render/island/island'
@@ -114,6 +115,30 @@ liveEvents.addEventListener('outcome', (e) => {
   }
 })
 
+// Share the runtime across pilots and worlds. Download before replacing the running
+// worker so a slow connection cannot use up the simulation's startup timeout.
+let runtime: Blob | undefined
+async function loadRuntime(signal: AbortSignal, name: string) {
+  if (runtime) return runtime
+  status.textContent = 'Preparing ' + name + '…'
+  try {
+    const bytes = await download(runtimeUrl, signal, 16 * 1024 * 1024, (size) => {
+      if (!signal.aborted) status.textContent = 'Preparing ' + name + ' · ' + (size / 1e6).toFixed(1) + ' MB'
+    })
+    const raw = new Blob([bytes])
+    // Development and hosts that decode gzip automatically return plain WASM.
+    const binary =
+      new Uint8Array(bytes)[0] === 0x1f
+        ? await new Response(raw.stream().pipeThrough(new DecompressionStream('gzip'))).blob()
+        : raw
+    if ((await binary.slice(0, 4).text()) !== '\0asm') throw Error()
+    runtime = binary
+    return runtime
+  } catch {
+    throw Error('Could not load the pilot engine. Tap a pilot to retry.')
+  }
+}
+
 async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck, file = false) {
   trying = undefined
   pending?.abort()
@@ -122,6 +147,10 @@ async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck,
   try {
     const model = await load(request.signal)
     if (request.signal.aborted) return
+    if (model.kind === 'network') {
+      model.runtime = await loadRuntime(request.signal, model.name)
+      if (request.signal.aborted) return
+    }
     trying = { model, file }
     status.textContent = 'Starting ' + model.name + '…'
     localRaces(model)
@@ -145,7 +174,12 @@ function modelInfo(
   return { file, name: (typeof manifest.name === 'string' && manifest.name.trim().slice(0, 60)) || fallback }
 }
 
-async function download(url: string, signal: AbortSignal, max = 25 * 1024 * 1024) {
+async function download(
+  url: string,
+  signal: AbortSignal,
+  max = 25 * 1024 * 1024,
+  progress?: (size: number) => void,
+) {
   const r = await fetch(url, { signal, credentials: 'omit' })
   if (!r.ok || !r.body) throw Error('Cannot read this public model. Check the repo ID and duck files.')
   const reader = r.body.getReader(),
@@ -160,6 +194,7 @@ async function download(url: string, signal: AbortSignal, max = 25 * 1024 * 1024
       throw Error('File exceeds the ' + max + ' byte limit.')
     }
     parts.push(value)
+    progress?.(size)
   }
   return new Blob(parts).arrayBuffer()
 }
