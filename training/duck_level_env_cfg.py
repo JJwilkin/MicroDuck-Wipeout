@@ -78,6 +78,7 @@ TRACKING_STD = math.sqrt(0.3)
 FORWARD_SPEED_WEIGHT = 4.0
 PROGRESS_WEIGHT = 2.0
 FINISH_BONUS = 20.0
+STEP_ACROSS_M = 0.02
 #: Kinds of segment that only move in the game; here they are plain deck.
 MOVING = ("sweeper", "swing_ball", "pusher", "turntable")
 
@@ -86,6 +87,17 @@ def eased(course: dict, difficulty: float) -> dict:
     """The course at ``difficulty`` 0 to 1: the same layout, with gentler shapes below 1."""
     share = EASIEST + (1.0 - EASIEST) * difficulty
     out = deepcopy(course)
+    segments = []
+    for seg in out["segments"]:
+        segments.append(seg)
+        if seg["type"] == "gap":
+            # A blind walker cannot time a jump, so a gap opens with the rows: a step across at
+            # first, its full width only on the last row. The far deck starts where the gap ends.
+            width = max(STEP_ACROSS_M, seg["length"] * difficulty)
+            if width < seg["length"]:
+                segments.append({**seg, "type": "flat", "length": seg["length"] - width, "size": 0.0})
+                seg["length"] = width
+    out["segments"] = segments
     for seg in out["segments"]:
         if seg["type"] in MOVING:
             seg["type"] = "flat"
