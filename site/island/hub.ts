@@ -6,7 +6,7 @@ import { entry, loadSeason, element } from '../season'
 import { bindEntry, isReplay } from '../arena'
 import prompt from '../../starter/PROMPT.md?raw'
 import controls from '../../sim/web/index.html?raw'
-import { liveChoice, tryLive } from './picker'
+import { liveChoice, openPicker } from './picker'
 import { leaders, breakdown } from './rankings'
 
 const panel = $('driver')
@@ -112,7 +112,7 @@ $('leaders').onclick = scores.onclick = () => menu(false)
 train.onclick = () => menu(true)
 $('openBuild').onclick = () => {
   board.close()
-  $('swapDuck').click()
+  openPicker('skills')
 }
 function returnWorld() {
   workspace.close()
@@ -262,11 +262,12 @@ async function refresh() {
       actions.append(replay)
     }
     if (practice) {
-      const button = element('button', 'Try live')
-      button.setAttribute('aria-label', 'Try ' + duck.name + ' live')
+      const button = element('button', 'Watch live')
+      button.setAttribute('aria-label', 'Watch ' + duck.name + ' live')
       button.onclick = () => {
         board.close()
-        tryLive(practice)
+        openPicker()
+        practice()
       }
       actions.append(button)
     }

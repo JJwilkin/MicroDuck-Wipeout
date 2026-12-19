@@ -1,9 +1,16 @@
 import { skillSlots, readSkill, motors } from '../../sim/web/skills.js'
 import { communitySkills, openBuilder, takeBuild } from './builder'
-import { liveDuck, liveEvents, localRaces, trail, type LiveDuck } from '../../render/island/island'
+import {
+  followLive,
+  liveDuck,
+  liveEvents,
+  localRaces,
+  trail,
+  type LiveDuck,
+} from '../../render/island/island'
 import { $ } from '../shared'
 import { badges, element, loadSeason, profile, type Capabilities, type Duck } from '../season'
-import { standings } from './rankings'
+import { latestSeason, standings } from './rankings'
 import { rememberDuck, savedDucks } from '../arena'
 import yellow from '../../render/design/pilot-0.webp'
 import blue from '../../render/design/pilot-1.webp'
@@ -28,28 +35,26 @@ const straight: LiveDuck = {
 const dodger: LiveDuck = { kind: 'dodger', name: 'Dodger v2', color: 'blue' }
 const house = (id: string) =>
   id === 'house/dodger-v2' ? dodger : id === 'house/straight-line' ? straight : null
+// Match the picker portrait to the lane, including the three leading community pilots.
+const raceColor = (duck: Duck) =>
+  house(duck.id)?.color ?? ['purple', 'blue', 'yellow'][((duck.rank ?? 1) - 1) % 3]
 const local: LiveDuck[] = []
 let pending: AbortController | undefined
 let trying: { model: LiveDuck; file: boolean } | undefined
 let version = 0
-let follow = false
-export function tryLive(action: () => void) {
+export function openPicker(page = 'top') {
   dialog.showModal()
-  show('pilots')
-  follow = true
-  action()
+  show(page)
 }
 
 function badge(name: string) {
   $('activeDuck').textContent = name
   swap.querySelector('img')!.src = portrait(liveDuck.color)
+  swap.setAttribute('aria-label', 'Switch pilot ' + name)
 }
-badge(liveDuck.name)
+badge('Starting…')
 swap.disabled = false
-swap.onclick = () => {
-  dialog.showModal()
-  show('skills')
-}
+swap.onclick = () => openPicker()
 dialog.onclose = () => {
   trying = undefined
   pending?.abort()
@@ -62,8 +67,8 @@ for (const button of tabs) button.onclick = () => show(button.dataset.list!)
 
 liveEvents.addEventListener('motor', (event) => {
   const slot = (event as CustomEvent).detail as keyof typeof motors | 'joints' | ''
-  swap.querySelector('small')!.textContent = !slot
-    ? 'Build duck'
+  $('motorNow').textContent = !slot
+    ? ''
     : slot === 'joints'
       ? 'Direct joints'
       : 'Motor · ' + (liveDuck.motors?.[slot]?.name ?? motors[slot].stock)
@@ -81,7 +86,7 @@ liveEvents.addEventListener('ready', () => {
     trying = undefined
     status.textContent = ''
     dialog.close()
-    if (follow) $('go').click()
+    followLive()
   }
 })
 liveEvents.addEventListener('failed', (e) => {
@@ -113,12 +118,12 @@ async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck,
   trying = undefined
   pending?.abort()
   const request = (pending = new AbortController())
-  status.textContent = 'Loading duck…'
+  status.textContent = 'Loading pilot…'
   try {
     const model = await load(request.signal)
     if (request.signal.aborted) return
     trying = { model, file }
-    status.textContent = 'Starting ' + model.name + ' on all lanes…'
+    status.textContent = 'Starting ' + model.name + '…'
     localRaces(model)
   } catch (error) {
     if (request.signal.aborted) return
@@ -133,7 +138,7 @@ function modelInfo(
 ) {
   if (!Array.isArray(manifest?.wipeout?.senses)) throw Error('Choose a Wipeout manifest.')
   if (manifest.wipeout.senses.includes('camera'))
-    throw Error('Camera ducks need the race server. Watch their races from Top ducks.')
+    throw Error('Camera ducks need the race server. Watch their races from Top pilots.')
   const file = manifest.wipeout.file ?? 'duck.onnx'
   if (typeof file !== 'string' || !/^[\w.-]+\.onnx$/i.test(file))
     throw Error('Choose a duck with one ONNX file at the top of its repo.')
@@ -162,11 +167,13 @@ async function modelRoot(id: string, signal: AbortSignal, commit?: string) {
   if (!/^[\w-]+\/[\w-][\w.-]*$/.test(id)) throw Error('Enter a public model as owner/duck-name.')
   const json = async (url: string) =>
     JSON.parse(new TextDecoder().decode(await download(url, signal, 512 * 1024)))
-  const { sha } = await json('https://huggingface.co/api/models/' + id)
+  // A leaderboard entry refers to the version that raced, even after the next push.
+  if (commit && !/^[a-f0-9]{7}$/.test(commit)) throw Error('Unknown model version.')
+  const revision = commit ? '/revision/' + commit : ''
+  const { sha } = await json('https://huggingface.co/api/models/' + id + revision)
   if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha))
     throw Error('Could not resolve the model version.')
-  if (commit && sha.slice(0, 7) !== commit)
-    throw Error('This repo changed since it raced. Try the latest version in My ducks.')
+  if (commit && sha.slice(0, 7) !== commit) throw Error('Could not verify the ranked model version.')
   return 'https://huggingface.co/' + id + '/resolve/' + sha + '/'
 }
 async function motorFile(url: string, signal: AbortSignal) {
@@ -184,20 +191,23 @@ function fromHub(id: string, entry?: Duck) {
     const manifest = JSON.parse(
       new TextDecoder().decode(await download(root + 'manifest.json', signal, 512 * 1024)),
     )
-    const motors: NonNullable<LiveDuck['motors']> = {}
-    for (const slot of skillSlots(manifest.wipeout)) {
-      const data = await download(root + slot + '.skill.json', signal, 1500000)
-      motors[slot] = readSkill(JSON.parse(new TextDecoder().decode(data)), slot)
-    }
     const { file, name } = modelInfo(manifest, id)
+    const motors: NonNullable<LiveDuck['motors']> = {}
+    const [weights] = await Promise.all([
+      download(root + file, signal),
+      ...skillSlots(manifest.wipeout).map(async (slot) => {
+        const data = await download(root + slot + '.skill.json', signal, 1500000)
+        motors[slot] = readSkill(JSON.parse(new TextDecoder().decode(data)), slot)
+      }),
+    ])
     return {
       kind: 'network',
       repo: id,
       motors,
       name: entry?.name || name,
-      color: 'purple',
+      color: entry ? raceColor(entry) : 'purple',
       manifest,
-      weights: await download(root + file, signal),
+      weights,
     }
   })
 }
@@ -250,12 +260,13 @@ function row(name: string, note: string, color: string, action?: () => void, ent
   pic.alt = ''
   const info = element('span')
   info.append(element('strong', name), element('small', note))
-  if (entry) info.append(badges(entry))
+  if (entry && !$('myDuck').hidden) info.append(badges(entry))
   button.append(pic, info)
   if (action) {
     button.onclick = action
     if (current) button.setAttribute('aria-current', 'true')
     button.append(element('b', current ? '✓' : '▶'))
+    button.setAttribute('aria-label', 'Watch ' + name)
   } else button.disabled = true
   line.append(button)
   if (entry) {
@@ -273,13 +284,16 @@ function row(name: string, note: string, color: string, action?: () => void, ent
 }
 export function liveChoice(duck: Duck, sample: boolean) {
   const pilot = house(duck.id)
+  if (duck.senses.includes('camera')) return
   if (pilot) return () => pick(() => pilot)
-  if (sample || duck.house || duck.senses.includes('camera')) return
+  if (sample || duck.house) return
   return () => fromHub(duck.id, duck)
 }
 
 async function show(page: string) {
-  follow = false
+  dialog.scrollTop = 0
+  $('pickerTitle').textContent = page === 'skills' ? 'Build your duck' : 'Choose a pilot'
+  $('pickerHint').hidden = page !== 'skills'
   trying = undefined
   const request = ++version
   pending?.abort()
@@ -353,27 +367,26 @@ async function show(page: string) {
     }
   } else {
     status.textContent = 'Loading standings…'
-    const season = await loadSeason(true).catch(() => null)
+    const season = latestSeason ?? (await loadSeason(true).catch(() => null))
     if (request !== version) return
     const { ducks, rankings, rank } = standings(season)
     const ranked = ducks.filter((d) => Number.isFinite(rank(d))).slice(0, 10)
     status.textContent = !ranked.length
-      ? 'No standings available. Try Pilots or My ducks.'
+      ? 'No standings available. Try House or My ducks.'
       : season?._note
         ? 'Sample standings · Only house pilots run live.'
-        : 'Choose a model to practice or open its official races.'
+        : 'Tap a pilot to watch it race on this course.'
     for (const d of ranked) {
-      const ref = house(d.id)
       const action = liveChoice(d, !!season?._note)
       const record = rankings.get(d.id)
       const score = record ? record.score.toFixed(2) + ' / 100' : d.points + ' pts'
       row(
         '#' + rank(d) + '  ' + d.name,
         score + ' · ' + (d.house ? 'House' : '@' + d.author) + (action ? '' : ' · Replay only'),
-        ref?.color ?? 'purple',
+        raceColor(d),
         action,
         d,
-        liveDuck === ref || liveDuck.repo === d.id,
+        liveDuck === house(d.id) || liveDuck.repo === d.id,
       )
     }
   }

@@ -44,7 +44,7 @@ export function effects(root: T.Group, world: World) {
     return m
   })
   const white = '#ffffff'
-  return (runs: Replay[], time: number, intensity: number) => {
+  return (runs: Replay[], time: number, intensity: number, startOpacity = 1) => {
     sprites.count = 0
     sticker.visible = false
     rings.forEach((r) => (r.visible = false))
@@ -80,6 +80,7 @@ export function effects(root: T.Group, world: World) {
         const fade = 1 - t / 0.85
         if (e.type === 'start' || e.type === 'finish') {
           const finish = e.type === 'finish'
+          if (!finish && !startOpacity) continue
           for (let j = 0; j < 3; j++)
             for (const sign of [-1, 1]) {
               dot(

@@ -52,7 +52,7 @@ function refresh() {
     ? 'You steer and choose when to jump or skate. Trained motor skills move the legs.'
     : direct
       ? 'This model controls all 14 joints directly. Switch to You to try separate skills.'
-      : liveDuck.name + ' chooses the moves. Switch pilots in Pilots, Top ducks or My ducks.'
+      : liveDuck.name + ' chooses the moves. Choose another pilot in Top pilots, House or My ducks.'
   const skate = human
     ? (playerBuild.skates ?? defaultSkates(document.body.dataset.challenge))
     : block?.gear?.includes('skates')
@@ -136,7 +136,7 @@ export function openBuilder(
   watch: (duck: LiveDuck) => void,
   download: (path: string, signal: AbortSignal) => Promise<Pack>,
 ) {
-  human = true
+  human = false
   edited.clear()
   refresh()
   const resolve = async (slot: Slot, value: string, signal: AbortSignal) =>

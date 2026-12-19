@@ -5,7 +5,9 @@
   <span id="podium" role="status">Loading scores…</span>
 </button>
 <button id="swapDuck" aria-haspopup="dialog" disabled>
-  <img alt="" /><span><small>Build duck</small><strong id="activeDuck">Trail</strong></span>
+  <img alt="" /><span
+    ><small>Switch pilot</small><strong id="activeDuck">Trail</strong><small id="motorNow"></small
+  ></span>
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 7h16l-4-4M20 17H4l4 4" />
   </svg>
@@ -14,18 +16,18 @@
   <div class="pickerHead">
     <div>
       <small>Live practice</small>
-      <h2 id="pickerTitle">Build your duck</h2>
+      <h2 id="pickerTitle">Choose a pilot</h2>
     </div>
     <form method="dialog">
       <button aria-label="Close duck picker">×</button>
     </form>
   </div>
-  <p>Pick a pilot, then equip motor skills for unranked practice.</p>
+  <p id="pickerHint" hidden>Pick a pilot, then equip motor skills for unranked practice.</p>
   <div id="duckTabs" role="group" aria-label="Duck source">
-    <button data-list="skills" aria-pressed="true">Skills</button>
-    <button data-list="pilots" aria-pressed="false">Pilots</button>
-    <button data-list="top" aria-pressed="false">Top ducks</button>
+    <button data-list="top" aria-pressed="true">Top pilots</button>
+    <button data-list="pilots" aria-pressed="false">House</button>
     <button data-list="mine" aria-pressed="false">My ducks</button>
+    <button data-list="skills" aria-pressed="false">Skills</button>
   </div>
   <section id="motorBuilder" hidden>
     <h3>1 &nbsp; Pilot <small>Who decides?</small></h3>
