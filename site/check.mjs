@@ -146,7 +146,7 @@ try {
   // Duck TV must reuse the island model and play compact clips without full downloads.
   const fullAssets = /\/(duck\/microduck\.glb|replays\/highlights\/[^/]+\.replay\.json)$/
   await page.route(fullAssets, (route) => route.abort())
-  await page.click('#dock #replays')
+  await page.getByRole('button', { name: 'Duck TV', exact: true }).click()
   const tv = page.frameLocator('#workspace iframe[data-keep=replays]')
   const clip = () => tv.locator('#badge span, #pilot, #course').allTextContents()
   await tv.locator('#full').waitFor({ timeout: 60000 })
@@ -167,7 +167,7 @@ try {
     ['Duck TV', 'replays'],
   )
   await page.click('#worldTab')
-  await page.locator('#workspace iframe').waitFor({ state: 'hidden' })
+  await page.waitForSelector('body[data-mode=map] #go')
   assert.deepEqual(
     await page.evaluate(() => ({
       mode: document.body.dataset.mode,
@@ -176,9 +176,8 @@ try {
       tab: document.querySelector('#dock [aria-current]')?.id,
       overlays: document.querySelectorAll('dialog[open]').length,
     })),
-    { mode: 'follow', gate: '08 · Summit Run', pilot: 'Course Pilot', tab: 'worldTab', overlays: 0 },
+    { mode: 'map', gate: '08 · Summit Run', pilot: 'Course Pilot', tab: 'worldTab', overlays: 0 },
   )
-  await page.click('#back')
   await page.click('#drive')
   assert.deepEqual(await course(), ['peak-summit-run', 'Summit Run'])
   await driver.locator('#next').click()
@@ -281,6 +280,22 @@ try {
   await page.waitForFunction(() => window.splashGame.sim.course.name === 'drill-steps-d1')
   assert.deepEqual(await course(), ['drill-steps-d1', 'Coral Steps'])
   assert.equal(await canvas.evaluate((c) => c === document.querySelector('#ocean')), true)
+  // A shared highlight opens the same mobile dock, with a one-tap exit to the map.
+  await page.goto(url + 'tv.html')
+  await tv.locator('#full').waitFor({ timeout: 60000 })
+  assert.deepEqual(
+    await page
+      .locator('#dock > button:visible')
+      .evaluateAll((buttons) => buttons.map((b) => [b.innerText.trim(), b.getAttribute('aria-current')])),
+    [
+      ['World', null],
+      ['Ranks', null],
+      ['Duck TV', 'page'],
+      ['More', null],
+    ],
+  )
+  await page.click('#worldTab')
+  await page.locator('body[data-mode=map] #go').waitFor()
   // A new server run must take over the idle highlight, including its result and profile.
   const sample = JSON.parse(await readFile('astra/fixtures/site/live.json', 'utf8'))
   await page.route('**/api/live', (route) => route.fulfill({ json: sample }))

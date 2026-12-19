@@ -128,7 +128,11 @@ function returnWorld() {
   board.close()
   syncDock()
 }
-$('worldTab').onclick = $('returnWorld').onclick = returnWorld
+$('returnWorld').onclick = returnWorld
+$('worldTab').onclick = () => {
+  returnWorld()
+  if (!driving() && document.body.dataset.mode !== 'map') $('back').click()
+}
 
 // Keep drafts and the current replay when changing tabs. The live tracker
 // polls continuously, so only mount it while the visitor is looking at it.
@@ -299,6 +303,10 @@ board.addEventListener('toggle', () => {
   }
 })
 if (location.hash === '#ducks') scores.click()
+if (location.hash === '#tv') {
+  history.replaceState(null, '', location.search)
+  $('replays').click()
+}
 board.addEventListener('close', () => {
   if (board.open) return
   training.open = false
