@@ -36,12 +36,14 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "sim" / "python"))
 import make_examples  # noqa: E402
 
-SENSE_LEN = {"body": 61, "course": 34, "terrain": 81}
+SENSE_LEN = {"body": 61, "course": 34, "terrain": 81, "surface": 3}
+#: The stock skills a pilot picks from; with skates it picks each one with the blades up or down.
+N_SKILLS = 3
 COMMAND_LOW = np.array([-0.5, -0.3, -1.5], np.float32)
 COMMAND_HIGH = np.array([0.8, 0.3, 1.5], np.float32)
 #: Rewards are points; this brings an episode's return to single digits for the value network.
 REWARD_SCALE = 0.05
-DEFAULTS = dict(senses="course", iterations=150, steps=2048, eval_every=10, eval_seeds=3,
+DEFAULTS = dict(senses="course", gear="", iterations=150, steps=2048, eval_every=10, eval_seeds=3,
                 hidden=64, repeat=5, lr=3e-4, gamma=0.995, lam=0.95, clip=0.2, epochs=6,
                 minibatch=512, entropy=0.003, seed=0)
 
@@ -52,7 +54,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                              ".json course files, joined by commas (default island)")
     parser.add_argument("--name", default="my-duck", help="the duck's name; also names the run")
     parser.add_argument("--out", help="folder for the best duck (default: the name, as a folder)")
-    parser.add_argument("--senses", help="course, terrain, body, joined by commas (default course)")
+    parser.add_argument("--senses", help="course, terrain, body, surface, joined by commas (default course)")
+    parser.add_argument("--gear", help="skates: the duck wears skates and learns when to lower the blades "
+                                       "(add surface to --senses so it can feel the ice ahead)")
     parser.add_argument("--iterations", type=int, help="training iterations in total (default 150); with --resume, a new total")
     parser.add_argument("--steps", type=int, help="decisions collected per iteration (default 2048)")
     parser.add_argument("--eval-every", type=int, help="iterations between checkpoints (default 10)")
@@ -69,8 +73,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 # ---- the network ----------------------------------------------------------------------------
 
-def init_params(n_obs: int, hidden: int, course_at: int | None, rng: np.random.Generator) -> dict:
-    """A pilot that holds the centre line with the trail walker, and a value network."""
+def init_params(n_obs: int, hidden: int, course_at: int | None, rng: np.random.Generator,
+                skates: bool = False) -> dict:
+    """A pilot that holds the centre line with the trail walker, and a value network.
+
+    With ``skates`` the skill head has six options: walk, trail, jump with the blades up, then
+    the same three with the blades down. It starts with the blades up.
+    """
     def layer(n_in: int, n_out: int, gain: float) -> np.ndarray:
         return (rng.normal(size=(n_in, n_out)) * gain / np.sqrt(n_in)).astype(np.float64)
 
@@ -83,7 +92,8 @@ def init_params(n_obs: int, hidden: int, course_at: int | None, rng: np.random.G
         "W1": layer(n_obs, hidden, 1.0), "b1": np.zeros(hidden),
         "W2": layer(hidden, hidden, 1.0), "b2": np.zeros(hidden),
         "Ws": skip, "Wc": np.zeros((hidden, 3)), "bc": np.array([0.3, 0.0, 0.0]),
-        "Wk": np.zeros((hidden, 3)), "bk": np.array([0.0, 2.0, -3.0]),  # walk, trail, jump
+        "Wk": np.zeros((hidden, N_SKILLS * (2 if skates else 1))),
+        "bk": np.array([0.0, 2.0, -3.0] + ([-2.0, 0.0, -5.0] if skates else [])),  # walk, trail, jump
         "log_std": np.log(np.array([0.08, 0.04, 0.25])),
         "V1": layer(n_obs, hidden, 1.0), "c1": np.zeros(hidden),
         "V2": layer(hidden, hidden, 1.0), "c2": np.zeros(hidden),
@@ -192,14 +202,15 @@ _senses: list[str] = []
 _rng = None
 
 
-def _start_worker(courses: list[dict], senses: list[str], repeat: int, seed: int) -> None:
+def _start_worker(courses: list[dict], senses: list[str], repeat: int, seed: int,
+                  gear: tuple[str, ...] = ()) -> None:
     global _env, _senses, _rng
     from duck_rl.level_env import LevelEnv
 
     _senses = senses
     _rng = np.random.default_rng([seed, os.getpid()])
     _env = LevelEnv(courses, senses=senses, drives="skills", repeat=repeat,
-                    seed=int(_rng.integers(2**31)))
+                    seed=int(_rng.integers(2**31)), gear=gear)
 
 
 def _flat(obs: dict) -> np.ndarray:
@@ -219,11 +230,14 @@ def collect(job: tuple[dict, int]) -> dict:
         out = forward(params, _obs[None])
         command = out["mean"][0] + std * _rng.normal(size=3)
         probs = np.exp(log_softmax(out["logits"]))[0]
-        skill = int(_rng.choice(3, p=probs))
+        skill = int(_rng.choice(len(probs), p=probs))
         logp = log_prob(params, out, command[None], np.array([skill]))[0]
-        scores = np.zeros(3, np.float32)
-        scores[skill] = 1.0
-        obs, reward, done, info = _env.step({"command": command, "skill": scores})
+        scores = np.zeros(N_SKILLS, np.float32)
+        scores[skill % N_SKILLS] = 1.0
+        action = {"command": command, "skill": scores}
+        if len(probs) > N_SKILLS:
+            action["blades"] = np.array([1.0 if skill >= N_SKILLS else -1.0], np.float32)
+        obs, reward, done, info = _env.step(action)
         for key, value in zip(data, (_obs, command, skill, logp, out["value"][0],
                                      reward * REWARD_SCALE, done)):
             data[key].append(value)
@@ -275,21 +289,36 @@ def export(params: dict, senses: list[str], folder: Path, name: str) -> None:
         helper.make_node("Add", ["learned", "steer"], ["raw"]),
         helper.make_node("Max", ["raw", "lo"], ["floored"]),
         helper.make_node("Min", ["floored", "hi"], ["command"]),
-        helper.make_node("Gemm", ["h2", "Wk", "bk"], ["skill"], transB=1),
     ]
+    outputs = [helper.make_tensor_value_info("command", TensorProto.FLOAT, [1, 3]),
+               helper.make_tensor_value_info("skill", TensorProto.FLOAT, [1, N_SKILLS])]
+    skates = len(params["bk"]) > N_SKILLS
+    if skates:
+        # The best of the six options decides both: its skill, and whether it is a blades-down one.
+        nodes += [
+            helper.make_node("Gemm", ["h2", "Wk", "bk"], ["options"], transB=1),
+            helper.make_node("Split", ["options"], ["up", "down"], axis=1, num_outputs=2),
+            helper.make_node("Max", ["up", "down"], ["skill"]),
+            helper.make_node("ReduceMax", ["up", "skill_axis"], ["best_up"], keepdims=1),
+            helper.make_node("ReduceMax", ["down", "skill_axis"], ["best_down"], keepdims=1),
+            helper.make_node("Sub", ["best_down", "best_up"], ["blades"]),
+        ]
+        outputs.append(helper.make_tensor_value_info("blades", TensorProto.FLOAT, [1, 1]))
+    else:
+        nodes.append(helper.make_node("Gemm", ["h2", "Wk", "bk"], ["skill"], transB=1))
     init = [const(k, params[k]) for k in ("mean", "std", "b1", "b2", "bc", "bk", "Ws")]
     init += [const(k, params[k].T) for k in ("W1", "W2", "Wc", "Wk")]
     init += [const("x_lo", -5.0), const("x_hi", 5.0), const("lo", COMMAND_LOW), const("hi", COMMAND_HIGH)]
-    graph = helper.make_graph(nodes, "level_pilot", inputs, [
-        helper.make_tensor_value_info("command", TensorProto.FLOAT, [1, 3]),
-        helper.make_tensor_value_info("skill", TensorProto.FLOAT, [1, 3])], init)
+    if skates:
+        init.append(numpy_helper.from_array(np.array([1], np.int64), "skill_axis"))
+    graph = helper.make_graph(nodes, "level_pilot", inputs, outputs, init)
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)],
                               producer_name="microduck-wipeout")
     model.ir_version = 9
     with contextlib.redirect_stdout(io.StringIO()):
         make_examples.write(Path(folder).resolve(), model, make_examples.manifest(
             name, "A pilot trained with PPO on MicroDuck Wipeout courses; drives the stock skills.",
-            {"senses": senses, "drives": "skills"}))
+            {"senses": senses, "drives": "skills", **({"gear": ["skates"]} if skates else {})}))
 
 
 # ---- the run --------------------------------------------------------------------------------
@@ -311,7 +340,9 @@ def open_run(args: argparse.Namespace):
     senses = [s.strip() for s in config["senses"].split(",")]
     unknown = set(senses) - set(SENSE_LEN)
     if unknown:
-        raise SystemExit(f"This trainer reads course, terrain and body; not {', '.join(sorted(unknown))}.")
+        raise SystemExit(f"This trainer reads course, terrain, body and surface; not {', '.join(sorted(unknown))}.")
+    if config["gear"] not in ("", "skates"):
+        raise SystemExit("--gear takes skates.")
     return TrainingRun.create(args.name, "ppo-pilot", resolve_courses(args.courses), senses, "skills",
                               config, root=args.runs, hub=args.hub)
 
@@ -325,7 +356,8 @@ def train(args: argparse.Namespace) -> int:
     n_obs = sum(SENSE_LEN[s] for s in senses)
     course_at = sum(SENSE_LEN[s] for s in senses[:senses.index("course")]) if "course" in senses else None
     rng = np.random.default_rng(cfg["seed"])
-    params = init_params(n_obs, cfg["hidden"], course_at, rng)
+    gear = tuple(g for g in cfg.get("gear", "").split(",") if g)
+    params = init_params(n_obs, cfg["hidden"], course_at, rng, skates="skates" in gear)
     optimiser = Adam(params, cfg["lr"])
     done_iterations, decisions = 0, 0
     state_file = run.folder / "state.npz"
@@ -354,7 +386,7 @@ def train(args: argparse.Namespace) -> int:
 
     status = "done"
     pool = ProcessPoolExecutor(workers, initializer=_start_worker,
-                               initargs=(run.courses, senses, cfg["repeat"], cfg["seed"]))
+                               initargs=(run.courses, senses, cfg["repeat"], cfg["seed"], gear))
     try:
         if not run.rows():
             checkpoint(pool, {})
