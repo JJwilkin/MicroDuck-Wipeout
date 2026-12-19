@@ -1187,3 +1187,111 @@ dialog #moreTools #drive {
     display: none;
   }
 }
+
+/* Keep Play beside Watch in the shared challenge, even in a square card. */
+body[data-challenge] #mission #go {
+  grid-column: 1/3;
+  background: var(--navy);
+  color: white;
+}
+body[data-challenge][data-mode='drive'] > #dock {
+  display: none;
+}
+body[data-challenge] #driver {
+  --dock-height: 0px;
+}
+@media (max-height: 600px) {
+  body[data-challenge] {
+    --top: 8px;
+  }
+  body[data-challenge] #mission {
+    display: flex;
+    width: min(96vw, 470px);
+    padding: 5px;
+    gap: 4px;
+    bottom: calc(var(--dock-height) + 4px);
+  }
+  body[data-challenge] #brief {
+    min-width: 0;
+    flex: 1;
+  }
+  body[data-challenge] #name {
+    font-size: 18px;
+    white-space: normal;
+  }
+  body[data-challenge] #mission #drive {
+    min-width: 66px;
+  }
+  body[data-challenge]
+    :is(
+      #detail,
+      #go span,
+      #otherWorld,
+      #swapDuck small,
+      #swapDuck img,
+      #swapDuck svg,
+      #navigation,
+      #leaders
+    ) {
+    display: none;
+  }
+  body[data-challenge] #mission button {
+    padding: 0 8px;
+  }
+  body[data-challenge] #visitPeak {
+    top: var(--top);
+    right: 66px;
+    bottom: auto;
+    padding: 4px 10px;
+    font-size: 16px;
+  }
+  body[data-challenge] #visitPeak svg {
+    width: 26px;
+    height: 26px;
+  }
+  body[data-challenge][data-mode='map'] #swapDuck {
+    left: auto;
+    right: 12px;
+    top: 60px;
+    width: auto;
+    min-height: 34px;
+  }
+  body[data-challenge] #swapDuck strong:after {
+    content: ' ⇄';
+  }
+  body[data-challenge] #lighting {
+    top: 60px;
+  }
+  body[data-challenge] #lighting button {
+    min-height: 34px;
+  }
+  body[data-challenge] .island {
+    position: static;
+    transform: none;
+    order: -1;
+    padding: 6px 9px;
+    font-size: 17px;
+  }
+  body[data-challenge] :is(.logo, #train.onMap, #roam span) {
+    display: none;
+  }
+}
+@media (max-height: 600px) and (max-width: 419px) {
+  body[data-challenge] #mission #drive {
+    min-width: 48px;
+  }
+  body[data-challenge] :is(#world, #visitPeak svg, #number) {
+    display: none;
+  }
+  body[data-challenge] .island {
+    min-height: 44px;
+    display: grid;
+    align-content: center;
+  }
+  body[data-challenge] #name {
+    font-size: 16px;
+  }
+  body[data-challenge] #mission button {
+    padding: 0 4px;
+  }
+}

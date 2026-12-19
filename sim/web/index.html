@@ -85,7 +85,7 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 .card{top:auto;bottom:12px;transform:translateX(-50%);padding:14px;max-height:calc(100dvh - 244px)}
 .card h2{font-size:25px}
 .card p{margin:6px 0;font-size:13px}
-#intro .keys,#intro p:last-of-type,.game:has(#intro:not([hidden])) :is(.runs,.meter,.hud){display:none}
+#intro .keys,#intro p:last-of-type,:host(:not([data-challenge])) .game:has(#intro:not([hidden])) :is(.runs,.meter,.hud){display:none}
 #intro #go{height:44px}
 #intro .eyebrow{font-size:10px;margin-bottom:3px}
 
@@ -111,6 +111,32 @@ kbd{font:800 13px system-ui;padding:5px 8px;background:var(--foam);border-radius
 #intro .keys,#intro p:last-of-type{display:none}
 .card h2{font-size:22px}
 .runs,.meter{display:none}
+}
+/* The challenge starts on movement. Keep the lane clear between the controls. */
+:host([data-challenge]) :is(.mast,.mast .wrap,.mast nav){display:contents}
+:host([data-challenge]) :is(.brand,.gamedesk,.runs,.meter,#intro,#gear,.track,.pins,#next2,#watch3d){display:none}
+:host([data-challenge]) :is(#map,#restart,.hud){position:fixed;top:max(10px,env(safe-area-inset-top));padding:0 11px;border-radius:13px;min-height:44px;background:#103654ed;color:white;display:flex;align-items:center}
+:host([data-challenge]) #map{left:10px}
+:host([data-challenge]) #restart{right:10px}
+:host([data-challenge]) .hud{right:auto;bottom:auto;left:50%;transform:translateX(-50%);max-width:calc(100vw - 196px);width:auto}
+:host([data-challenge]) #rival{font-size:13px;max-width:125px;line-height:1.2}
+:host([data-challenge]) .pad{padding:0;bottom:max(16px,env(safe-area-inset-bottom))}
+:host([data-challenge]) .game:has(#result[hidden]) .pad{display:flex}
+:host([data-challenge]) .game:has(#intro:not([hidden])) #padL:before{content:"Push up to sprint";position:absolute;bottom:calc(100% + 6px);background:#103654ed;color:white;border-radius:10px;font:700 12px system-ui;padding:5px 10px;white-space:nowrap}
+:host([data-challenge]) #result{bottom:12px;left:50%;transform:translateX(-50%);width:min(94vw,375px);max-height:calc(100dvh - 80px);padding:15px}
+:host([data-challenge]) #result .stats{margin-top:8px;padding:7px}
+@media(max-width:410px){
+  :host([data-challenge]) .clock{flex-direction:column;gap:0;padding:3px 0}
+  :host([data-challenge]) #rival{font-size:11px;text-align:center}
+  :host([data-challenge]) #time{font-size:20px;line-height:1.1}
+}
+@media(max-height:390px){
+  :host([data-challenge]) #stick{width:75px}
+  :host([data-challenge]) .pad #jump{width:61px;height:61px}
+  :host([data-challenge]) .pad #skate{width:52px;height:52px}
+}
+@media(pointer:fine) and (min-width:520px){
+  :host([data-challenge]) .game:has(#intro:not([hidden])) #padL:before{content:"WASD · Shift to sprint · Space to jump · B for skates"}
 }
 </style>
 </head>

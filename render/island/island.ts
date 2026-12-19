@@ -422,21 +422,32 @@ const mapEye = new T.Vector3(),
 const focus = new T.Vector3(),
   destination = new T.Vector3(),
   shift = new T.Vector3()
-function poolHeight() {
+function compactCard() {
+  return document.body.dataset.challenge && canvas.clientHeight <= 600
+}
+function mapFocus() {
+  if (snow) {
+    const center = summit.clone()
+    if (compactCard()) center.z += 1.6
+    return center
+  }
+  if (compactCard()) return new T.Vector3(0, -1, 0)
   // The site can reserve more room for the course card and dock on short screens.
-  return (
+  const height =
     Number(getComputedStyle(canvas).getPropertyValue('--pool-focus')) || (camera.aspect < 0.95 ? 3.85 : 2.56)
-  )
+  return new T.Vector3(0, height, 0)
 }
 function overview() {
   const portrait = camera.aspect < 0.95
+  const card = compactCard()
   const direction = snow
     ? new T.Vector3(-0.12, 1.38, 1)
-    : new T.Vector3(portrait ? -0.32 : -0.07, portrait ? 0.31 : 0.205, 1)
-  const distance = snow ? Math.max(24.3, 28.4 / camera.aspect) : Math.max(12.4, 14 / camera.aspect)
+    : new T.Vector3(portrait ? -0.32 : -0.07, card ? 0.73 : portrait ? 0.31 : 0.205, 1)
+  const distance = snow
+    ? Math.max(24.3, 28.4 / camera.aspect) * (card ? 1.22 : 1)
+    : Math.max(12.4, 14 / camera.aspect)
   orbit.maxDistance = Math.max(24, distance * 1.5)
-  mapCenter.copy(snow ? summit : origin)
-  if (!snow) mapCenter.y = poolHeight()
+  mapCenter.copy(mapFocus())
   destination.copy(mapCenter)
   mapEye.copy(direction.normalize().multiplyScalar(distance)).add(mapCenter)
 }
@@ -485,7 +496,7 @@ function choose(i: number) {
   history.replaceState(null, '', '?' + params + location.hash)
   if (mode === 'map') {
     const target = active.point(r.course.finish_x / 2)
-    const center = snow ? summit.clone() : new T.Vector3(0, poolHeight(), 0)
+    const center = mapFocus()
     destination
       .set(target.x, target.z, -target.y)
       .lerp(center, T.MathUtils.smoothstep(orbit.getDistance(), 3, snow ? 16 : 10))
@@ -497,12 +508,14 @@ export const selectedGate = () => index
 let driver: (() => Replay) | undefined
 let player: ReturnType<typeof buildLane> | undefined
 let currentRun: Replay | undefined
+let ghost: { replay: Replay; bodies: T.Object3D[] } | undefined
 function removePlayer() {
   if (!player) return
   root.remove(player.group)
   clear(player.group)
   active.group.visible = true
   player = undefined
+  ghost = undefined
   currentRun = undefined
 }
 function changeLane(run: Replay) {
@@ -521,11 +534,18 @@ function changeLane(run: Replay) {
   view.value = 'Chase'
   fly('drive', mode !== 'map')
 }
-export function drive(read: () => Replay) {
+export function drive(read: () => Replay, rival?: Replay) {
   if (mode === 'map') rememberMap()
   tour = false
   driver = read
-  changeLane(read())
+  const run = read()
+  if (rival && courseKey(run.course) !== courseKey(rival.course)) throw Error('Ghost course mismatch')
+  changeLane(run)
+  if (rival) {
+    const bodies = makeDuck({ ...rival.ducks[0], color: 'purple', ghost: true })
+    player!.group.add(...bodies)
+    ghost = { replay: rival, bodies }
+  }
 }
 export function leaveCourse() {
   driver = undefined
@@ -565,12 +585,10 @@ function follow() {
     progress = local.x
     const phone = camera.aspect < 0.9
     const rise = local.y - currentRun.course.deck.top_z - 0.12
-    eye.set(
-      local.x - (phone ? 1.16 : 0.92),
-      rise + (phone ? 0.75 : 0.57),
-      local.z * 0.7 + (phone ? 0.045 : 0.19),
-    )
-    look.set(local.x + (phone ? 0.19 : 0.36), rise + (phone ? 0.12 : 0.165), local.z * 0.5)
+    // Keep the course straight ahead even when the duck sways or turns.
+    const center = local.z * 0.65
+    eye.set(local.x - (phone ? 1.16 : 0.92), rise + (phone ? 0.75 : 0.57), center)
+    look.set(local.x + (phone ? 0.19 : 0.36), rise + (phone ? 0.12 : 0.165), center)
     for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
     return
   }
@@ -970,7 +988,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (i < 0 && mode === 'map' && !snow && ray.intersectObject(peak.mountain).length) return void travel()
   if (i >= 0) mode === 'free' ? watch(i) : choose(i)
 })
-activate(initialSnow, Number(params.get('course')) - 1)
+const featured = poolRuns.findIndex((r) => r.course.name === document.body.dataset.challenge)
+activate(initialSnow, params.has('course') ? Number(params.get('course')) - 1 : featured)
 reset()
 audio.load(active.run)
 let fence: WebGLSync | null = null
@@ -1093,7 +1112,12 @@ function tick(now: number) {
     const shown = showingReplay ? t.run : (t.feed ?? t.run)
     if (selected && player && currentRun) {
       const opacity = T.MathUtils.smoothstep(camera.position.y - t.offset.y, 1.35, 2.1)
-      drawLane(player, currentRun, currentRun.frames.t.at(-1)!, opacity)
+      const time = currentRun.frames.t.at(-1)!
+      drawLane(player, currentRun, time, opacity)
+      if (ghost) {
+        const frames = ghost.replay.frames
+        pose(ghost.bodies, frames.ducks[0], bracket(frames.t, time))
+      }
       continue
     }
     // Fade the start arch before the chase camera crosses it. Restore it from above.

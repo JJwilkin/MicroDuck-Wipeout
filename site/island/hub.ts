@@ -9,8 +9,13 @@ import { leaders, breakdown } from './rankings'
 
 const panel = $('driver')
 const driveButton = $<HTMLButtonElement>('drive')
+const challenge = document.body.dataset.challenge
+if (challenge) {
+  panel.dataset.challenge = challenge
+  driveButton.textContent = 'Play'
+}
 const train = $<HTMLButtonElement>('train')
-$('go').firstChild!.textContent = 'Watch duck '
+$('go').firstChild!.textContent = challenge ? 'Watch' : 'Watch duck '
 train.disabled = driveButton.disabled = false
 const copyButton = $<HTMLButtonElement>('copyPrompt')
 $('prompt').textContent = prompt
@@ -19,7 +24,7 @@ const board = $<HTMLDialogElement>('board')
 const scores = $('scores')
 scores.setAttribute('aria-label', 'Leaderboard')
 scores.querySelector('span')!.textContent = 'Leaderboard'
-scores.append(element('span', 'Ranks'))
+scores.append(element('span', challenge ? 'Leaders' : 'Ranks'))
 $('worldTab').after(scores)
 const heading = board.querySelector('h2')!
 heading.textContent = 'Leaderboard'
@@ -47,8 +52,10 @@ function layoutDock() {
   more.hidden = !compact.matches
   train.classList.toggle('onMap', !compact.matches)
   $('trainingTab').querySelector('span')!.textContent = compact.matches ? 'Training progress' : 'Training'
-  if (compact.matches) extra.append(...tools, driveButton, train)
-  else {
+  if (compact.matches) {
+    extra.append(...tools, driveButton, train)
+    if (challenge) $('mission').append(driveButton)
+  } else {
     more.before(...tools)
     $('mission').append(driveButton)
     $('tools').append(train)
@@ -312,17 +319,35 @@ async function startDrive(course?: string) {
       replay.onclick = navigate
     }
     const path = new URL('../play/app.js', location.href).href
-    const [{ game }] = await Promise.all([import(/* @vite-ignore */ path), prepareTrails()])
+    const [{ game }, ghost] = await Promise.all([
+      import(/* @vite-ignore */ path),
+      challenge
+        ? import('../../astra/fixtures/training/island-skater/drill-sweeper-d3-c11.replay.json').then(
+            (m) => m.default,
+          )
+        : undefined,
+      prepareTrails(),
+    ])
     if (document.body.dataset.mode === 'flight' || board.open || workspace.open || duckPicker.open) return
     if (course === '') {
       try {
         course = localStorage.getItem('splash-course') || undefined
       } catch {}
     }
-    game.show(course || gates[selectedGate()].id, course && !gates.some((t) => t.id === course) ? [] : gates)
+    const name = course || gates[selectedGate()].id
+    const rival = ghost?.course.name === name ? ghost : undefined
+    const show = () =>
+      game.show(name, gates.some((t) => t.id === name) ? gates : [], rival?.results[0].finish_time_s)
+    show()
     // Play only lists drills, random courses and gauntlets. Offer the mountain
     // route for custom courses and keep the simulator in charge of Next and retry.
     const hud = panel.shadowRoot!
+    if (challenge) {
+      const retry = hud.getElementById('restart') ?? element('button', 'Retry')
+      retry.id = 'restart'
+      retry.onclick = show
+      hud.append(retry)
+    }
     const picker = hud.querySelector<HTMLSelectElement>('#course')!
     let mountain = hud.querySelector<HTMLSelectElement>('#mountainCourse')
     if (!mountain) {
@@ -340,7 +365,7 @@ async function startDrive(course?: string) {
         current = replay.course.name
         picker.hidden = snow
         mountain.hidden = !snow
-        hud.getElementById('map')!.textContent = snow ? '← Snow Peak' : '← Island map'
+        hud.getElementById('map')!.textContent = challenge ? '← World' : snow ? '← Snow Peak' : '← Island map'
         if (snow) {
           mountain.replaceChildren(...gates.map((t) => new Option(t.name, t.id)))
           mountain.value = current
@@ -351,13 +376,13 @@ async function startDrive(course?: string) {
       if (snow && hud.getElementById('verdict')!.textContent === 'Splash!')
         hud.getElementById('verdict')!.textContent = 'Drop!'
       return replay
-    })
+    }, rival)
   } catch (err) {
     $('detail').textContent = 'Could not load driving controls. Reload to try again.'
     console.error(err)
   } finally {
     driveButton.disabled = false
-    driveButton.textContent = 'Play course'
+    driveButton.textContent = challenge ? 'Play' : 'Play course'
   }
 }
 driveButton.onclick = () => startDrive()

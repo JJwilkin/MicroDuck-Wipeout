@@ -10,6 +10,7 @@ const panel = document.getElementById('driver')
 const $ = (id) => panel.shadowRoot.getElementById(id)
 const challenge = panel.hasAttribute('data-challenge')
 const RIVAL = 'dodge-v2'
+let ghostTime
 const SAMPLE_EVERY = 5, STEP = 1 / CONTROL_HZ
 const TRACK_COLORS = {
   flat: '#f7c531', steps: '#e2553f', ramp: '#e2553f', rubble: '#8c8377', slick: '#bfeaff',
@@ -154,6 +155,7 @@ function load(i) {
   index = (i + courses.length) % courses.length
   const course = courses[index]
   resetInput()
+  if (course.name !== panel.dataset.challenge) ghostTime = undefined
   if (!challenge) try { localStorage.setItem('splash-course', course.name) } catch {}
   sim?.dispose()
   sim = new DuckSim(mujoco, duck, duck.policies, course, scenes[course.name], { skates })
@@ -173,6 +175,7 @@ function load(i) {
   const [outcome, time, progress] = course.bot ?? []
   $('rival').textContent = !outcome ? '' : outcome === 'finished'
     ? `${RIVAL} finished in ${time.toFixed(1)} s` : `${RIVAL} got ${Math.round(progress * 100)}% of the way`
+  if (ghostTime) $('rival').textContent = 'Ghost · ' + ghostTime.toFixed(2) + ' s'
   $('botpin').style.left = 100 * (progress ?? 0) + '%'
   $('botpin').hidden = !outcome
   const what = course.segments.filter((s) => s.type !== 'flat').map((s) => NAMES[s.type])
@@ -320,7 +323,7 @@ function finish() {
   $('recorded').textContent = ''
   $('watch3d').hidden = true
   $('verdict').textContent = { finished: 'Finished!', splashed: 'Splash!', fell: 'Fell over', timed_out: 'Out of time' }[score.outcome]
-  $('rTime').textContent = (score.finish_time_s ?? score.duration_s).toFixed(1) + ' s'
+  $('rTime').textContent = (score.finish_time_s ?? score.duration_s).toFixed(challenge ? 2 : 1) + ' s'
   $('rPoints').textContent = Math.round(score.points)
   $('rCleared').textContent = `${score.obstacles_cleared}/${score.obstacles_total}`
   $('versus').textContent = beat === null ? '' : beat
@@ -334,7 +337,14 @@ function finish() {
     build: { body: 'stock', pilot: 'human', skills: row.policies },
   }, score) ?? null
   $('replay').hidden = !lastReplay
-  if (challenge) return
+  if (challenge) {
+    if (ghostTime) {
+      $('versus').textContent = 'Ghost · ' + ghostTime.toFixed(2) + ' s'
+      if (score.finished) $('verdict').textContent = score.finish_time_s < ghostTime ? 'You win!' :
+        score.finish_time_s === ghostTime ? 'Dead heat!' : 'Ghost wins'
+    }
+    return
+  }
   if (score.duration_s < 1) { $('recorded').textContent = 'Too short to record.'; return }
   keepForWatchPage(course, score, lastReplay)
   runs.push(row)
@@ -455,7 +465,7 @@ function draw(dt) {
     }
     const pose = sim.pose()
     const shown = phase === 'ready' ? 0 : run.sealed ? run.score.duration_s : pose.t
-    $('time').textContent = shown.toFixed(1)
+    $('time').textContent = shown.toFixed(challenge ? 2 : 1)
     $('mepin').style.left = 100 * Math.max(0, Math.min(1, pose.x / sim.course.finish_x)) + '%'
     const q = data.xquat, b = sim.trunk
     const upright = 1 - 2 * (q[4 * b + 1] ** 2 + q[4 * b + 2] ** 2)
@@ -464,7 +474,7 @@ function draw(dt) {
 }
 
 function advance(dt) {
-  if (phase === 'ready' && DRIVE.some((c) => held.has(c))) start()
+  if (phase === 'ready' && ((challenge && (pointer !== null || taps.size)) || DRIVE.some((c) => held.has(c)))) start()
   if (phase === 'run') {
     carry = Math.min(carry + Math.min(dt, 0.1) * speed, 0.2)
     while (carry >= STEP && phase === 'run') {
@@ -523,7 +533,8 @@ $('speed').onclick = () => {
 
 export const game = {
   get frame() { return frame },
-  show(name, gates) {
+  show(name, gates, target) {
+    ghostTime = target
     resetInput()
     route = gates
     fillPicker()
