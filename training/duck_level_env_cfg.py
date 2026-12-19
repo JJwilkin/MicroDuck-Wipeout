@@ -33,7 +33,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 import torch
-from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg, mdp
+from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
 from mjlab.managers import CurriculumTermCfg, EventTermCfg, RewardTermCfg, TerminationTermCfg
 from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.terrains.terrain_generator import (
@@ -79,6 +79,9 @@ FORWARD_SPEED_WEIGHT = 4.0
 PROGRESS_WEIGHT = 2.0
 FINISH_BONUS = 20.0
 STEP_ACROSS_M = 0.02
+STALL_S = 2.5
+WATER_COST = 10.0
+STOPPED_COST = 20.0
 #: Kinds of segment that only move in the game; here they are plain deck.
 MOVING = ("sweeper", "swing_ball", "pusher", "turntable")
 
@@ -183,6 +186,7 @@ def _state(env: ManagerBasedRlEnv) -> dict[str, torch.Tensor]:
             "gain": torch.zeros(n, device=device),
             "finished": torch.zeros(n, dtype=torch.bool, device=device),
             "splashed": torch.zeros(n, dtype=torch.bool, device=device),
+            "idle_steps": torch.zeros(n, dtype=torch.long, device=device),
             "last_step": torch.tensor(-1),
         }
     return env._level
@@ -217,6 +221,7 @@ def _update(env: ManagerBasedRlEnv) -> dict[str, torch.Tensor]:
     ahead = torch.minimum(x, finish_x)
     state["gain"] = torch.clamp(ahead - state["best_x"], min=0.0)
     state["best_x"] = torch.maximum(state["best_x"], ahead)
+    state["idle_steps"] = torch.where(state["gain"] > 0.0, 0, state["idle_steps"] + 1)
     state["last_step"] = torch.tensor(step)
     return state
 
@@ -230,6 +235,7 @@ def start_run(env: ManagerBasedRlEnv, env_ids: torch.Tensor) -> None:
     state["speed"][env_ids] = low + (high - low) * torch.rand(len(env_ids), device=env.device)
     state["best_x"][env_ids] = SPAWN_X_M
     state["gain"][env_ids] = 0.0
+    state["idle_steps"][env_ids] = 0
 
 
 def course_progress(env: ManagerBasedRlEnv) -> torch.Tensor:
@@ -251,6 +257,19 @@ def forward_speed_to_command(env: ManagerBasedRlEnv, command_name: str = "twist"
 
 def in_water(env: ManagerBasedRlEnv) -> torch.Tensor:
     return _update(env)["splashed"]
+
+
+def stalled(env: ManagerBasedRlEnv) -> torch.Tensor:
+    """No new ground for ``STALL_S``: standing, sitting and lying all end the attempt."""
+    return _update(env)["idle_steps"] * env.step_dt > STALL_S
+
+
+def ended_early(env: ManagerBasedRlEnv) -> torch.Tensor:
+    """What an attempt that did not finish costs, once: the water least, a fall or a stall most."""
+    state = _update(env)
+    over = env.termination_manager.terminated & ~state["finished"]
+    cost = torch.where(state["splashed"], WATER_COST, STOPPED_COST)
+    return over.float() * cost / env.step_dt
 
 
 def at_finish(env: ManagerBasedRlEnv) -> torch.Tensor:
@@ -303,11 +322,14 @@ def make_duck_level_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         cfg.events.pop(name, None)
     for name in ("prone_init_prob", "topple_push_range"):
         cfg.curriculum.pop(name, None)
-    # Velstand also stops ending episodes on a fall after a while, to train getting up. Here that
-    # let the first run settle into lying on the deck, which paid more than a hard course. A fall
-    # stays the end of the episode, and ending early costs what finishing pays.
-    cfg.curriculum.pop("fell_over_disable", None)
-    cfg.rewards["ended_early"] = RewardTermCfg(func=mdp.is_terminated, weight=-FINISH_BONUS)
+    # Velstand stops ending episodes on a fall after a while and starts paying for getting up.
+    # On a course that made sitting down the best-paid thing to do: two runs learned the steps,
+    # then sat. Here a fall always ends the attempt, so does going nowhere, and both cost more
+    # than the water, so that trying is never the worst choice.
+    for name in ("fell_over_disable", "fallen_tax_weight", "recovery_success_weight", "com_upward_weight"):
+        cfg.curriculum.pop(name, None)
+    cfg.terminations["stalled"] = TerminationTermCfg(func=stalled)
+    cfg.rewards["ended_early"] = RewardTermCfg(func=ended_early, weight=-1.0)
 
     cfg.rewards["track_linear_velocity"].params["std"] = TRACKING_STD
     cfg.rewards["forward_speed"] = RewardTermCfg(func=forward_speed_to_command, weight=FORWARD_SPEED_WEIGHT)
