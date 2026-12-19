@@ -1,0 +1,196 @@
+[
+ {
+  "name": "skate-flat",
+  "title": "Flat ice",
+  "difficulty": 1,
+  "seed": 0,
+  "segments": [
+   {
+    "type": "gap",
+    "length": 0.02,
+    "size": 0.15,
+    "count": 0,
+    "rate": 0.0
+   },
+   {
+    "type": "flat",
+    "length": 0.4,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   },
+   {
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    },
+    "type": "flat",
+    "length": 1.6,
+    "size": 0.0
+   },
+   {
+    "type": "flat",
+    "length": 0.6,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   }
+  ],
+  "time_limit_s": 40.0,
+  "finish_x": 2.97,
+  "kind": "custom"
+ },
+ {
+  "name": "skate-descent-8",
+  "title": "Gentle descent",
+  "difficulty": 1,
+  "seed": 0,
+  "segments": [
+   {
+    "type": "gap",
+    "length": 0.02,
+    "size": 0.15,
+    "count": 0,
+    "rate": 0.0
+   },
+   {
+    "type": "flat",
+    "length": 0.4,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   },
+   {
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    },
+    "type": "slope",
+    "length": 1.0,
+    "size": -0.08,
+    "walls": 0.03
+   },
+   {
+    "type": "flat",
+    "length": 0.6,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   }
+  ],
+  "time_limit_s": 40.0,
+  "finish_x": 2.37,
+  "kind": "custom"
+ },
+ {
+  "name": "skate-descent-15",
+  "title": "Steep descent",
+  "difficulty": 1,
+  "seed": 0,
+  "segments": [
+   {
+    "type": "gap",
+    "length": 0.02,
+    "size": 0.15,
+    "count": 0,
+    "rate": 0.0
+   },
+   {
+    "type": "flat",
+    "length": 0.4,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   },
+   {
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    },
+    "type": "slope",
+    "length": 0.8,
+    "size": -0.15,
+    "walls": 0.03
+   },
+   {
+    "type": "flat",
+    "length": 0.6,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   }
+  ],
+  "time_limit_s": 40.0,
+  "finish_x": 2.17,
+  "kind": "custom"
+ },
+ {
+  "name": "skate-bank",
+  "title": "Banked ice",
+  "difficulty": 1,
+  "seed": 0,
+  "segments": [
+   {
+    "type": "gap",
+    "length": 0.02,
+    "size": 0.15,
+    "count": 0,
+    "rate": 0.0
+   },
+   {
+    "type": "flat",
+    "length": 0.4,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   },
+   {
+    "count": 0,
+    "rate": 0.08,
+    "surface": {
+     "friction": 0.06
+    },
+    "type": "slick",
+    "length": 0.9,
+    "size": 0.06
+   },
+   {
+    "type": "flat",
+    "length": 0.6,
+    "size": 0.0,
+    "count": 0,
+    "rate": 0.0,
+    "surface": {
+     "friction": 0.06
+    }
+   }
+  ],
+  "time_limit_s": 40.0,
+  "finish_x": 2.27,
+  "kind": "custom"
+ }
+]

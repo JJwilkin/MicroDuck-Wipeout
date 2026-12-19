@@ -75,8 +75,11 @@ forward and holds a sideways tilt on ice. Blades up, the soles touch as usual. T
 Rolling drag is about 1% of the load on ice, so a duck with its blades down speeds up on any
 icy downhill and coasts on the flat; on rock and deck the wheels barely roll. Like a real
 skater, it cannot walk forward on free wheels: it moves by pushing sideways off an edge or by
-rolling downhill. The stock skills were trained without skates and lose their balance once the
-duck is rolling, so riding the ice needs joints trained on skates (`drives: "joints"`). Results
+rolling downhill. The walking skills were trained without skates and lose their balance once
+the duck is rolling, so with the blades down a `skills` duck's `walk` and `trail` are driven by
+the stock `skate` skill instead (`policies/skate-run1-r499.onnx`, trained on wheels on icy
+flats, descents and banks; it follows the command like the walkers). `jump` stays the stock
+jump. A `joints` duck drives its own joints either way. Results
 show a `blades` event each time they change and the body `skates`.
 
 ## Checks before racing
