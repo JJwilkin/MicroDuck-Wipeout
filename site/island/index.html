@@ -20,7 +20,7 @@
       <button aria-label="Close duck picker">×</button>
     </form>
   </div>
-  <p>Switch all eight lanes and follow your duck across worlds. Practice runs are unranked.</p>
+  <p>Your pick runs on all eight lanes. Practice runs are unranked.</p>
   <div id="duckTabs" role="group" aria-label="Duck source">
     <button data-list="pilots" aria-pressed="true">Pilots</button>
     <button data-list="top" aria-pressed="false">Top ducks</button>
@@ -85,32 +85,27 @@
 </nav>
 <dialog id="workspace" aria-labelledby="panelTitle">
   <div class="top">
-    <button id="returnPanel"></button>
+    <button id="returnPanel">← Back</button>
     <h2 id="panelTitle"></h2>
-    <button id="returnWorld" aria-label="Back to world">Back to world ×</button>
+    <button id="returnWorld" aria-label="Back to world" title="Back to world">×</button>
   </div>
 </dialog>
 <section id="competition">
   <div id="registration">
-    <small>Hugging Face competition</small>
-    <h2>Race your own duck</h2>
     <div class="shortcuts">
       <a href="../train.html">Training guide</a>
       <a href="../training.html">Training progress</a>
     </div>
     <details id="training">
-      <summary>Train a duck with a coding agent</summary>
-      <p>
-        Paste this prompt into your agent. It will train a pilot locally and publish the model to your
-        account.
-      </p>
+      <summary>Train with a coding agent</summary>
+      <p>Copy this prompt to train locally and publish your model on Hugging Face.</p>
       <pre id="prompt"></pre>
       <button id="copyPrompt">Copy prompt</button>
     </details>
-    <p>Already trained a duck? Enter its public Hugging Face model link to race.</p>
+    <label for="duckRepo">Enter a public Hugging Face model</label>
     <form id="enter">
       <input id="duckRepo" aria-label="Your duck on Hugging Face" required placeholder="you/your-duck" />
-      <button class="gold">Race it</button>
+      <button class="gold">Enter race</button>
     </form>
     <p id="enterStatus" role="status"></p>
   </div>
@@ -122,7 +117,9 @@
           <path d="m11 9 5 3-5 3Z" fill="currentColor" /></svg
         >Replay Studio</a
       >
-      <a href="../tracker.html">Live tracker →</a>
+      <a href="../tracker.html"
+        ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5" /></svg>Live tracker</a
+      >
     </div>
     <h2 id="seasonTitle">Duck standings</h2>
     <p id="seasonNote" role="status">Loading scores…</p>

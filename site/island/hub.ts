@@ -105,7 +105,8 @@ function showTool(url: URL, direct = false) {
   const id = tab?.id ?? (url.pathname.endsWith('/train.html') ? 'trainingTab' : 'scores')
   const back = $('returnPanel')
   back.hidden = direct || (!board.open && !duckPicker.open && !driving())
-  back.textContent = '← ' + (duckPicker.open ? 'Ducks' : board.open ? heading.textContent : 'Your run')
+  back.title = 'Back to ' + (duckPicker.open ? 'ducks' : board.open ? heading.textContent : 'your run')
+  back.setAttribute('aria-label', back.title)
   if (direct) {
     duckPicker.close()
     board.close()
@@ -126,8 +127,8 @@ function showTool(url: URL, direct = false) {
     frame.onload = () => {
       const doc = frame.contentDocument
       if (!doc) return
-      doc.querySelectorAll<HTMLElement>('.mast, .studioIntro').forEach((el) => (el.hidden = true))
-      frame.title = doc.title.split(' · ')[0]
+      doc.body.classList.add('embedded')
+      frame.title = url.pathname.endsWith('/train.html') ? 'Training guide' : doc.title.split(' · ')[0]
       if (!frame.hidden) title.textContent = frame.title
       doc.addEventListener('click', navigate)
       doc.addEventListener('keydown', (e) => {
@@ -201,9 +202,8 @@ async function refresh() {
   $('rules').hidden = !season.overall
   $('seasonNote').textContent =
     season.season.courses +
-    ' hidden courses · ' +
-    (season.overall ? 'Completion, speed and stability.' : 'Ranked by average points.') +
-    ' Live practice is unranked.'
+    ' courses · ' +
+    (season.overall ? 'Finishes, speed and stability' : 'Average points')
   const open = new Set(
     Array.from(board.querySelectorAll<HTMLElement>('.comparison[open]'), (el) => el.dataset.duck),
   )
@@ -216,13 +216,14 @@ async function refresh() {
       if (open.has(duck.id)) details.setAttribute('open', '')
       row.append(totals, details)
     }
+    const actions = element('div', '', 'raceActions')
     const run = duck.best_run ?? duck.worst_run
     const practice = !driving() && duck.status === 'scored' && liveChoice(duck, sample)
     if (run && isReplay(run.replay)) {
       const replay = element('a', duck.best_run ? '▶ Best run' : '▶ Replay')
       replay.href = '../?run=' + encodeURIComponent(run.replay)
       replay.setAttribute('aria-label', 'Replay Studio · ' + duck.name)
-      row.append(replay)
+      actions.append(replay)
     }
     if (practice) {
       const button = element('button', 'Try live')
@@ -231,8 +232,9 @@ async function refresh() {
         board.close()
         tryLive(practice)
       }
-      row.append(button)
+      actions.append(button)
     }
+    if (actions.childElementCount) row.append(actions)
     return row
   })
   $('entries').replaceChildren(...rows)
@@ -303,7 +305,6 @@ async function startDrive(course?: string) {
       mountain = document.createElement('select')
       mountain.id = 'mountainCourse'
       mountain.setAttribute('aria-label', 'Snow Peak course')
-      mountain.style.cssText = 'max-width:min(330px,30vw);font-size:16px'
       picker.after(mountain)
       mountain.onchange = () => game.show(mountain!.value, gates)
     }
