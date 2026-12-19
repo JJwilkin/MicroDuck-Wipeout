@@ -1,5 +1,6 @@
 // Local exhibition runs only. No scores, saved runs or network submissions.
 // Send v1 Replay headers once per attempt and only new samples after that.
+import { pilot } from './island-pilot.js'
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
 import { ReplayRecorder } from './replay.js'
@@ -7,14 +8,18 @@ import { ReplayRecorder } from './replay.js'
 const json = async (url) => (await fetch(url)).json()
 const period = 1000 / CONTROL_HZ
 
-function lane(sim, index) {
-  let recorder, end, sent, speed
+function lane(sim, index, model, network) {
+  let recorder, end, sent, drive
   function reset() {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
     sim.reset(0, 0, 0, seed)
-    speed = [0.35, 0.5, 0.65, 0.8][seed % 4]
+    drive = pilot(sim, model.kind, [0.35, 0.5, 0.65, 0.8][seed % 4], network)
     recorder = new ReplayRecorder(sim, { seed })
-    const run = recorder.replay({ id: 'local-' + seed, label: 'Trail' })
+    const run = recorder.replay({
+      id: 'local-' + seed,
+      label: model.name,
+      color: model.color,
+    })
     delete run.results
     delete run.frames.skill
     delete run.frames.command
@@ -23,14 +28,11 @@ function lane(sim, index) {
     sent = recorder.events.length
   }
   reset()
-  return () => {
+  return async () => {
     if (sim.t >= end) return reset()
-    const p = sim.pose()
-    // Follow the centreline using the same trail policy as the keyboard game.
-    const turn = Math.max(-0.8, Math.min(0.8, -2 * p.yaw - 3 * p.y))
     const done = Number.isFinite(end)
-    const command = done ? [0, 0, 0] : [speed, 0, turn]
-    sim.use(done ? 'walk' : 'trail')
+    if (done) sim.use('walk')
+    const command = done ? [0, 0, 0] : await drive(sim)
     sim.setCommand(...command)
     sim.step()
     recorder.step(command, done)
@@ -47,31 +49,39 @@ function lane(sim, index) {
   }
 }
 
-self.onmessage = async ({ data: names }) => {
+self.onmessage = async ({ data: { names, model } }) => {
   let paused = false
   self.onmessage = ({ data }) => {
     paused = data === 'pause'
   }
   try {
-    const [engine, duck, courses, scenes] = await Promise.all([
+    const [engine, duck, courses, scenes, network] = await Promise.all([
       loadMujoco(),
       json(new URL('./duck.json', import.meta.url)),
       json(new URL('./courses.json', import.meta.url)),
       json(new URL('./scenes.json', import.meta.url)),
+      model.kind === 'network'
+        ? import('../../render/island/onnx.js').then((m) => m.loadNetwork(model))
+        : null,
     ])
     installRobot(engine, duck)
     const steps = names.map((name, index) => {
       const course = courses.find((c) => c.name === name)
-      return lane(new DuckSim(engine, duck, duck.policies, course, scenes[name]), index)
+      return lane(new DuckSim(engine, duck, duck.policies, course, scenes[name]), index, model, network)
     })
     let next = performance.now()
-    function tick() {
+    async function tick() {
       if (paused) {
         next = performance.now()
         setTimeout(tick, 200)
         return
       }
-      for (const step of steps) step()
+      try {
+        for (const step of steps) await step()
+      } catch (error) {
+        postMessage({ error: String(error) })
+        return
+      }
       next = Math.max(next + period, performance.now() - period)
       setTimeout(tick, Math.max(0, next - performance.now()))
     }

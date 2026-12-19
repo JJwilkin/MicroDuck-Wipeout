@@ -307,3 +307,241 @@ body:has(#loading:not([hidden])) :is(#drive, #train, #competition) {
     padding: 0 10px;
   }
 }
+
+/* Duck switcher stays available from the island overview and spectator cameras. */
+#swapDuck {
+  display: none;
+  position: fixed;
+  left: 2%;
+  top: calc(var(--top) + 65px);
+  align-items: center;
+  background: #fffefa;
+  box-shadow: var(--shadow);
+  text-align: left;
+  padding: 6px 14px 6px 8px;
+  gap: 10px;
+  border-radius: 17px;
+}
+body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:enabled {
+  display: flex;
+}
+#swapDuck img,
+.duckChoice img {
+  width: 40px;
+  height: 46px;
+  object-fit: contain;
+}
+#swapDuck small,
+#picker .pickerHead small {
+  display: block;
+  color: var(--teal);
+  font: 800 10px/1.4 system-ui;
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+}
+#activeDuck {
+  display: block;
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font:
+    22px/1.1 Lilita,
+    system-ui;
+}
+#swapDuck svg {
+  width: 18px;
+  color: var(--teal);
+}
+#picker {
+  color: var(--navy);
+  background: #fffefa;
+  margin: auto auto auto 2%;
+  width: min(390px, 96vw);
+  padding: 19px;
+  border: 0;
+  border-radius: 24px;
+  max-height: 92dvh;
+  box-shadow: 0 14px 64px #072e4b50;
+  overscroll-behavior: contain;
+}
+#picker::backdrop {
+  background: #08294645;
+}
+.pickerHead,
+#duckTabs,
+#tryModel,
+.duckChoice,
+.duckChoice button,
+#recent div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#picker h2 {
+  font:
+    30px/1.1 Lilita,
+    system-ui;
+  margin: 0;
+}
+.pickerHead button {
+  font-size: 24px;
+}
+#picker p,
+#recent {
+  font: 600 13px/1.45 system-ui;
+  color: #446379;
+  margin: 10px 0 14px;
+}
+#duckTabs {
+  padding: 4px;
+  gap: 2px;
+  background: #eaf4f7;
+  border-radius: 15px;
+}
+#duckTabs button {
+  flex: 1;
+  padding: 0 4px;
+  font-size: 13px;
+}
+#duckTabs [aria-pressed='true'] {
+  background: var(--navy);
+  color: white;
+}
+#duckList {
+  margin: 8px 0;
+}
+.duckChoice {
+  border-bottom: 1px solid #d4e7eb;
+}
+.duckChoice button {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 10px 4px;
+  background: transparent;
+  white-space: normal;
+  text-align: left;
+}
+.duckChoice button[aria-current='true'],
+.duckChoice button:hover:enabled {
+  background: var(--mint);
+}
+.duckChoice button:disabled {
+  cursor: default;
+}
+.duckChoice img {
+  border-radius: 12px;
+  background: #ecf8fa;
+  padding: 3px;
+}
+.duckChoice span,
+#recent span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.duckChoice strong {
+  font:
+    20px/1.15 Lilita,
+    system-ui;
+}
+.duckChoice small {
+  display: block;
+  color: #42607a;
+  font: 600 12px/1.35 system-ui;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.duckChoice b {
+  margin-left: auto;
+  padding: 10px;
+  color: var(--teal);
+}
+.duckChoice a {
+  color: var(--teal);
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 14px 0;
+}
+#myDuck {
+  margin-top: 14px;
+}
+#modelRepo {
+  width: 0;
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid #92beca;
+  border-radius: 12px;
+  padding: 0 10px;
+  font-size: 16px;
+  cursor: text;
+}
+#pickFiles {
+  width: 100%;
+  margin-top: 10px;
+}
+#picker #pickStatus:not(:empty) {
+  background: #fff4cb;
+  color: var(--navy);
+  padding: 10px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+#pickStatus:empty {
+  display: none;
+}
+#attempts summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: 14px;
+}
+#recent div {
+  padding: 7px 0;
+}
+#recent b {
+  white-space: nowrap;
+  color: var(--teal);
+}
+@media (min-width: 761px) and (min-height: 541px) {
+  #lighting {
+    top: calc(var(--top) + 134px);
+  }
+}
+@media (max-width: 760px), (max-height: 540px) {
+  #picker {
+    margin: auto;
+    padding: 14px;
+  }
+  #swapDuck {
+    left: 12px;
+    top: 82px;
+    padding: 4px 10px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+  #swapDuck img {
+    width: 29px;
+    height: 36px;
+  }
+  #activeDuck {
+    font-size: 17px;
+    max-width: 110px;
+  }
+  #swapDuck small {
+    font-size: 9px;
+  }
+  #swapDuck svg {
+    width: 15px;
+  }
+}
+@media (max-width: 445px) {
+  body[data-mode='map'] #swapDuck {
+    left: auto;
+    right: 12px;
+  }
+}
+@media (max-height: 540px) {
+  body[data-world='snow-peak'][data-mode='map'] #swapDuck {
+    top: 136px;
+  }
+}

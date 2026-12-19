@@ -4,6 +4,7 @@ import { entry, loadSeason } from '../season'
 import { bindEntry } from '../arena'
 import prompt from '../../starter/PROMPT.md?raw'
 import controls from '../../sim/web/index.html?raw'
+import './picker'
 
 const panel = $('driver')
 const driveButton = $<HTMLButtonElement>('drive')

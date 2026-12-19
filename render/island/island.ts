@@ -122,7 +122,7 @@ function buildLane(run: Replay, i: number, title: string) {
   const runner = new T.Group()
   runner.add(...ducks)
   group.add(runner)
-  return { group, obstacles, ducks, runner, built, fx: effects(group, pack) }
+  return { group, obstacles, ducks, runner, color: run.ducks[0].color, built, fx: effects(group, pack) }
 }
 
 function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number, opacity: number) {
@@ -130,6 +130,13 @@ function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number,
     at = bracket(f.t, time)
   pose(lane.obstacles, f.obstacles, at)
   lane.built.supports.forEach((fn) => fn())
+  // Live and recorded ducks share a lane. Restore the right skin in either direction.
+  if (lane.color !== run.ducks[0].color) {
+    clear(lane.runner)
+    lane.ducks = makeDuck(run.ducks[0])
+    lane.runner.add(...lane.ducks)
+    lane.color = run.ducks[0].color
+  }
   pose(lane.ducks, f.ducks[0], at)
   lane.built.animate?.(time, 0, 'island', opacity)
   lane.fx([run], time, 1)
@@ -226,18 +233,42 @@ const courseKey = ({
     ]),
   ])
 
+export type LiveDuck = {
+  kind: 'trail' | 'straight' | 'dodger' | 'network'
+  name: string
+  color: string
+  repo?: string
+  manifest?: unknown
+  weights?: ArrayBuffer
+}
+export const trail: LiveDuck = { kind: 'trail', name: 'Trail', color: 'yellow' }
+export let liveDuck = trail
+export const liveEvents = new EventTarget()
 let demo = false
 let races: Worker | undefined
-function localRaces() {
+let startup: number | undefined
+const isOutcome = (e: { type: string }) => ['finish', 'splash', 'fall', 'timeout'].includes(e.type)
+export function localRaces(model = liveDuck) {
+  liveDuck = model
+  clearTimeout(startup)
   races?.terminate()
   demo = false
-  for (const t of tracks) t.feed = undefined
+  for (const t of tracks) {
+    t.feed = undefined
+    t.time = t.heat = 0
+  }
   $('world').textContent = worldLabel() + ' · Starting races'
   const worker = new Worker(new URL('../../sim/web/island-worker.js', import.meta.url), { type: 'module' })
   races = worker
+  liveEvents.dispatchEvent(new Event('loading'))
   const fallback = (reason: string) => {
+    if (worker !== races) return
+    clearTimeout(startup)
     console.warn('Local races unavailable', reason)
     worker.terminate()
+    races = undefined
+    liveEvents.dispatchEvent(new CustomEvent('failed', { detail: reason }))
+    if (model !== trail) return localRaces(trail)
     demo = true
     for (const t of tracks) t.feed = undefined
     $('world').textContent = worldLabel() + ' · Recorded demo'
@@ -245,6 +276,7 @@ function localRaces() {
   }
   worker.onerror = (e) => fallback(e.message)
   worker.onmessage = ({ data }: { data: { index: number; run?: Replay; frame?: Frame; error?: string } }) => {
+    if (worker !== races) return
     if (data.error) return fallback(data.error)
     const { index: i, run, frame } = data,
       t = tracks[i]
@@ -268,13 +300,23 @@ function localRaces() {
     } else if (frame && t.feed) {
       try {
         appendFrame(t.feed, frame)
+        if (i === tracks.length - 1 && t.heat === 1 && t.feed.frames.t.length === 2) {
+          clearTimeout(startup)
+          liveEvents.dispatchEvent(new Event('ready'))
+        }
+        if (frame.events?.length) {
+          const event = frame.events.find(isOutcome)
+          if (event && event === t.feed.events.find(isOutcome))
+            liveEvents.dispatchEvent(new CustomEvent('outcome', { detail: { course: t.name, event } }))
+        }
       } catch (error) {
         return fallback(String(error))
       }
       t.received = performance.now()
     }
   }
-  worker.postMessage(tracks.map((t) => t.run.course.name))
+  startup = window.setTimeout(() => fallback('The model took too long to start.'), 30000)
+  worker.postMessage({ names: tracks.map((t) => t.run.course.name), model })
 }
 const route = poolTracks.slice(1).map((next, i) => {
   const a = poolTracks[i].point(poolTracks[i].run.course.finish_x + 0.39),
@@ -324,7 +366,7 @@ let mode = 'map'
 let resetAt = -Infinity
 const resetEye = new T.Vector3(),
   resetFocus = new T.Vector3()
-const free = freeCamera(camera, canvas, () => mode === 'free' && !board.open)
+const free = freeCamera(camera, canvas, () => mode === 'free' && !document.querySelector('dialog[open]'))
 function rememberMap() {
   mapEye.copy(camera.position)
   mapCenter.copy(orbit.target)
@@ -731,13 +773,6 @@ function renderBoard() {
       row.setAttribute('aria-label', [t.name, label, r.outcome, r.points + ' points'].join(', '))
       row.onclick = () => {
         if (t.run !== run) {
-          for (const m of t.ducks) {
-            m.geometry.dispose()
-            m.material.dispose()
-          }
-          t.runner.clear()
-          t.ducks = makeDuck(run.ducks[0])
-          t.runner.add(...t.ducks)
           t.run = run
           t.label = label
           t.end = run.frames.t.at(-1)!
@@ -861,6 +896,7 @@ for (const key of ['plus', 'minus'])
     orbit.update()
   }
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return
   if (player) {
     if (e.key === 'Escape' && mode === 'drive') leaveCourse()
     return
@@ -931,9 +967,7 @@ function tick(now: number) {
     if ($('world').textContent !== title) $('world').textContent = title
   }
   if (mode === 'follow' || mode === 'free') {
-    const event = active.feed?.events.find(
-      (e) => e.t <= active.time && ['finish', 'fall', 'splash', 'timeout'].includes(e.type),
-    )
+    const event = active.feed?.events.find((e) => e.t <= active.time && isOutcome(e))
     const label = event
       ? (
           { finish: 'Finish', fall: 'Fall', splash: snow ? 'Drop' : 'Splash', timeout: 'Time up' } as Record<
