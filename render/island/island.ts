@@ -10,6 +10,7 @@ import { loadDuck } from '../duck'
 import { soundtrack } from '../sound'
 import type { Replay, Frame } from '../types'
 import world from '../../worlds/pool-party/world.json'
+import { snowPeak } from './peak'
 import { resort } from './resort'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
@@ -54,7 +55,8 @@ const scene = new T.Scene(),
 const root = new T.Group()
 root.rotation.x = -Math.PI / 2
 scene.background = new T.Color('#a9e4fc')
-scene.fog = new T.Fog('#b9e6f9', 17, 28)
+const haze = new T.Fog('#a9e4fc', 17, 28)
+scene.fog = haze
 const sun = new T.DirectionalLight('#fff3dd', world.lighting.sun)
 sun.position.set(-4, 8, 4)
 sun.castShadow = true
@@ -62,7 +64,8 @@ sun.shadow.mapSize.set(2048, 2048)
 Object.assign(sun.shadow.camera, { left: -7, right: 7, bottom: -7, top: 7, near: 0.2, far: 21 })
 sun.shadow.normalBias = 0.002
 sun.shadow.bias = -0.00018
-scene.add(root, sun, new T.HemisphereLight(0xfffcf8, 0xffe9ce, world.lighting.fill))
+const fill = new T.HemisphereLight(0xfffcf8, 0xffe9ce, world.lighting.fill)
+scene.add(root, sun, sun.target, fill)
 const orbit = new OrbitControls(camera, canvas)
 orbit.minPolarAngle = 0.08
 orbit.maxPolarAngle = 1.39
@@ -245,6 +248,24 @@ const route = tracks.slice(1).map((next, i) => {
   return [a, ...via.map(([x, y]) => new T.Vector3(x, y, 0)), b]
 })
 const water = resort(root, route, !software)
+const peak = snowPeak(root)
+const summit = peak.mountain.localToWorld(new T.Vector3(0, 0, 1.24))
+function lighting(night: boolean) {
+  $('day').setAttribute('aria-pressed', String(!night))
+  $('night').setAttribute('aria-pressed', String(night))
+  scene.background = new T.Color(night ? 0x232f61 : 0xa9e4fc)
+  haze.color.copy(scene.background)
+  sun.color.set(night ? 0x9aaaff : 0xfff3dd)
+  sun.intensity = night ? 1.35 : world.lighting.sun
+  fill.color.set(night ? 0xb2a6ee : 0xfffcf8)
+  fill.groundColor.set(night ? 0x443366 : 0xffe9ce)
+  fill.intensity = night ? 1.32 : world.lighting.fill
+  peak.lamps.visible = night
+  peak.windows.emissive.set(night ? 0xff9118 : 0)
+  peak.windows.emissiveIntensity = night ? 2 : 0
+}
+$('night').onclick = () => lighting(true)
+$('day').onclick = () => lighting(false)
 let index = 0,
   active = tracks[0],
   elapsed = 0,
@@ -294,10 +315,10 @@ const focus = new T.Vector3(),
   shift = new T.Vector3()
 function reset() {
   const portrait = camera.aspect < 0.95
-  const direction = portrait ? new T.Vector3(-0.87, 1.18, 0.08) : new T.Vector3(-0.18, 1.05, 1)
-  const distance = portrait ? Math.max(14.1, 7.85 / camera.aspect) : Math.max(9.98, 14.8 / camera.aspect)
+  const direction = portrait ? new T.Vector3(-0.87, 1.18, 0.08) : new T.Vector3(-0.32, 0.72, 1.27)
+  const distance = portrait ? Math.max(14.1, 7.85 / camera.aspect) : Math.max(11.5, 15.6 / camera.aspect)
   orbit.maxDistance = Math.max(18, distance * 1.5)
-  destination.set(portrait ? -0.55 : 0, 0, 0)
+  destination.set(portrait ? -0.55 : 0, portrait ? 0 : 0.82, 0)
   orbit.target.copy(destination)
   camera.position.copy(direction.normalize().multiplyScalar(distance)).add(destination)
   orbit.update()
@@ -311,6 +332,11 @@ function resize() {
   camera.aspect = w / h
   camera.updateProjectionMatrix()
   if (mode === 'map') reset()
+  if (mode === 'peak') {
+    orbit.maxDistance = Math.max(orbit.maxDistance, peakDistance() * 1.3)
+    camera.position.sub(summit).setLength(peakDistance()).add(summit)
+    orbit.update()
+  }
 }
 new ResizeObserver(resize).observe(canvas)
 resize()
@@ -346,6 +372,7 @@ function choose(i: number) {
       .set(target.x, 0, -target.y)
       .multiplyScalar(T.MathUtils.clamp(1 - orbit.getDistance() / 9, 0.025, 1))
     if (camera.aspect < 0.95) destination.x -= 0.55
+    else destination.y = 0.82 * T.MathUtils.smoothstep(orbit.getDistance(), 5, 10)
   }
 }
 // Gameplay is hosted by the site. Only the read-only Replay crosses into this scene.
@@ -394,7 +421,10 @@ function setMode(next: string) {
   $('lock').textContent = mode === 'free' ? 'Follow duck' : 'Free camera'
   camera.near = mode === 'free' ? 0.018 : 0.38
   camera.updateProjectionMatrix()
-  orbit.enabled = mode === 'map'
+  orbit.enabled = mode === 'map' || mode === 'peak'
+  orbit.minDistance = mode === 'peak' ? 4.9 : 2.25
+  orbit.maxPolarAngle = mode === 'peak' ? 1.18 : 1.39
+  $('back').textContent = mode === 'peak' ? '← Pool Party' : '← Map'
   $('result').hidden = mode !== 'result'
 }
 function play(on: boolean) {
@@ -441,18 +471,19 @@ function follow() {
   }
   for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
 }
+type Destination = 'map' | 'follow' | 'run' | 'drive' | 'peak'
 let flight:
   | {
       from: T.Vector3
       target: T.Vector3
       start: number
       duration: number
-      to: 'map' | 'follow' | 'run' | 'drive'
+      to: Destination
       lift: number
     }
   | undefined
-function fly(to: 'map' | 'follow' | 'run' | 'drive', transfer = false) {
-  const target = mode === 'map' ? orbit.target.clone() : focus.clone()
+function fly(to: Destination, transfer = false) {
+  const target = orbit.enabled ? orbit.target.clone() : focus.clone()
   const from = camera.position.clone().sub(target)
   flight = {
     from,
@@ -465,13 +496,19 @@ function fly(to: 'map' | 'follow' | 'run' | 'drive', transfer = false) {
   setMode('flight')
   play(false)
 }
+function peakDistance() {
+  return Math.max(canvas.clientHeight < 540 ? 11 : 9.3, 10 / camera.aspect)
+}
 function move(now: number) {
   if (!flight) return
   const { from, target, start, duration, to, lift } = flight
   const back = to === 'map'
   const u = duration ? T.MathUtils.clamp((now - start) / duration, 0, 1) : 1
   const k = u * u * u * (10 + u * (-15 + u * 6))
-  follow()
+  if (to === 'peak') {
+    look.copy(summit)
+    eye.set(-0.32, 0.42, 1).normalize().multiplyScalar(peakDistance()).add(look)
+  } else if (!back) follow()
   focus.lerpVectors(target, back ? mapCenter : look, k)
   const a = new T.Spherical().setFromVector3(from)
   const b = new T.Spherical().setFromVector3((back ? mapEye : eye).clone().sub(back ? mapCenter : look))
@@ -485,11 +522,18 @@ function move(now: number) {
     .add(focus)
   camera.position.y += lift * Math.sin(k * Math.PI)
   camera.lookAt(focus)
+  if (to === 'peak' || back) {
+    // Move the shadow camera and mist with the trip so neither snaps on arrival.
+    const approach = to === 'peak' ? k : 1 - k
+    sun.target.position.copy(summit).multiplyScalar(approach)
+    sun.position.set(-4, 8, 4).add(sun.target.position)
+    haze.near = T.MathUtils.lerp(17, camera.position.distanceTo(summit) + 2, approach)
+  }
   if (u === 1) {
     flight = undefined
-    if (back) {
-      orbit.target.copy(mapCenter)
-      setMode('map')
+    if (back || to === 'peak') {
+      orbit.target.copy(back ? mapCenter : summit)
+      setMode(to)
       orbit.update()
     } else {
       setMode(to)
@@ -505,7 +549,19 @@ function start(i = index) {
   audio.load(active.run)
   fly('run', transfer)
 }
+function visitPeak() {
+  if (mode !== 'map') return
+  rememberMap()
+  params.set('world', 'snow-peak')
+  history.replaceState(null, '', '?' + params)
+  fly('peak', true)
+}
 function home() {
+  if (params.get('world') === 'snow-peak') {
+    params.delete('world')
+    history.replaceState(null, '', '?' + params)
+    lighting(false)
+  }
   tour = false
   fly('map')
 }
@@ -680,7 +736,9 @@ $('sound').onclick = async () => {
 seek.oninput = () => {
   elapsed = +seek.value
 }
-$('home').onclick = reset
+$('home').onclick = $('islandHome').onclick = reset
+$('visitPeak').onclick = visitPeak
+$<HTMLButtonElement>('visitPeak').disabled = false
 for (const key of ['plus', 'minus'])
   $(key).onclick = () => {
     camera.position
@@ -721,6 +779,7 @@ canvas.addEventListener('pointerup', (e) => {
     new T.Vector2((2 * e.clientX) / canvas.clientWidth - 1, 1 - (2 * e.clientY) / canvas.clientHeight),
     camera,
   )
+  if (mode === 'map' && ray.intersectObject(peak.mountain).length) return visitPeak()
   const point = ray.ray.intersectPlane(new T.Plane(axis, -0.03), new T.Vector3())
   if (!point) return
   const i = tracks.findIndex((t) => {
@@ -731,6 +790,7 @@ canvas.addEventListener('pointerup', (e) => {
 })
 choose(tracks[Number(params.get('course')) - 1] ? Number(params.get('course')) - 1 : 0)
 audio.load(active.run)
+if (params.get('world') === 'snow-peak' && !params.has('drive') && location.hash !== '#ducks') visitPeak()
 let fence: WebGLSync | null = null
 let last = performance.now(),
   clock = 0,
@@ -746,7 +806,7 @@ function tick(now: number) {
     return
   }
   const dt = Math.min(0.1, interval / 1000)
-  if (!reduced.matches || mode !== 'map') clock += dt
+  if (!reduced.matches || (mode !== 'map' && mode !== 'peak')) clock += dt
   water.value = clock
   for (const [i, t] of tracks.entries()) {
     if (t.feed) {
@@ -790,6 +850,8 @@ function tick(now: number) {
     camera.position.add(shift)
     orbit.update()
     pins()
+  } else if (mode === 'peak') {
+    orbit.update()
   } else if (mode === 'free') {
     free.update(dt)
     camera.getWorldDirection(focus).add(camera.position)
@@ -832,6 +894,9 @@ function tick(now: number) {
     slowFrames = 0
   }
   submitted = now
+  peak.update(clock)
+  if (mode === 'peak') haze.near = orbit.getDistance() + 2
+  haze.far = haze.near + 11
   const replay = mode === 'run' || mode === 'result' || flight?.to === 'run'
   for (const t of tracks) {
     const selected = t === active

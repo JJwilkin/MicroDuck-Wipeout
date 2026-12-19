@@ -23,11 +23,6 @@ export default {
             .replace('"./island.css"', '"../../render/island/island.css"')
             .replace('<script type="module" src="./island.ts"></script>', html)
             .replace('"../design/', '"../../render/design/')
-            .replace(
-              '<div class="logo">',
-              '<a href="../?watch" aria-label="Watch replays" class="logo" style="pointer-events:auto;text-decoration:none">',
-            )
-            .replace('</div>\n      <button id="back"', '</a>\n      <button id="back"')
         },
       },
     },

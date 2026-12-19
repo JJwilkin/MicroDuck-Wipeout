@@ -661,3 +661,87 @@ body[data-mode='flight'] :is(#status, #sound) {
     font-size: 17px;
   }
 }
+
+#islandHome {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  text-align: left;
+}
+#visitPeak {
+  position: fixed;
+  top: calc(var(--top) + 65px);
+  right: 2%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #fffef9;
+  box-shadow: var(--shadow);
+  font:
+    22px/1.05 Lilita,
+    system-ui;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 17px;
+}
+#visitPeak svg {
+  width: 38px;
+  height: 38px;
+}
+#visitPeak small,
+#lighting small {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+body:not([data-mode='peak']) #preview,
+body[data-mode='peak'] :is(#tools, #status, #controls) {
+  display: none;
+}
+#preview {
+  font-size: 13px;
+  padding: 16px 20px;
+}
+#lighting {
+  display: flex;
+  background: #eaf4f7;
+  padding: 4px;
+  border-radius: 15px;
+}
+#lighting button {
+  min-height: 54px;
+}
+#lighting [aria-pressed='true'] {
+  background: var(--navy);
+  color: white;
+}
+#lighting [aria-pressed='true'] small {
+  color: var(--yellow);
+}
+@media (max-width: 760px) {
+  #visitPeak {
+    top: auto;
+    right: 12px;
+    bottom: calc(var(--bottom) + 152px);
+    font-size: 19px;
+    padding: 7px 12px;
+  }
+  #preview {
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
+    padding: 14px;
+  }
+}
+@media (max-height: 540px) {
+  #visitPeak {
+    top: 72px;
+    bottom: auto;
+    right: 12px;
+    padding: 5px 10px;
+    font-size: 17px;
+  }
+  #preview {
+    flex-direction: row;
+    padding: 8px;
+  }
+}

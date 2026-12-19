@@ -18,7 +18,9 @@ For the full site, run `tools/build_site.sh` from the repository root and serve 
 
 For the standalone spectator view, open `/island/` on the dev server. Each track runs a separate unranked time trial on this device. The simulation worker in `sim/web/island-worker.js` streams new poses and events from MuJoCo. Each attempt starts with a fresh seed. Races continue in the worker while the tab is hidden or the leaderboard is open. The island skips drawing in both cases. On sustained slow frames it reduces resolution and disables shadows. Software WebGL starts at half resolution with simplified duck meshes, animated water without reflections, and no shadows. If the worker fails, **Recorded demo** identifies the fallback.
 
-Drag to orbit the map. Pick a gate and **Follow duck** to join a run in progress. The arrows switch tracks. Use `/island/?course=8` to select the finale. Reduced motion skips flights.
+Drag to orbit the map. Pick a gate and **Follow duck** to join a run in progress. The arrows switch tracks. Use `/island/?course=8` to select the finale. The logo resets the map. The full site keeps Cup replays under **Leaderboard**. Reduced motion skips flights.
+
+**Snow Peak** opens a 3D preview of World 02. Select the gondola button or the mountain, or open `/island/?world=snow-peak`. Drag to orbit and switch between Bluebird Club by day and Lantern Vale at night. **← Pool Party** or Escape returns to your selected course. Racing here awaits Snow Peak course recordings.
 
 **Free camera** or **F** releases the camera. Drag to look, use **WASD** to fly, **Q/E** to descend or rise, and **Shift** to move faster. On touchscreens use the stick and height buttons. Select a deck or press **F** to follow again. **Escape** returns to the map.
 

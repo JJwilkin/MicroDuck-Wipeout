@@ -17,10 +17,10 @@
       <div id="pins" aria-label="Course locations"></div>
     </main>
     <header>
-      <div class="logo">
+      <button class="logo" id="islandHome" aria-label="Reset Pool Party Island view">
         <img src="../design/pilot-0.webp" alt="" />
-        <div>MicroDuck<b>Wipeout</b></div>
-      </div>
+        <span>MicroDuck<b>Wipeout</b></span>
+      </button>
       <button id="back" class="onRun">← Map</button>
       <div class="island"><small id="world">World 01 · Starting races</small>Pool Party Island</div>
       <div id="tools">
@@ -40,6 +40,26 @@
         </button>
       </div>
     </header>
+    <button class="onMap" id="visitPeak" disabled>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M2 12 38 3M20 8v9" />
+        <rect x="5" y="15" width="30" height="22" rx="7" fill="#fa503d" />
+        <path d="M7 28v-6q0-4 4-4h18q4 0 4 4v6Z" fill="#b5edff" />
+        <path d="M20 18v10" />
+      </svg>
+      <span><small>World 02 · Preview</small>Snow Peak</span> →
+    </button>
+    <section class="panel" id="preview" aria-label="Snow Peak lighting">
+      <div>
+        <small>World 02 · Preview</small>
+        <h2>Snow Peak</h2>
+        Drag to orbit · Racing coming soon
+      </div>
+      <div id="lighting">
+        <button id="day" aria-pressed="true"><small>Day</small>Bluebird Club</button>
+        <button id="night" aria-pressed="false"><small>Night</small>Lantern Vale</button>
+      </div>
+    </section>
     <div id="navigation" class="onMap">
       <button id="plus" aria-label="Zoom in">+</button>
       <button id="minus" aria-label="Zoom out">−</button>
