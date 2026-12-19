@@ -44,6 +44,35 @@ def _load_pollen_runtime():
 _runtime = None
 
 
+@contextlib.contextmanager
+def quiet_runtime():
+    """Build Pollen runtime objects without their prints and with one-thread ONNX sessions.
+
+    Pollen's runtime opens each policy with onnxruntime's defaults: a thread pool as wide as
+    the machine, per session. These networks are tiny, so the pools only cost time, and a
+    process that builds many simulators (training, the race server) never gets their memory
+    back. Inside this block a session opened without options gets one thread.
+    """
+    import onnxruntime as ort
+
+    original = ort.InferenceSession
+
+    class OneThread(original):
+        def __init__(self, path, sess_options=None, **kwargs):
+            if sess_options is None:
+                sess_options = ort.SessionOptions()
+                sess_options.intra_op_num_threads = 1
+                sess_options.inter_op_num_threads = 1
+            super().__init__(path, sess_options, **kwargs)
+
+    ort.InferenceSession = OneThread
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            yield
+    finally:
+        ort.InferenceSession = original
+
+
 def runtime():
     global _runtime
     if _runtime is None:
@@ -107,7 +136,7 @@ class DuckSim:
         cwd = os.getcwd()
         os.chdir(POLLEN_RL_DIR)
         try:
-            with contextlib.redirect_stdout(io.StringIO()):
+            with quiet_runtime():
                 bam_model = rt.load_bam_model(rt.BAM_KP_FW, vin, 0.0)
                 self.model, self.data, self.bam_ctrl, _ = rt.load_mujoco_with_bam(
                     scene_xml or BACKLASH_SCENE,
