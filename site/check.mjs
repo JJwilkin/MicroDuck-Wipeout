@@ -93,6 +93,18 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'Reset Pool Party Island view' }).click()
   const islandURL = page.url()
+  const pinSkills = () =>
+    page.locator('#pins > .pin').evaluateAll((pins) => pins.map((pin) => pin.querySelector('svg')?.dataset.skill))
+  assert.deepEqual(await pinSkills(), [
+    'Balance',
+    'Climb',
+    'Timing',
+    'Dodge',
+    'Balance',
+    'Dodge',
+    'Jump',
+    'Skate',
+  ])
   // Start a real local network and keep it in control on the next world's lanes.
   await page.click('#swapDuck')
   await page.click('[data-list="mine"]')
@@ -120,6 +132,16 @@ try {
     ],
   )
   await page.click('#prev')
+  assert.deepEqual(
+    {
+      pins: await pinSkills(),
+      summit: await page.locator('#number span').allTextContents(),
+    },
+    {
+      pins: ['Climb', 'Balance', 'Climb', 'Skate', 'Balance', 'Skate', 'Jump', 'Skate'],
+      summit: ['Skate', 'Jump'],
+    },
+  )
   await page.click('#go')
   await page.waitForSelector('body[data-mode=follow]')
   // Inspect a recording without replacing a live follow camera or its local model.
