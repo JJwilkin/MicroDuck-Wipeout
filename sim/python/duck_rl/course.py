@@ -595,7 +595,7 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
     contact = ""
     if skates:
         from duck_rl.skates import skate_pairs
-        contact = skate_pairs(geoms)
+        contact = f"    {skate_pairs(geoms)}\n"
     # Water under the whole course, wherever its bends take it.
     track = Track(course.to_dict())
     ends = [track.at(x)[:2] for x in np.linspace(-0.2, course.deck_length, 64)]
@@ -625,8 +625,7 @@ def build_scene_xml(course: Course, robot_xml: Path, out_path: Path,
         {chr(10).join("        " + g for g in geoms)}
         {chr(10).join("        " + b for b in bodies)}
     </worldbody>
-    {contact}
-</mujoco>
+{contact}</mujoco>
 """)
     return out_path
 
