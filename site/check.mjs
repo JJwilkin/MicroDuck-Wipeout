@@ -101,9 +101,10 @@ try {
     'starter/examples/course-pilot/duck.onnx',
   ])
   await page.waitForSelector('#picker', { state: 'hidden', timeout: 60000 })
+  await page.locator('body[data-mode=follow] #back').click()
   await page.click('#visitPeak')
   await page.getByText('World 02 · Live local races', { exact: true }).waitFor({ timeout: 90000 })
-  await page.getByRole('button', { name: 'Build duck Course Pilot', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Switch pilot Course Pilot', exact: true }).waitFor()
   assert.deepEqual(await page.locator('#world, #worldName, #activeDuck').allTextContents(), [
     'World 02 · Live local races',
     'Snow Peak',
@@ -342,6 +343,19 @@ try {
   await card.route('https://jjwilkin-microduck-wipeout-arena.hf.space/**', (route) => route.abort())
   await card.goto(url + 'challenge.html?play=1')
   const island = await card.locator('#ocean').elementHandle()
+  // The card opens on a race, and choosing a ranked duck stays on that course.
+  await card.locator('body[data-mode=follow] #swapDuck').tap()
+  await card.getByRole('button', { name: 'Watch #2 Dodger v2', exact: true }).tap()
+  await card.locator('#picker').waitFor({ state: 'hidden', timeout: 60000 })
+  assert.deepEqual(
+    await card.evaluate(() => [
+      document.body.dataset.mode,
+      document.getElementById('activeDuck').textContent,
+      document.getElementById('watching').textContent,
+    ]),
+    ['follow', 'Dodger v2', '03 · The Sweeper'],
+  )
+  await card.locator('#back').tap()
   const controls = card.locator('#driver')
   await card.locator('#drive').tap()
   await controls.waitFor({ timeout: 90000 })
@@ -351,6 +365,8 @@ try {
   assert.deepEqual(await card.evaluate(() => window.splashGame.run.jumps), [0.06])
   await controls.locator('#map').tap()
   await card.locator('#swapDuck').tap()
+  await card.locator('[data-list=skills]').tap()
+  await card.locator('#humanPilot').tap()
   await card.selectOption('#skill-trail', '/skills/dash.skill.json')
   await card.selectOption('#skill-jump', 'off')
   await card.locator('#applyBuild').tap()

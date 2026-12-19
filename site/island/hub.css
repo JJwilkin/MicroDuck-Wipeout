@@ -502,8 +502,32 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-body:is([data-mode='follow'], [data-mode='free']) #activeDuck:before {
-  content: 'Pilot · ';
+body:is([data-mode='follow'], [data-mode='free']) #swapDuck {
+  top: var(--top);
+  left: auto;
+  right: 2%;
+  max-width: calc(100vw - 104px);
+}
+body:is([data-mode='follow'], [data-mode='free']) #swapDuck small {
+  max-width: min(55vw, 330px);
+}
+#swapDuck #motorNow {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 11px;
+  color: #446379;
+}
+body:is([data-mode='follow'], [data-mode='free']) #activeDuck {
+  max-width: min(55vw, 330px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#swapDuck > span {
+  min-width: 0;
+}
+#swapDuck svg,
+.duckChoice img {
+  flex: none;
 }
 #activeDuck {
   display: block;
@@ -763,11 +787,12 @@ body:is([data-mode='follow'], [data-mode='free']) #activeDuck:before {
     margin-left: auto;
     flex: none;
   }
-  #swapDuck span {
+  #swapDuck > span {
     min-width: 0;
   }
   #swapDuck strong {
     max-width: 100%;
+    white-space: normal;
   }
   #swapDuck img {
     flex: none;
@@ -1187,7 +1212,7 @@ body:has(#loading:not([hidden])) #dock {
 }
 
 /* Keep Play beside Watch, even in a square card. */
-#mission #go {
+#mission #drive {
   background: var(--navy);
   color: white;
 }

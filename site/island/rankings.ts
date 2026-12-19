@@ -10,7 +10,10 @@ export function standings(season: Season | null) {
   return { ducks, rankings, rank }
 }
 
+// The picker uses the same standings that the island refreshes in the background.
+export let latestSeason: Season | undefined
 export function leaders(season: Season) {
+  latestSeason = season
   const { ducks, rankings, rank } = standings(season)
   $('rankLabel').textContent = season._note
     ? 'Preview ↗'

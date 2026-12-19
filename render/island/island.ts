@@ -147,7 +147,7 @@ function drawLane(lane: ReturnType<typeof buildLane>, run: Replay, time: number,
   }
   pose(lane.ducks, f.ducks[0], at)
   lane.built.animate?.(time, 0, 'island', opacity)
-  lane.fx([run], time, 1)
+  lane.fx([run], time, 1, opacity)
 }
 
 function makeTracks(runs: Replay[]) {
@@ -269,6 +269,7 @@ for (const modal of [board, workspace, picker]) modal?.addEventListener('toggle'
 const isOutcome = (e: { type: string }) => ['finish', 'splash', 'fall', 'timeout'].includes(e.type)
 export function localRaces(model = liveDuck) {
   liveDuck = model
+  currentMotor = ''
   clearTimeout(startup)
   races?.terminate()
   demo = false
@@ -423,6 +424,16 @@ function watch(i = index) {
   choose(i)
   tour = false
   fly('follow', transfer)
+}
+// Open on the selected lane without flying from the map or restarting its race.
+export function followLive() {
+  if (mode === 'map') rememberMap()
+  tour = false
+  flight = undefined
+  resetAt = -Infinity
+  view.value = 'Chase'
+  play(false)
+  setMode('follow')
 }
 function toggleCamera() {
   if (mode === 'free') watch()
@@ -596,13 +607,13 @@ const eye = new T.Vector3(),
 let progress = 0
 function follow() {
   const spectator = mode === 'follow' || flight?.to === 'follow'
-  if (player && currentRun) {
+  const chase = currentRun ?? (spectator ? (active.feed ?? active.run) : undefined)
+  if (chase) {
     // A trailing window smooths the camera only. The latest sample drives every mesh.
-    const frames = currentRun.frames
-    const local = trackingPoint(currentRun, frames.t.at(-1)! - 0.32, 0)
-    progress = local.x
+    const time = currentRun ? chase.frames.t.at(-1)! : active.time
+    const local = trackingPoint(chase, time - 0.32, 0)
     const phone = camera.aspect < 0.9
-    const rise = local.y - currentRun.course.deck.top_z - 0.12
+    const rise = local.y - chase.course.deck.top_z - 0.12
     // Keep the course straight ahead even when the duck sways or turns.
     const center = local.z * 0.65
     eye.set(local.x - (phone ? 1.16 : 0.92), rise + (phone ? 0.75 : 0.57), center)
@@ -610,9 +621,7 @@ function follow() {
     for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
     return
   }
-  const local = spectator
-    ? trackingPoint(active.feed ?? active.run, active.time, 0)
-    : trackingPoint(active.run, elapsed, 0)
+  const local = trackingPoint(active.run, elapsed, 0)
   progress = local.x
   const side = snow ? trails[index][6] : 1
   const offset =
@@ -652,7 +661,17 @@ function fly(to: Destination, transfer = false, travel?: 'day' | 'night') {
     target,
     start: performance.now(),
     travel,
-    duration: reduced.matches ? 0 : travel ? 4600 : to === 'drive' ? 1350 : transfer ? 2300 : 1600,
+    duration: reduced.matches
+      ? 0
+      : travel
+        ? 4600
+        : to === 'follow'
+          ? 650
+          : to === 'drive'
+            ? 1350
+            : transfer
+              ? 2300
+              : 1600,
     to,
     lift,
   }
@@ -1009,6 +1028,7 @@ canvas.addEventListener('pointerup', (e) => {
 const featured = poolRuns.findIndex((r) => r.course.name === document.body.dataset.challenge)
 activate(initialSnow, params.has('course') ? Number(params.get('course')) - 1 : featured)
 reset()
+if (picker && !params.has('drive') && !params.has('map') && !location.hash) followLive()
 audio.load(active.run)
 let fence: WebGLSync | null = null
 let last = performance.now(),
@@ -1031,9 +1051,10 @@ function tick(now: number) {
     if (t.feed) {
       const latest = t.feed.frames.t.at(-1)!
       t.time = Math.max(0, Math.min(latest - 0.04, Math.max(latest - 0.12, t.time + dt)))
-    } else t.time = demo ? (clock + i * 0.91) % t.end : 0
+    } else if (demo) t.time = (clock + i * 0.91) % t.end
+    else if (mode === 'follow' && t === active) t.time = clock % t.end
   }
-  if (mode === 'map' && tracks.every((t) => t.feed)) {
+  if (tracks.every((t) => t.feed)) {
     const title = tracks.every((t) => now - t.received < 1500)
       ? worldLabel() + ' · Live local races'
       : worldLabel() + ' · Waiting for frames'
@@ -1061,7 +1082,7 @@ function tick(now: number) {
         : 'Waiting for frames'
       : demo
         ? 'Recorded demo'
-        : 'Starting races'
+        : 'Replay · Loading live race'
     if ($('source').textContent !== title) $('source').textContent = title
   }
   if (driver && mode === 'drive') {
@@ -1149,7 +1170,8 @@ function tick(now: number) {
       continue
     }
     // Fade the start arch before the chase camera crosses it. Restore it from above.
-    if (selected && (replay || mode === 'follow' || flight?.to === 'follow') && view.value === 'Chase')
+    if (selected && (mode === 'follow' || flight?.to === 'follow')) t.gateOpacity = 0
+    else if (selected && replay && view.value === 'Chase')
       t.gateOpacity = 1 - T.MathUtils.smoothstep(progress, 0.1, 0.23)
     else if (!flight) t.gateOpacity = 1
     const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y - t.offset.y, 1.35, 2.1))
