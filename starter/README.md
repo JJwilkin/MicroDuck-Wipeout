@@ -100,6 +100,9 @@ Other ways in:
   `sim/python/duck_rl/entry.py` is the exact code that feeds your duck in a race, and
   `sim/python/duck_rl/course.py` generates as many new courses as you want to train on.
 
+To train the walking skill itself on the levels with a GPU, see
+[`training/README.md`](../training/README.md).
+
 ### 5. Check and evaluate
 
 ```bash
