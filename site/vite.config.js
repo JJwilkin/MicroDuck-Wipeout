@@ -64,8 +64,6 @@ export default {
             let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
             if (ctx.filename.endsWith('/playground.html'))
               mast = mast.replace('href="playground.html"', 'href="playground.html" aria-current="page"')
-            if (ctx.filename.endsWith('/tracker.html'))
-              mast = mast.replace('href="tracker.html"', 'href="tracker.html" aria-current="page"')
             if (ctx.filename.endsWith('/training.html'))
               mast = mast.replace('href="training.html"', 'href="training.html" aria-current="page"')
             return html.replace('<!-- mast -->', mast)
