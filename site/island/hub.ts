@@ -134,8 +134,7 @@ $('worldTab').onclick = () => {
   if (!driving() && document.body.dataset.mode !== 'map') $('back').click()
 }
 
-// Keep drafts and the current replay when changing tabs. The live tracker
-// polls continuously, so only mount it while the visitor is looking at it.
+// Keep drafts and the current replay when changing tabs.
 function hidePage() {
   const frame = workspace.querySelector<HTMLIFrameElement>('iframe:not([hidden])')
   if (!frame) return
@@ -176,7 +175,7 @@ function showTool(url: URL, direct = false) {
     previous?.remove()
     const frame = element('iframe')
     if (id === 'replays') Object.assign(frame, { islandMedia })
-    if (tab && id !== 'tracker') frame.dataset.keep = id
+    if (tab) frame.dataset.keep = id
     title.textContent = frame.title = 'Loading…'
     frame.onload = () => {
       const doc = frame.contentDocument
@@ -200,8 +199,7 @@ for (const button of pages)
     if (
       workspace.open &&
       workspace.dataset.tab === button.id &&
-      (button.id === 'tracker' ||
-        workspace.querySelector('iframe:not([hidden])')?.getAttribute('data-keep') === button.id)
+      workspace.querySelector('iframe:not([hidden])')?.getAttribute('data-keep') === button.id
     )
       return
     showTool(new URL(button.dataset.page!, location.href), true)
