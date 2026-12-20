@@ -10,12 +10,12 @@ import {
   selectedGate,
 } from '../../render/island/island'
 import { $, copy, manualPlay } from '../shared'
-import { entry, loadSeason, element } from '../season'
+import { badges, loadSeason, element, profile } from '../season'
 import { bindEntry, isReplay } from '../arena'
 import prompt from '../../starter/PROMPT.md?raw'
 import controls from '../../sim/web/index.html?raw'
-import { liveChoice, openPicker } from './picker'
-import { leaders, breakdown } from './rankings'
+import { duckPortrait, liveChoice, openPicker } from './picker'
+import { leaders, breakdown, scoreRow } from './rankings'
 
 const panel = $('driver')
 const driveButton = $<HTMLButtonElement>('drive')
@@ -40,7 +40,7 @@ const heading = board.querySelector('h2')!
 heading.textContent = 'Leaderboard'
 const training = $<HTMLDetailsElement>('training')
 const local = element('details')
-local.append(element('summary', 'Course results · Local replays'), $('benchmark'))
+local.append(element('summary', 'Local replays'), $('benchmark'))
 board.append($('competition'), local)
 heading.id = 'boardTitle'
 board.setAttribute('aria-labelledby', heading.id)
@@ -241,6 +241,7 @@ async function refresh() {
   timer = window.setTimeout(refresh, racing && !season?._note ? 10000 : 60000)
   if (!season) {
     $('podium').textContent = 'Scores unavailable'
+    $('seasonTitle').textContent = ''
     $('seasonNote').textContent = 'The race server is unavailable. Try again shortly.'
     $('entries').replaceChildren()
     $('rules').hidden = true
@@ -249,26 +250,23 @@ async function refresh() {
   const { ducks, rankings } = leaders(season)
   if (!board.open || $('standings').hidden) return
   const sample = !!season._note
+  const count = season.season.courses
   $('seasonTitle').textContent =
-    season.season.name + (sample ? ' · Preview' : season.overall ? ' · Overall ranking' : ' · Season points')
+    season.season.name + (sample ? ' · Preview' : ' · ' + count + (count === 1 ? ' course' : ' courses'))
   $('rules').hidden = !season.overall
-  $('seasonNote').textContent =
-    season.season.courses +
-    ' courses · ' +
-    (season.overall ? 'Finishes, speed and stability' : 'Average points')
-  const open = new Set(
-    Array.from(board.querySelectorAll<HTMLElement>('.comparison[open]'), (el) => el.dataset.duck),
+  $('seasonNote').textContent = season.overall ? 'Score / 100' : 'Points'
+  const previous = new Map(
+    Array.from(board.querySelectorAll<HTMLDetailsElement>('.competitor'), (row) => [row.dataset.duck, row]),
   )
   const rows = ducks.map((duck) => {
-    const row = element('div', '', 'competitor')
     const record = rankings.get(duck.id)
-    row.append(entry(duck, sample, '../', record))
-    if (record && season.overall) {
-      const [totals, details] = breakdown(duck, record, season.overall.courses)
-      if (open.has(duck.id)) details.setAttribute('open', '')
-      row.append(totals, details)
-    }
+    const row = scoreRow(duck, duckPortrait(duck), record)
+    const prior = previous.get(duck.id)
+    row.open = prior?.open ?? false
     const actions = element('div', '', 'raceActions')
+    const link = element('a', 'Profile')
+    link.href = '../' + profile(duck.id)
+    actions.append(link)
     const run = duck.best_run ?? duck.worst_run
     const practice = !driving() && duck.status === 'scored' && liveChoice(duck, sample)
     if (run && isReplay(run.replay)) {
@@ -287,7 +285,16 @@ async function refresh() {
       }
       actions.append(button)
     }
-    if (actions.childElementCount) row.append(actions)
+    row.append(actions)
+    if (record && season.overall) {
+      const [totals, details] = breakdown(duck, record, season.overall.courses)
+      details.open = !!prior?.querySelector('.comparison[open]')
+      row.append(totals, badges(duck), details)
+    } else {
+      if (duck.status === 'scored')
+        row.append(element('p', duck.finished + '/' + duck.progress.total + ' finished'))
+      row.append(badges(duck))
+    }
     return row
   })
   $('entries').replaceChildren(...rows)

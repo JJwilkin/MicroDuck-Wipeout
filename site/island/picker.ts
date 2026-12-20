@@ -40,6 +40,7 @@ const house = (id: string) =>
 // Match the picker portrait to the lane, including the three leading community pilots.
 const raceColor = (duck: Duck) =>
   house(duck.id)?.color ?? ['purple', 'blue', 'yellow'][((duck.rank ?? 1) - 1) % 3]
+export const duckPortrait = (duck: Duck) => portrait(raceColor(duck))
 const local: LiveDuck[] = []
 let pending: AbortController | undefined
 let trying: { model: LiveDuck; file: boolean } | undefined

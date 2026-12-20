@@ -1,5 +1,5 @@
 import { $ } from '../shared'
-import { element, type CourseStats, type Duck, type Ranking, type Season } from '../season'
+import { element, progress, type CourseStats, type Duck, type Ranking, type Season } from '../season'
 
 const seconds = (time: number | null) => (time == null ? '—' : time.toFixed(2) + ' s')
 
@@ -37,6 +37,27 @@ export function leaders(season: Season) {
   return { ducks, rankings }
 }
 
+export function scoreRow(duck: Duck, portrait: string, record?: Ranking) {
+  const row = element('details', '', 'competitor')
+  row.dataset.duck = duck.id
+  const summary = element('summary')
+  const place = String(record?.rank ?? duck.rank ?? '–')
+  const rank = element('b', place)
+  rank.dataset.rank = place
+  const pic = element('img')
+  pic.src = portrait
+  pic.alt = ''
+  const name = element('span')
+  name.append(element('strong', duck.name), element('small', duck.house ? 'House' : '@' + duck.author))
+  const score =
+    duck.status === 'scored'
+      ? element('strong', record ? record.score.toFixed(2) : String(duck.points), 'points')
+      : element('small', progress(duck))
+  summary.append(rank, pic, name, score)
+  row.append(summary)
+  return row
+}
+
 export function breakdown(duck: Duck, record: Ranking, courses: CourseStats[]) {
   const totals = element('dl', '', 'totals')
   for (const [label, value] of [
@@ -50,7 +71,6 @@ export function breakdown(duck: Duck, record: Ranking, courses: CourseStats[]) {
     totals.append(metric)
   }
   const detail = element('details', '', 'comparison')
-  detail.dataset.duck = duck.id
   detail.append(
     element('summary', 'Course results · ' + duck.finished + '/' + record.attempts + ' finished'),
     element(
@@ -64,6 +84,7 @@ export function breakdown(duck: Duck, record: Ranking, courses: CourseStats[]) {
         ' timeouts',
     ),
   )
+  detail.append(element('p', 'Season #' + duck.rank + ' · ' + duck.points + ' pts'))
   if (duck.about) detail.append(element('p', duck.about))
   const table = element('table')
   const count = courses[0].attempts
@@ -87,5 +108,5 @@ export function breakdown(duck: Duck, record: Ranking, courses: CourseStats[]) {
     row.insertCell().textContent = String(course.falls)
   })
   detail.append(table)
-  return [totals, detail]
+  return [totals, detail] as const
 }
