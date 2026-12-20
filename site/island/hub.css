@@ -190,6 +190,10 @@ body[data-mode='flight'] header {
   padding: 8px 16px;
   border-bottom: 1px solid #cfe4e8;
 }
+/* The reel is a dock destination. Keep the back bar for full runs and other tools. */
+#workspace:has(iframe[data-keep='replays']:not([hidden])) .top {
+  display: none;
+}
 #workspace h2 {
   flex: 1;
   text-overflow: ellipsis;

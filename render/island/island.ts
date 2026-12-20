@@ -1060,9 +1060,12 @@ canvas.addEventListener('pointerup', (e) => {
   if (i >= 0) mode === 'free' ? watch(i) : choose(i)
 })
 const featured = poolRuns.findIndex((r) => r.course.name === document.body.dataset.challenge)
-activate(initialSnow, params.has('course') ? Number(params.get('course')) - 1 : featured)
+// choose() writes the current course to the URL. Only follow on explicit race links.
+const courseLink = params.get('course')
+activate(initialSnow, courseLink ? Number(courseLink) - 1 : featured)
 reset()
-if (picker && !params.has('drive') && !params.has('map') && !location.hash) followLive()
+if (picker && (courseLink || featured >= 0) && !params.has('drive') && !params.has('map') && !location.hash)
+  followLive()
 audio.load(active.run)
 let fence: WebGLSync | null = null
 let last = performance.now(),
