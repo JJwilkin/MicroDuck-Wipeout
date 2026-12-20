@@ -194,7 +194,7 @@ try {
   assert.equal(page.url(), islandURL)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Leaderboard' }).click()
-  await page.locator('#entries a').first().waitFor()
+  await page.locator('#entries summary').first().waitFor()
   assert.equal(await page.locator('#seasonTitle').textContent(), 'Season 1 · Preview')
   await page.click('#close')
   // The map, skill labels and comparison must all reflect the arena's separate overall ranking.
@@ -239,6 +239,13 @@ try {
     }),
   )
   await page.click('#leaders')
+  const leader = page.locator('#entries .competitor > summary').first()
+  await leader.getByText('Glider', { exact: true }).waitFor()
+  assert.deepEqual(
+    await page.locator('#entries :is(summary, .totals, .badges, .raceActions):visible').allTextContents(),
+    ['1Glider@' + duck.author + '92.00'],
+  )
+  await leader.click()
   await page.click('.comparison summary')
   assert.deepEqual(
     {

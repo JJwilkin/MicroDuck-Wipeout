@@ -138,6 +138,11 @@
     <p id="enterStatus" role="status"></p>
   </div>
   <div id="standings">
+    <div class="rankHead">
+      <h2 id="seasonTitle"></h2>
+      <span id="seasonNote" role="status">Loading scores…</span>
+    </div>
+    <div id="entries"></div>
     <div class="shortcuts">
       <a href="../?studio" id="studio"
         ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -146,10 +151,8 @@
         >Replay Studio</a
       >
     </div>
-    <h2 id="seasonTitle">Duck standings</h2>
-    <p id="seasonNote" role="status">Loading scores…</p>
     <details id="rules" hidden>
-      <summary>Scoring and duck capabilities</summary>
+      <summary>How scoring works</summary>
       <p>
         Green tags show what a duck senses. Course data reveals the path and upcoming obstacles. A blind duck
         gets only body feedback. A pilot chooses among motor skills. Each skill controls the joints. Direct
@@ -166,7 +169,6 @@
         points use the original scoring system.
       </p>
     </details>
-    <div id="entries"></div>
   </div>
 </section>
 <script type="module" src="./hub.ts"></script>

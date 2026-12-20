@@ -125,14 +125,11 @@ body[data-mode='flight'] header {
   flex-direction: column;
   gap: 20px;
 }
-.shortcuts,
-.competitor {
+.shortcuts {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-}
-.shortcuts {
-  margin: 0 0 14px;
+  margin-bottom: 14px;
 }
 #competition .shortcuts a,
 #competition .raceActions a {
@@ -155,19 +152,43 @@ body[data-mode='flight'] header {
   background: var(--navy);
   color: white;
 }
-.competitor {
-  align-items: center;
-  gap: 8px;
-  padding-block: 12px;
-  border-top: 1px solid #c1e5ec;
+#board .competitor {
+  padding: 0;
+  margin: 0;
 }
-.competitor .entry {
-  width: 100%;
+#board .competitor > summary {
+  display: grid;
+  grid-template-columns: 32px 40px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  list-style: none;
+}
+.competitor > summary::-webkit-details-marker {
+  display: none;
+}
+.competitor > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid #567487;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  justify-self: center;
+}
+.competitor[open] > summary::after {
+  transform: rotate(225deg);
+}
+.competitor > summary:hover {
+  background: #edf8f8;
 }
 .raceActions {
-  margin-left: auto;
   display: flex;
   gap: 6px;
+  margin-bottom: 10px;
+}
+.raceActions > * {
+  flex: 1;
 }
 .competitor button {
   background: var(--yellow);
@@ -305,60 +326,44 @@ body[data-mode='flight'] header {
   color: var(--teal);
   font-size: 14px;
 }
-#competition .entry {
-  display: grid;
-  grid-template-columns: 32px 36px minmax(0, 1fr) auto;
-  gap: 6px;
-  align-items: center;
-  padding: 4px;
-  border-radius: 10px;
-  color: var(--navy);
+.competitor > summary strong {
+  font: 20px/1.1 Lilita;
   overflow-wrap: anywhere;
-  text-decoration: none;
 }
-.entry:hover {
-  background: #fff2bd;
-}
-.entry .points {
-  text-align: right;
+.competitor .points {
   color: var(--teal);
 }
-.entry :not(.badges) > strong {
-  font: 19px Lilita;
-}
-.entry small {
+.competitor > summary small {
   letter-spacing: 0;
   text-transform: none;
+  font-size: 12px;
+  font-weight: 650;
   color: #41627a;
+  overflow-wrap: anywhere;
 }
-.entry .avatar,
-.entry > b {
+.competitor > summary b {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: var(--mint);
-  overflow: hidden;
+  background: #edf5f7;
 }
-.entry [data-rank='1'] {
+.competitor [data-rank='1'] {
   background: var(--yellow);
 }
-.entry .avatar {
-  background: var(--navy);
-  color: white;
+.competitor [data-rank='2'] {
+  background: #c3e4f3;
 }
-.avatar img {
-  width: 100%;
+.competitor [data-rank='3'] {
+  background: #ffb487;
 }
-.pending .avatar {
-  grid-column: 2;
-}
-.entry .badges {
-  grid-column: 3/-1;
+.competitor .badges {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
 }
 .badges > * {
   background: #d7f4ee;
@@ -445,11 +450,20 @@ body[data-mode='flight'] header {
   #mission .gold {
     padding: 0 4px;
   }
-  #competition .entry {
-    grid-template-columns: 26px 32px minmax(0, 1fr) auto;
-    padding: 2px 0;
+  #board .competitor > summary {
+    grid-template-columns: 25px 32px minmax(0, 1fr) auto 14px;
+    gap: 6px;
+    padding: 9px 0;
   }
-  .entry > b {
+  .competitor > summary strong {
+    display: block;
+    font-size: 18px;
+  }
+  .competitor > summary img {
+    width: 32px;
+    height: 38px;
+  }
+  .competitor > summary b {
     width: 25px;
     height: 25px;
   }
@@ -489,6 +503,7 @@ body:is([data-mode='map'], [data-mode='follow'], [data-mode='free']) #swapDuck:e
   display: flex;
 }
 #swapDuck img,
+.competitor img,
 .duckChoice img {
   width: 40px;
   height: 46px;
@@ -1049,6 +1064,7 @@ body:has(#loading:not([hidden])) #dock {
   width: min(96vw, 690px);
 }
 #board #rules,
+#board > details,
 #board .comparison {
   padding: 0;
   margin: 0;
@@ -1056,20 +1072,27 @@ body:has(#loading:not([hidden])) #dock {
   width: 100%;
   font-size: 14px;
 }
-#board .comparison:not([open]) {
-  width: auto;
-  flex: 1 0 max-content;
-}
-
-#competition #seasonNote {
-  margin: 4px 0 0;
+.rankHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #41627a;
   font-size: 13px;
 }
 #seasonTitle {
-  font-size: 22px;
+  font: inherit;
+}
+#seasonNote {
+  padding-right: 28px;
+}
+#standings .shortcuts {
+  margin: 12px 0 0;
 }
 #board .comparison summary,
-#rules summary {
+#rules summary,
+#board > details summary {
   color: var(--teal);
   font-weight: 800;
 }
@@ -1188,25 +1211,13 @@ body:has(#loading:not([hidden])) #dock {
   .comparison :is(th, td) {
     padding: 7px 2px;
   }
-  #competition .entry .badges {
-    grid-column: 1/-1;
+  #seasonNote {
+    padding-right: 20px;
   }
-  .raceActions {
-    width: 100%;
-  }
-  .raceActions > * {
-    flex: 1;
-  }
-  .entry .badges > * {
-    font-size: 10px;
-    padding: 3px 5px;
-  }
-  .entry .badges .observed {
-    padding: 0;
-    font-size: 11px;
-  }
-  .entry .points small {
-    font-size: 10px;
+  #competition .raceActions > :is(a, button) {
+    padding: 0 3px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 }
 @media (max-height: 540px) {

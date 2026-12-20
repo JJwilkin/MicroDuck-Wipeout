@@ -132,25 +132,20 @@ export function progress(d: Duck) {
   return d.status === 'racing' ? 'Racing · ' + d.progress.done + '/' + d.progress.total : d.status
 }
 
-export function entry(d: Duck, sample: boolean, base = '', overall?: Ranking) {
+export function entry(d: Duck, sample: boolean) {
   const link = element('a', '', 'entry')
-  link.href = base + profile(d.id)
+  link.href = profile(d.id)
   const name = element('span')
   name.append(element('strong', d.name), element('small', (d.house ? 'Reference · ' : '') + '@' + d.author))
   const score = element('span', '', 'points')
   if (d.status === 'scored') {
-    const place = String(overall?.rank ?? d.rank)
+    const place = String(d.rank)
     const rank = element('b', place)
     rank.dataset.rank = place
     link.append(rank)
     score.append(
-      element('strong', overall ? overall.score.toFixed(2) + ' / 100' : d.points + ' pts'),
-      element(
-        'small',
-        overall
-          ? 'Season #' + d.rank + ' · ' + d.points + ' pts'
-          : d.finished + '/' + d.progress.total + ' finished',
-      ),
+      element('strong', d.points + ' pts'),
+      element('small', d.finished + '/' + d.progress.total + ' finished'),
     )
   } else {
     link.classList.add('pending')
