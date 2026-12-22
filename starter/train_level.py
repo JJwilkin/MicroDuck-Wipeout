@@ -22,9 +22,10 @@ import json
 import os
 import shutil
 
-# One process per core already; NumPy's own threads would only fight them. Set before NumPy loads.
+# One process per core already; NumPy's own threads would only fight them. Set before NumPy loads,
+# and over what Hugging Face presets in a job (every core).
 for _threads in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
-    os.environ.setdefault(_threads, "1")
+    os.environ[_threads] = "1"
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -479,6 +480,7 @@ def train(args: argparse.Namespace) -> int:
     rng = np.random.default_rng(cfg["seed"])
     gear = tuple(g for g in cfg.get("gear", "").split(",") if g)
     from duck_rl.skills import slots, equip
+    from duck_rl.training_run import cores
     names = slots(dict(version=2, drives="skills", gear=gear, skills=cfg["skills"])) if "skills" in cfg else []
     skill_paths = [run.folder / (s + ".skill.json") for s in names]
     params = init_params(n_obs, cfg["hidden"], course_at, rng, skates="skates" in gear)
@@ -505,7 +507,7 @@ def train(args: argparse.Namespace) -> int:
         if any(state[k].shape != v.shape for k, v in params.items()):
             raise SystemExit(f"{cfg['start_from']} was trained with other senses or gear than this run.")
         params = {k: state[k] for k in params}
-    workers = args.workers or os.cpu_count() or 1
+    workers = args.workers or cores()
     per_worker = max(cfg["steps"] // workers, 16)
     print(f"Run {run.meta['id']}: {len(run.courses)} courses, senses {', '.join(senses)}, "
           f"{workers} processes. Folder {run.folder}", flush=True)

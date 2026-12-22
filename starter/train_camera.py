@@ -28,6 +28,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "sim" / "python"))
+from duck_rl.training_run import cores  # noqa: E402
+
 os.environ.setdefault("MUJOCO_GL", "egl")
 
 DRILLS = [f"drill-{kind}-d{d}" for kind in ("sweeper", "swing_ball", "turntable", "pusher", "beam", "slick", "ramp")
@@ -129,7 +131,7 @@ def main() -> None:
                         help=f"a course set ({', '.join(TRAIN_SETS)}) or comma-separated course names")
     parser.add_argument("--test", default=",".join(TEST), help="comma-separated held-out course names")
     parser.add_argument("--seeds", type=int, default=1, help="races per training course each round")
-    parser.add_argument("--workers", type=int, default=os.cpu_count(), help="parallel races")
+    parser.add_argument("--workers", type=int, default=cores(), help="parallel races")
     parser.add_argument("--hub", help="Hugging Face model repo to upload the duck to after every round")
     parser.add_argument("--on", choices=["here", "hf"], default="here")
     parser.add_argument("--flavor", default="a10g-largex2", help="Hugging Face Jobs hardware")

@@ -46,6 +46,15 @@ CUP = ["course-d1-s100", "course-d1-s103", "course-d1-s124", "course-d1-s106", "
        "course-d2-s113", "course-d2-s107"]
 
 
+def cores() -> int:
+    """How many races to run at once: the cores this machine, or this Hugging Face job, really has.
+
+    Inside a job Python counts the whole host (64 for an 8-core job), and that many races run out of
+    memory. Hugging Face puts the job's share in CPU_CORES.
+    """
+    return max(1, int(float(os.environ.get("CPU_CORES") or os.cpu_count() or 1)))
+
+
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
