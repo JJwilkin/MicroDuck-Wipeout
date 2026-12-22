@@ -5,6 +5,7 @@ import { pilot } from './island-pilot.js'
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
 import { ReplayRecorder } from './replay.js'
+import { sceneXml } from './scene.js'
 import { loadNetwork } from '../../render/island/onnx.js'
 
 const json = async (url) => (await fetch(url)).json()
@@ -84,7 +85,8 @@ async function run() {
     next = performance.now()
   for (;;) {
     if (pending) {
-      const { names, model, race } = pending
+      // Each lane is the name of an exported course, or the CourseSpec of a random layout.
+      const { lanes, model, race } = pending
       pending = undefined
       const send = (message) => postMessage({ ...message, race })
       for (const sim of sims) sim.dispose()
@@ -92,9 +94,10 @@ async function run() {
       network = model.kind === 'network' ? await loadNetwork(model) : null
       const policies = equipped(duck.policies, model.motors)
       const skates = Boolean(network?.gear.includes('skates'))
-      sims = names.map((name) => {
-        const course = courses.find((c) => c.name === name)
-        return new DuckSim(engine, duck, policies, course, scenes[name], { skates })
+      sims = lanes.map((lane) => {
+        const exported = typeof lane === 'string'
+        const course = exported ? courses.find((c) => c.name === lane) : lane
+        return new DuckSim(engine, duck, policies, course, exported ? scenes[lane] : sceneXml(course), { skates })
       })
       steps = sims.map((sim, index) => lane(sim, index, model, network, send))
       next = performance.now()

@@ -4,12 +4,14 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Course, Segment, World } from './types'
 import { rubble } from './rubble'
+import { track, turn, type Pose } from './track'
 
-function rise({ type, length, size = 0 }: Segment) {
-  return type === 'slope' ? size * length : type === 'gap' ? size : 0
+function rise({ type, length, size = 0, rate = 0 }: Segment) {
+  return type === 'slope' ? size * length : type === 'gap' ? size : type === 'bend' ? rate * length : 0
 }
 
 // A continuous camera rail bridges open water. No mesh is placed inside a gap.
+// x is measured along the course, as in track.ts.
 export function elevation(c: Course, x = c.finish_x) {
   let z = 0,
     start = c.deck.runup
@@ -28,19 +30,51 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
   const s = world.skins,
     white = '#ffffff',
     random = rubble(c.seed)
-  const movingSupports = new T.Group()
+  const line = track(c)
+  // Parts are built as on a straight course, then each segment's group turns with the course.
+  // Straight courses need no extra groups.
+  let here = root,
+    movingSupports = new T.Group()
   root.add(movingSupports)
+  function place(pose: Pose, start: number) {
+    if (!line.curved) return
+    here = new T.Group()
+    here.name = 'segment'
+    here.rotation.z = pose.heading
+    here.position.set(pose.x - start * Math.cos(pose.heading), pose.y - start * Math.sin(pose.heading), 0)
+    movingSupports = new T.Group()
+    here.add(movingSupports)
+    root.add(here)
+  }
+  /** Where a moving body sits across the segment it belongs to. */
+  const across = (body: T.Object3D, frame: T.Group) =>
+    (body.position.y - frame.position.y) * Math.cos(frame.rotation.z) -
+    (body.position.x - frame.position.x) * Math.sin(frame.rotation.z)
+  // Bends a part built along x from `start` round an arc.
+  let arc: { start: number; curve: number } | undefined
+  function bendAlong(g: T.BufferGeometry, x: number, y: number, h: number) {
+    const { start, curve } = arc!
+    const p = g.translate(x, y, h).getAttribute('position')
+    for (let i = 0; i < p.count; i++) {
+      const angle = curve * (p.getX(i) - start),
+        radius = 1 / curve - p.getY(i)
+      p.setXY(i, start + radius * Math.sin(angle), 1 / curve - radius * Math.cos(angle))
+    }
+    g.computeVertexNormals()
+  }
+  const pieces = (l: number) => (arc ? Math.max(1, Math.ceil(l / 0.025)) : 1)
   const bodies = new Map<string, T.Group>(),
     supports: (() => void)[] = []
   const materials = new Map<string, T.MeshStandardMaterial>()
-  function part(g: T.BufferGeometry, color: string, x: number, y: number, h: number, parent = root) {
+  function part(g: T.BufferGeometry, color: string, x: number, y: number, h: number, parent = here) {
     if (!materials.has(color))
       materials.set(
         color,
         new T.MeshStandardMaterial({ color, roughness: color === s.slick || color === ice ? 0.08 : 0.56 }),
       )
     const mesh = new T.Mesh(g, materials.get(color))
-    mesh.position.set(x, y, h)
+    if (arc) bendAlong(g, x, y, h)
+    else mesh.position.set(x, y, h)
     mesh.castShadow = mesh.receiveShadow = true
     parent.add(mesh)
     return mesh
@@ -53,11 +87,11 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
     d: number,
     b: number,
     color: string,
-    parent = root,
+    parent = here,
     r = 0,
   ) {
     return part(
-      r ? new RoundedBoxGeometry(l, d, b, 2, r) : new T.BoxGeometry(l, d, b),
+      r ? new RoundedBoxGeometry(l, d, b, 2, r) : new T.BoxGeometry(l, d, b, pieces(l)),
       color,
       x,
       y,
@@ -75,31 +109,47 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
   const cylinder = (r: number, h: number) => new T.CylinderGeometry(r, r, h, 40).rotateX(Math.PI / 2)
   function deck(x: number, l: number, width = w, color = s.flat, grade = 0, bank = 0, walls = 0) {
     const height = z - c.water_z + 0.02
-    const slab = box(x, 0, z - height / 2, l, 2 * width, height, color, root, grade || bank ? 0 : 0.002)
     const level = (u: number, v: number) => grade * (u + l / 2) + bank * v
+    const slab =
+      arc || grade || bank
+        ? new T.BoxGeometry(l, 2 * width, height, pieces(l))
+        : new RoundedBoxGeometry(l, 2 * width, height, 2, 0.002)
     if (grade || bank) {
       // Keep the foot of the wedge submerged and shear just its walking face.
-      const vertices = slab.geometry.getAttribute('position')
+      const vertices = slab.getAttribute('position')
       for (let i = 0; i < vertices.count; i++) {
         const h = vertices.getZ(i)
         if (h > 0) vertices.setZ(i, h + level(vertices.getX(i), vertices.getY(i)))
       }
-      slab.geometry.computeVertexNormals()
+      slab.computeVertexNormals()
     }
-    function paint(u: number, v: number, length: number, depth: number, tint: string, angle = 0) {
-      const g = new T.BoxGeometry(length, depth, 0.0002).rotateZ(angle)
+    part(slab, color, x, 0, z - height / 2)
+    function paint(
+      u: number,
+      v: number,
+      length: number,
+      depth: number,
+      tint: string,
+      angle = 0,
+      lift = 0.00035,
+    ) {
+      const g = new T.BoxGeometry(length, depth, 0.0002, pieces(length)).rotateZ(angle)
       if (grade || bank) g.applyMatrix4(new T.Matrix4().makeShear(0, grade, 0, bank, 0, 0))
-      return part(g, tint, u, v, z + level(u - x, v) + 0.00035)
+      return part(g, tint, u, v, z + level(u - x, v) + lift)
     }
     for (const d of [-1, 1]) {
       const y = d * (width - 0.01)
       paint(x, y, l, 0.015, world.pool ? s.start : s.deck)
       if (world.pool) {
         for (let j = Math.ceil((x - l / 2 + 0.004) * 10); j < (x + l / 2 - 0.004) * 10; j++)
-          paint(j / 10, y, 0.008, 0.012, white).position.z += 0.00025
+          paint(j / 10, y, 0.008, 0.012, white, 0, 0.0006)
         box(x, d * (width + 0.004), c.water_z + 0.0006, l, 0.009, 0.001, world.pool.foam)
       }
-      if (walls) {
+      if (walls && arc) {
+        const rail = new T.BoxGeometry(l, 0.012, walls, pieces(l))
+        rail.applyMatrix4(new T.Matrix4().makeShear(0, grade, 0, 0, 0, 0))
+        part(rail, s.deck, x, d * (width - 0.006), z + (grade * l) / 2 + walls / 2)
+      } else if (walls) {
         const angle = Math.atan(grade)
         box(
           x - (Math.sin(angle) * walls) / 2,
@@ -136,22 +186,32 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
       : part(new T.PlaneGeometry(c.finish_x + 30, 30), world.water, c.finish_x / 2, 0, c.water_z)
   if (water) water.castShadow = false
   deck((runup - 0.2) / 2, runup + 0.2)
-  function line(x: number) {
+  function stripe(x: number) {
     const color = x ? s.finish : s.start
     box(x, 0, z + 0.0003, 0.016, 2 * w, 0.0004, color)
     if (world.pool || world.snow) return
     const y = w + 0.075
-    box(x, y, z + 0.18, 0.036, 0.038, 0.46, s.deck, root, 0.006)
-    box(x, y, z + 0.35, 0.044, 0.046, 0.11, color, root, 0.008)
+    box(x, y, z + 0.18, 0.036, 0.038, 0.46, s.deck, here, 0.006)
+    box(x, y, z + 0.35, 0.044, 0.046, 0.11, color, here, 0.008)
   }
-  line(0)
+  stripe(0)
   let start = runup
   c.segments.forEach((segment, i) => {
-    const { type, length: l, size = 0, count = 0, surface, walls, rate } = segment
+    const { type, length: l, size = 0, count = 0, surface, walls, rate = 0 } = segment
     const x = start + l / 2,
       p = 's' + i + '_'
+    place(line.starts[i], start)
+    if (turn(segment)) arc = { start, curve: turn(segment) / l }
     const icy = surface !== undefined && surface.friction < 0.3
-    const color = icy ? ice : type === 'slope' ? s.ramp : type === 'gap' ? s.finish : s[type]
+    const color = icy
+      ? ice
+      : type === 'slope'
+        ? s.ramp
+        : type === 'gap'
+          ? s.finish
+          : type === 'bend'
+            ? s.flat
+            : s[type]
     if (type !== 'turntable' && type !== 'gap') {
       const packed = world.snow && surface && surface.friction < 0.8 && !icy && type !== 'slick'
       const tint = packed
@@ -164,11 +224,12 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
         l,
         type === 'beam' ? size : w,
         tint,
-        type === 'slope' ? size : 0,
+        type === 'slope' ? size : type === 'bend' ? rate : 0,
         type === 'slick' ? rate : 0,
         walls,
       )
     }
+    arc = undefined
     switch (type) {
       case 'gap':
         for (const d of [-1, 1]) {
@@ -238,7 +299,7 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
             2 * w,
             0.012,
             color,
-            root,
+            here,
             0.005,
           )
         break
@@ -288,8 +349,9 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
             part(new T.SphereGeometry(0.07, 32, 24), color, 0, 0, 0, ball)
             part(new T.TorusGeometry(0.069, 0.0015, 8, 40), s.finish, 0, 0, 0, ball)
             const rope = part(cylinder(0.002, 0.24), s.deck, bx, 0, z + 0.25, movingSupports)
+            const frame = here
             supports.push(() => {
-              rope.position.y = ball.position.y
+              rope.position.y = across(ball, frame)
             })
             box(bx, 0, z + 0.37, 0.015, 2 * w + 0.2, 0.016, s.deck)
             box(bx, w + 0.1, z + 0.16, 0.014, 0.014, 0.44, s.deck)
@@ -297,11 +359,13 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
             const paddle = moving(p + 'paddle' + j),
               y = (j % 2 ? -1 : 1) * (w + 0.105)
             box(0, 0, 0, 0.1, 0.04, 0.14, color, paddle, 0.004)
-            box(bx, y, z + 0.06, 0.08, 0.068, 0.17, s.deck, root, 0.005)
+            box(bx, y, z + 0.06, 0.08, 0.068, 0.17, s.deck, here, 0.005)
             const rod = box(bx, y, z + 0.07, 0.018, 1, 0.018, s.deck, movingSupports)
+            const frame = here
             supports.push(() => {
-              rod.position.y = (y + paddle.position.y) / 2
-              rod.scale.y = Math.abs(y - paddle.position.y)
+              const face = across(paddle, frame)
+              rod.position.y = (y + face) / 2
+              rod.scale.y = Math.abs(y - face)
             })
           }
         }
@@ -309,8 +373,9 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
     start += l
     z += rise(segment)
   })
+  place(line.finish, c.finish_x)
   deck(c.finish_x + runout / 2, runout)
-  line(c.finish_x)
+  stripe(c.finish_x)
   const overlay = new T.Group()
   if ((world.pool || world.snow) && !islandGate) {
     const lines = new T.LineBasicMaterial({

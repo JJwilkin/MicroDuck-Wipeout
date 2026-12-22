@@ -195,6 +195,35 @@ small {
 #close {
   font-size: 25px;
 }
+#layoutMenu {
+  width: min(320px, 92vw);
+  border: 0;
+  border-radius: 21px;
+  padding: 18px;
+  background: #fffef9;
+  color: var(--navy);
+  box-shadow: var(--shadow);
+}
+#layoutMenu:popover-open {
+  display: grid;
+  gap: 8px;
+}
+#layoutMenu p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: #426480;
+}
+#layoutMenu a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #eaf4f7;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 760;
+  text-decoration: none;
+}
 #guide {
   bottom: var(--bottom);
   left: 2%;

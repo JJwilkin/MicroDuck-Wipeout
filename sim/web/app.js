@@ -6,6 +6,7 @@ import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
 import { layout, scoreRun, verdict } from './scoring.js'
 import { defaultSkates, equipped, motors } from './skills.js'
 import { ReplayRecorder } from './replay.js'
+import { sceneXml } from './scene.js'
 
 const panel = document.getElementById('driver')
 const $ = (id) => panel.shadowRoot.getElementById(id)
@@ -16,12 +17,12 @@ const SAMPLE_EVERY = 5, STEP = 1 / CONTROL_HZ
 const TRACK_COLORS = {
   flat: '#f7c531', steps: '#e2553f', ramp: '#e2553f', rubble: '#8c8377', slick: '#bfeaff',
   bouncy: '#ff6fb1', beam: '#b9824a', sweeper: '#e8402a', swing_ball: '#b3261a',
-  turntable: '#3fbf6a', pusher: '#2a62e8', slope: '#e2553f', gap: '#1b8fd8',
+  turntable: '#3fbf6a', pusher: '#2a62e8', bend: '#f7c531', slope: '#e2553f', gap: '#1b8fd8',
 }
 const NAMES = {
   steps: 'steps', ramp: 'ramp', rubble: 'rubble', slick: 'slick pad', bouncy: 'bouncy pads',
   beam: 'beam', sweeper: 'sweeper', swing_ball: 'swinging balls', turntable: 'turntable',
-  pusher: 'punch paddles', slope: 'hill', gap: 'gap',
+  pusher: 'punch paddles', bend: 'turns', slope: 'hill', gap: 'gap',
 }
 // The island reads the same poses and events that Watch will receive on finish.
 let preview, frame, route = []
@@ -163,7 +164,7 @@ function load(i) {
   if (course.name !== panel.dataset.challenge) ghostTime = undefined
   if (!challenge) try { localStorage.setItem('splash-course', course.name) } catch {}
   sim?.dispose()
-  sim = new DuckSim(mujoco, duck, policies, course, scenes[course.name], { skates })
+  sim = new DuckSim(mujoco, duck, policies, course, scenes[course.name] ?? sceneXml(course), { skates })
   showGear()
   preview = new ReplayRecorder(sim)
   display(preview)
@@ -559,7 +560,10 @@ $('speed').onclick = () => {
 
 export const game = {
   get frame() { return frame },
-  show(name, gates, target, selection = {}) {
+  /** Opens course `name`. `layouts` are the CourseSpecs of random layouts that are not in courses.json. */
+  show(name, gates, target, selection = {}, layouts = []) {
+    for (const course of layouts)
+      if (!courses.some((c) => c.name === course.name)) courses.push(course)
     build = selection
     policies = equipped(duck.policies, build.motors)
     skates = build.skates ?? defaultSkates(challenge)

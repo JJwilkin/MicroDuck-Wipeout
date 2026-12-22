@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { elevation } from './course'
 import { slidingFoot } from './snow'
+import { track } from './track'
 import type { Replay, World } from './types'
 
 export function effects(root: T.Group, world: World) {
@@ -75,7 +76,7 @@ export function effects(root: T.Group, world: World) {
         const t = time - e.t
         if (t < 0 || t >= 0.85 || run.ducks[e.duck ?? 0]?.ghost) continue
         const [x, y, z] = e.pos ?? [0, 0, run.course.deck.top_z]
-        const level = world.snow ? elevation(run.course, x) : 0
+        const level = world.snow ? elevation(run.course, track(run.course).locate(x, y).x) : 0
         const power = Math.min(1.6, 0.65 + (e.speed ?? 0) * 0.45) * intensity
         const fade = 1 - t / 0.85
         if (e.type === 'start' || e.type === 'finish') {
@@ -83,28 +84,35 @@ export function effects(root: T.Group, world: World) {
           if (!finish && !startOpacity) continue
           for (let j = 0; j < 3; j++)
             for (const sign of [-1, 1]) {
-              dot(
+              const post = track(run.course).at(
                 finish ? run.course.finish_x : -0.16,
                 sign * (run.course.deck.half_width + 0.047),
+              )
+              dot(
+                post.x,
+                post.y,
                 level + 0.33 + j * 0.036,
                 0.015,
                 0.015,
                 finish ? theme.finish : j <= t * 5 ? '#5ae970' : '#e75134',
               )
             }
-          if (finish)
+          if (finish) {
+            const line = track(run.course)
+            const centre = line.at(line.locate(x, y).x)
             for (let i = 0; i < 54; i++) {
               const h = level + 0.44 + t * (0.28 + Math.sin(i * 5) * 0.35) - t * t
               if (h > z)
                 dot(
-                  x + Math.sin(i * 27) * t * 0.43,
-                  Math.cos(i * 13) * (0.15 + t * 0.47),
+                  centre.x + Math.sin(i * 27) * t * 0.43,
+                  centre.y + Math.cos(i * 13) * (0.15 + t * 0.47),
                   h,
                   0.007 * fade * intensity,
                   0.012 * fade,
                   [theme.finish, theme.hit, white, theme.splash][i % 4],
                 )
             }
+          }
         }
         if (e.type === 'splash' && world.snow) {
           // No extra duck poses after the recording ends. The plume is scenery.

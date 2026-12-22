@@ -31,6 +31,9 @@ CourseSpec through the contract's centre-line formula, and duck and obstacle pos
 the replay or the live frames, which are already in world coordinates.
 
 ## Parts
+Part 1 is done: `render/track.ts` and `render/course.ts` draw bends, and the cameras follow them.
+Check the look and carry on from part 2.
+
 1. **Draw bends** in `render/course.ts`, for every world. Put each segment in a group placed at
    its start pose `(X, Y, heading)`, and draw a bend as a curved deck strip at the right height,
    with walls on curves, and the ice or packed-snow skin from `surface`. Straight courses must

@@ -4,20 +4,25 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 
 import type { Course } from '../types'
 import { elevation } from '../course'
+import { track } from '../track'
 
-// Rigid placements in mountain coordinates. Last sign is the rock side
-// in local course y, independent of which compass direction a lane faces.
+// Rigid placements in mountain coordinates. The sign is the rock side
+// in local course y, independent of which compass direction a lane faces. The number after it is the
+// original course's length, which its ledges follow in every layout.
 const deg = Math.PI / 180
 export const trails = [
-  ['peak-base-camp', 'Base Camp', -8.19, 5.22, -106 * deg, 1.5, 1],
-  ['peak-mogul-meadow', 'Mogul Meadow', -9.42, 1.83, -80 * deg, 2.46, 1],
-  ['peak-snow-stairs', 'Snow Stairs', -8.44, -2.86, -30 * deg, 3.46, 1],
-  ['peak-ice-shelf', 'Ice Shelf', -4.67, -4.31, 29 * deg, 4.42, 1],
-  ['peak-ridge-walk', 'Ridge Walk', -1.68, -1.9, 12 * deg, 5.22, 1],
-  ['peak-frozen-chute', 'Frozen Chute', 2.11, -0.5, 72 * deg, 6.04, -1],
-  ['peak-crevasse', 'Crevasse Crossing', 3.98, 2.96, deg, 6.86, -1],
-  ['peak-summit-run', 'Summit Run', 8.04, 2.24, -85 * deg, 7.74, -1],
+  ['peak-base-camp', 'Base Camp', -8.19, 5.22, -106 * deg, 1.5, 1, 2.85],
+  ['peak-mogul-meadow', 'Mogul Meadow', -9.42, 1.83, -80 * deg, 2.46, 1, 3.45],
+  ['peak-snow-stairs', 'Snow Stairs', -8.44, -2.86, -30 * deg, 3.46, 1, 3.15],
+  ['peak-ice-shelf', 'Ice Shelf', -4.67, -4.31, 29 * deg, 4.42, 1, 2.95],
+  ['peak-ridge-walk', 'Ridge Walk', -1.68, -1.9, 12 * deg, 5.22, 1, 3.25],
+  ['peak-frozen-chute', 'Frozen Chute', 2.11, -0.5, 72 * deg, 6.04, -1, 2.85],
+  ['peak-crevasse', 'Crevasse Crossing', 3.98, 2.96, deg, 6.86, -1, 2.97],
+  ['peak-summit-run', 'Summit Run', 8.04, 2.24, -85 * deg, 7.74, -1, 6.01],
 ] as const
+/** Where a course sits on the mountain. Layouts of a course are named after it: `peak-ridge-walk-v12`. */
+export const trailOf = ({ name }: Course) =>
+  trails.find(([id]) => name === id || name.startsWith(id + '-v')) ?? trails[0]
 export const peakX = 12,
   peakY = 29
 
@@ -25,6 +30,8 @@ export function snowPeak(root: T.Group) {
   const mountain = new T.Group()
   const detail = new T.Group()
   const nearCable = new T.Group()
+  // Lamps, flags and cables that follow the courses, replaced when their layouts change.
+  const trim = new T.Group()
   mountain.add(detail)
   root.add(mountain)
   const snow = 0xfffcf6,
@@ -188,37 +195,55 @@ export function snowPeak(root: T.Group) {
   batch(mountain)
 
   function dress(courses: Course[]) {
-    if (detail.children.length) return
+    if (!detail.children.length) scenery(courses)
+    trim.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.geometry.dispose()
+        o.material.dispose()
+      }
+    })
+    trim.clear()
+    nearCable.clear()
+    trim.add(nearCable)
     function cableBetween(a: T.Vector3, b: T.Vector3, r: number, c: number) {
       const delta = b.clone().sub(a)
       const g = new T.CylinderGeometry(r, r, delta.length(), 6)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize()))
       put(g, c, ...a.clone().lerp(b, 0.5).toArray())
     }
-    let previous: T.Vector3 | undefined
+    let last: ((next: T.Vector3) => T.Vector3) | undefined
     for (const course of courses) {
-      const [, , x, y, rotation, z, side] = trails.find(([id]) => id === course.name) ?? trails[0]
-      const length = course.finish_x
+      const [, , x, y, rotation, z, side] = trailOf(course)
+      const length = course.finish_x,
+        line = track(course)
       function point(u: number, v: number, h: number) {
+        const p = line.at(u, v)
         return new T.Vector3(
-          x + u * Math.cos(rotation) - v * Math.sin(rotation),
-          y + u * Math.sin(rotation) + v * Math.cos(rotation),
+          x + p.x * Math.cos(rotation) - p.y * Math.sin(rotation),
+          y + p.x * Math.sin(rotation) + p.y * Math.cos(rotation),
           z + h,
         )
       }
       const start = point(-0.27, side * 0.24, 0.04)
-      if (previous) {
+      if (last) {
+        const previous = last(start)
         cableBetween(previous, start, 0.013, navy)
         for (let j = 1; j < 6; j++) {
           const p = previous.clone().lerp(start, j / 6)
           put(new T.SphereGeometry(0.056, 8, 6), j % 2 ? gold : red, p.x, p.y, p.z)
         }
       }
-      previous = point(length + course.deck.runout + 0.06, side * 0.24, elevation(course))
-      if (course.name === 'peak-ridge-walk') {
+      // The flags leave from the finish corner nearest the next start, so they never cross the deck.
+      last = (next) => {
+        const [near, far] = [side, -side].map((d) =>
+          point(length + course.deck.runout + 0.06, d * 0.24, elevation(course)),
+        )
+        return line.curved && far.distanceTo(next) < near.distanceTo(next) ? far : near
+      }
+      if (trailOf(course)[0] === 'peak-ridge-walk') {
         // Sling the cables outside the collision deck. Keep the centre open
         // so the two narrow ridges and their drops read from either side.
-        batch(detail)
+        batch(trim)
         for (const d of [-1, 1]) {
           let last: T.Vector3 | undefined
           for (let i = 0; i <= 24; i++) {
@@ -235,25 +260,61 @@ export function snowPeak(root: T.Group) {
             } else if (i % 2 === 0) cableBetween(point(u, d * 0.39, -0.13), p, 0.008, navy)
           }
           if (d < 0) batch(nearCable)
-          cableBetween(point(-0.12, d * 0.39, -0.13), point(length + 0.17, d * 0.39, -0.13), 0.036, red)
+          const ends = line.curved ? Array.from({ length: 41 }, (_, i) => i / 40) : [0, 1]
+          for (let i = 1; i < ends.length; i++) {
+            const [a, b] = [ends[i - 1], ends[i]].map((t) =>
+              point(
+                -0.12 + (length + 0.29) * t,
+                d * 0.39,
+                line.curved ? elevation(course, length * t) - 0.13 : -0.13,
+              ),
+            )
+            cableBetween(a, b, 0.036, red)
+          }
         }
         continue
       }
       const count = Math.ceil(length / 0.83)
       for (let j = 0; j <= count; j++) {
         const u = (length * j) / count
-        const ledge = point(Math.max(0.62, u), side * 1.42, -0.34 + 0.1 * Math.sin(4 * u))
-        bluff(ledge.x, ledge.y, ledge.z, j === 0 ? 0.78 : 1.04)
-        if (j % 3 === 1) fir(ledge.x, ledge.y, ledge.z + 0.08, 0.86)
+        // Leave out a lamp that a bend would bring closer to another stretch of the deck.
+        const foot = line.at(u, side * 0.46)
+        if (Math.abs(line.locate(foot.x, foot.y).y) < 0.4) continue
         const lamp = point(u, side * 0.46, 0)
-        put(new T.BoxGeometry(0.085, 1.07, 0.14).rotateZ(rotation), navy, lamp.x, lamp.y, z - 0.075)
+        put(
+          new T.BoxGeometry(0.085, 1.07, 0.14).rotateZ(rotation + line.at(u).heading),
+          navy,
+          lamp.x,
+          lamp.y,
+          z - 0.075,
+        )
         post(lamp.x, lamp.y, z + 0.16, 0.016, 0.67, navy)
         post(lamp.x, lamp.y, z + 0.51, 0.05, 0.11, glass)
         post(lamp.x, lamp.y, z + 0.61, 0.087, 0.09, navy, 0)
         const light = new T.Sprite(lamps)
         light.position.set(lamp.x, lamp.y, z + 0.51)
         light.scale.setScalar(0.72)
-        detail.add(light)
+        trim.add(light)
+      }
+    }
+    batch(trim)
+  }
+  // Ledges on the rock side, and the peaks round the bay. They stay put when the courses change,
+  // so they follow the original courses, which are straight.
+  function scenery(courses: Course[]) {
+    for (const course of courses) {
+      const [id, , x, y, rotation, z, side, length] = trailOf(course)
+      if (id === 'peak-ridge-walk') continue
+      const count = Math.ceil(length / 0.83)
+      for (let j = 0; j <= count; j++) {
+        const along = (length * j) / count,
+          u = Math.max(0.62, along),
+          v = side * 1.42
+        const px = x + u * Math.cos(rotation) - v * Math.sin(rotation),
+          py = y + u * Math.sin(rotation) + v * Math.cos(rotation),
+          h = z - 0.34 + 0.1 * Math.sin(4 * along)
+        bluff(px, py, h, j === 0 ? 0.78 : 1.04)
+        if (j % 3 === 1) fir(px, py, h + 0.08, 0.86)
       }
     }
     for (let j = -6; j <= 6; j++) {
@@ -279,7 +340,7 @@ export function snowPeak(root: T.Group) {
       }
     }
     batch(detail)
-    detail.add(flakes, nearCable)
+    detail.add(flakes, trim)
   }
   const flakes = new T.InstancedMesh(
     new T.OctahedronGeometry(0.012),
