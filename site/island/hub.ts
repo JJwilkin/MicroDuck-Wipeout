@@ -10,7 +10,7 @@ import {
   selectedGate,
 } from '../../render/island/island'
 import { $, copy, manualPlay } from '../shared'
-import { badges, loadSeason, element, profile } from '../season'
+import { badges, loadSeason, element, profile, remix } from '../season'
 import { bindEntry, isReplay } from '../arena'
 import prompt from '../../starter/PROMPT.md?raw'
 import controls from '../../sim/web/index.html?raw'
@@ -215,6 +215,7 @@ function navigate(e: MouseEvent) {
     link.rel = 'noopener'
     return
   }
+  if (link.target === '_blank') return
   e.preventDefault()
   if (url.pathname === new URL('../play/', location.href).pathname) {
     returnWorld()
@@ -267,6 +268,14 @@ async function refresh() {
     const link = element('a', 'Profile')
     link.href = '../' + profile(duck.id)
     actions.append(link)
+    const training = remix(duck, sample)
+    if (training) {
+      const make = element('a', 'Remix')
+      make.href = '../' + training
+      make.target = '_blank'
+      make.setAttribute('aria-label', 'Train a new duck on top of ' + duck.name)
+      actions.append(make)
+    }
     const run = duck.best_run ?? duck.worst_run
     const practice = !driving() && duck.status === 'scored' && liveChoice(duck, sample)
     if (run && isReplay(run.replay)) {

@@ -67,6 +67,7 @@ course:
 python starter/wipeout.py runs                 # every run; one run shows points per course per checkpoint
 python starter/wipeout.py stop <run-id>        # saves a checkpoint and stops
 python starter/wipeout.py train --resume <run-id> --iterations 300   # carry on, to a new total
+python starter/wipeout.py train --from-duck jjwilkin/island-pilot --courses island --name my-remix   # train on top of a duck
 ```
 
 A run lives in `runs/<run-id>/` (`contracts/training-run.md`): its courses, every checkpoint as a
