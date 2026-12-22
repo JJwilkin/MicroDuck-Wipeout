@@ -255,6 +255,9 @@ async function refresh() {
   $('seasonTitle').textContent =
     season.season.name + (sample ? ' · Preview' : ' · ' + count + (count === 1 ? ' course' : ' courses'))
   $('rules').hidden = !season.overall
+  $('raceRule').textContent = season.season.races
+    ? 'Ranks come from ' + season.season.races + ' races on hidden courses. The course table and replays show the public showcase courses, which do not count.'
+    : 'Each duck gets one run per course.'
   $('seasonNote').textContent = season.overall ? 'Score / 100' : 'Points'
   const previous = new Map(
     Array.from(board.querySelectorAll<HTMLDetailsElement>('.competitor'), (row) => [row.dataset.duck, row]),

@@ -72,7 +72,7 @@ export function breakdown(duck: Duck, record: Ranking, courses: CourseStats[]) {
   }
   const detail = element('details', '', 'comparison')
   detail.append(
-    element('summary', 'Course results · ' + duck.finished + '/' + record.attempts + ' finished'),
+    element('summary', 'Race results · ' + duck.finished + '/' + record.attempts + ' finished'),
     element(
       'p',
       'Total finish time ' +

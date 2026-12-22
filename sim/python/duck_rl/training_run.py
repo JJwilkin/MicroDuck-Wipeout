@@ -53,7 +53,8 @@ def now() -> str:
 def resolve_courses(which: str) -> list[dict]:
     """CourseSpec dicts for a comma-separated mix of sets, practice course names and files.
 
-    Sets are ``island``, ``peak``, ``cup``, ``drills`` and ``practice``. A part ending in ``.json`` is
+    Sets are ``island``, ``peak``, ``cup``, ``drills`` and ``practice``, and ``test``: new
+    courses like the season's hidden ones (``test:7`` draws others). A part ending in ``.json`` is
     a file holding one CourseSpec or a list of them, such as a course saved by the playground.
     """
     practice = {c["name"]: c for c in json.loads(PRACTICE.read_text())}
@@ -70,6 +71,11 @@ def resolve_courses(which: str) -> list[dict]:
             specs = [practice[name] for name in CUP]
         elif part == "drills":
             specs = [c for name, c in practice.items() if name.startswith("drill-")]
+        elif part == "test" or part.startswith("test:"):
+            from duck_rl.replay import course_spec
+            from duck_rl.test_set import test_set
+
+            specs = [course_spec(c, "season") for _, c in test_set(part.removeprefix("test").lstrip(":") or "0")]
         elif part == "practice":
             specs = list(practice.values())
         elif part in practice:
