@@ -68,6 +68,9 @@ is `queued`, `host` and `pid` are null, `progress.jsonl` is empty, and `config` 
 settings that differ from the trainer's defaults. The job then opens it with `--resume`. Its course
 set is also kept at `sets/<set>.courses.json` in the dataset root.
 
+`config.from_duck` is the duck a run was trained on top of (`--from-duck`, or "Remix" on the site),
+pinned as `owner/name@commit`. The run has that duck's senses, gear and skills.
+
 ## `progress.jsonl`
 
 One JSON object per line, in checkpoint order. Checkpoint 0 is the duck before any training.

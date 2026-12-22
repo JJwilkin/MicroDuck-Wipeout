@@ -89,10 +89,20 @@
       </header>
       <section class="card" aria-labelledby="coursesTitle">
         <h2 id="coursesTitle">Courses</h2>
+        <p id="coursesNote" hidden>
+          The island’s own courses. To train on yours, save a set in the
+          <a href="playground.html">Playground</a> and press Train.
+        </p>
         <ol id="courses"></ol>
       </section>
       <form class="card" id="plan" hidden>
         <h2>The run</h2>
+        <label
+          >Start from
+          <input id="from" list="ducks" placeholder="A new pilot, or owner/duck-name to remix a duck" />
+        </label>
+        <datalist id="ducks"></datalist>
+        <p id="fromNote" role="status"></p>
         <label>Duck name <input id="duck" value="My Duck" maxlength="40" required /></label>
         <label
           >Training length

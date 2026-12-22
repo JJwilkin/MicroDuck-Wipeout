@@ -20,6 +20,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 
 # One process per core already; NumPy's own threads would only fight them. Set before NumPy loads.
 for _threads in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -35,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "sim" / "python"))
 import make_examples  # noqa: E402
+import remix  # noqa: E402
 
 SENSE_LEN = {"body": 61, "course": 34, "terrain": 81, "surface": 3}
 #: The skill slots a pilot picks from; with skates it picks each one with the blades up or down.
@@ -68,6 +70,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--hub", help="mirror the run to this Hugging Face dataset, <user>/<name>")
     parser.add_argument("--start-from", help="begin a new run with the pilot another run ended on: that run's "
                         "folder. It must have the same senses and gear")
+    parser.add_argument("--from-duck", metavar="DUCK", help="remix: begin with the pilot of a published duck "
+                        "(owner/name) or a duck folder, keeping its senses, gear and motor skills")
     parser.add_argument("--resume", help="continue this run id (from the --runs folder, or from --hub)")
     parser.add_argument("--on", choices=["here", "hf"], default="here",
                         help="where to train: this machine, or a Hugging Face Job (needs --hub)")
@@ -104,6 +108,12 @@ def init_params(n_obs: int, hidden: int, course_at: int | None, rng: np.random.G
         "V3": layer(hidden, 1, 0.1), "c3": np.zeros(1),
     }
 
+
+#: Copying a duck from another trainer: rounds of play and study, and decisions played in each.
+IMITATION_ROUNDS, IMITATION_STEPS = 4, 8192
+#: A remixed duck comes without a value network. It learns alone for this many iterations, because
+#: a pilot trained on its first guesses would forget what it knew.
+VALUE_FIRST = 5
 
 #: Everything the optimiser moves; ``mean`` and ``std`` are running statistics instead.
 LEARNED = ("W1", "b1", "W2", "b2", "Ws", "Wc", "bc", "Wk", "bk", "log_std",
@@ -161,15 +171,8 @@ def loss_and_grads(p: dict, batch: dict, clip: float, entropy: float) -> tuple[f
     onehot[np.arange(n), skill] = 1.0
     d_logits = (d_logp[:, None] * (onehot - probs)
                 + entropy / n * probs * (logp_all + cat_entropy[:, None]))
-    grads = {
-        "log_std": (d_logp[:, None] * (diff ** 2 / var - 1.0)).sum(axis=0) - entropy,
-        "Ws": obs.T @ d_mean, "Wc": out["h2"].T @ d_mean, "bc": d_mean.sum(axis=0),
-        "Wk": out["h2"].T @ d_logits, "bk": d_logits.sum(axis=0),
-    }
-    d_z2 = (d_mean @ p["Wc"].T + d_logits @ p["Wk"].T) * (1 - out["h2"] ** 2)
-    grads["W2"], grads["b2"] = out["h1"].T @ d_z2, d_z2.sum(axis=0)
-    d_z1 = (d_z2 @ p["W2"].T) * (1 - out["h1"] ** 2)
-    grads["W1"], grads["b1"] = out["x"].T @ d_z1, d_z1.sum(axis=0)
+    grads = policy_grads(p, obs, out, d_mean, d_logits)
+    grads["log_std"] = (d_logp[:, None] * (diff ** 2 / var - 1.0)).sum(axis=0) - entropy
     d_value = (value_error / n)[:, None]
     grads["V3"], grads["c3"] = out["g2"].T @ d_value, d_value.sum(axis=0)
     d_y2 = (d_value @ p["V3"].T) * (1 - out["g2"] ** 2)
@@ -177,6 +180,19 @@ def loss_and_grads(p: dict, batch: dict, clip: float, entropy: float) -> tuple[f
     d_y1 = (d_y2 @ p["V2"].T) * (1 - out["g1"] ** 2)
     grads["V1"], grads["c1"] = out["x"].T @ d_y1, d_y1.sum(axis=0)
     return float(loss), grads
+
+
+def policy_grads(p: dict, obs: np.ndarray, out: dict, d_mean: np.ndarray, d_logits: np.ndarray) -> dict:
+    """Gradients of the pilot's weights from those of its command and skill scores."""
+    grads = {
+        "Ws": obs.T @ d_mean, "Wc": out["h2"].T @ d_mean, "bc": d_mean.sum(axis=0),
+        "Wk": out["h2"].T @ d_logits, "bk": d_logits.sum(axis=0),
+    }
+    d_z2 = (d_mean @ p["Wc"].T + d_logits @ p["Wk"].T) * (1 - out["h2"] ** 2)
+    grads["W2"], grads["b2"] = out["h1"].T @ d_z2, d_z2.sum(axis=0)
+    d_z1 = (d_z2 @ p["W2"].T) * (1 - out["h1"] ** 2)
+    grads["W1"], grads["b1"] = out["x"].T @ d_z1, d_z1.sum(axis=0)
+    return grads
 
 
 class Adam:
@@ -189,7 +205,7 @@ class Adam:
         norm = np.sqrt(sum((g ** 2).sum() for g in grads.values()))
         scale = min(1.0, max_norm / (norm + 1e-8))
         self.t += 1
-        for k in LEARNED:
+        for k in grads:
             g = grads[k] * scale
             self.m[k] = 0.9 * self.m[k] + 0.1 * g
             self.v[k] = 0.999 * self.v[k] + 0.001 * g * g
@@ -204,6 +220,7 @@ _env = None
 _obs = None
 _senses: list[str] = []
 _rng = None
+_teacher = None
 
 
 def _start_worker(courses: list[dict], senses: list[str], repeat: int, seed: int,
@@ -260,6 +277,72 @@ def collect(job: tuple[dict, int]) -> dict:
     return batch
 
 
+def demonstrate(job: tuple[str, dict | None, int]) -> dict:
+    """Play ``steps`` decisions, noting what the duck in ``folder`` would do at each one.
+
+    ``params`` drives when given, so that the copy also learns to recover from its own mistakes.
+    """
+    global _obs, _teacher
+    folder, params, steps = job
+    if _teacher is None:
+        _teacher = remix.load(Path(folder))
+    if _obs is None:
+        _obs = _flat(_env.reset())
+    held, _env.repeat = _env.repeat, 1  # study every control step, as in a race: a skill can change on any
+    ends = np.cumsum([SENSE_LEN[s] for s in _senses])[:-1]
+    data = {"obs": [], "command": [], "skill": []}
+    for _ in range(steps):
+        answer = _teacher.run(dict(zip(_senses, np.split(_obs, ends))))
+        command = np.clip(answer["command"], COMMAND_LOW, COMMAND_HIGH)
+        down = "blades" in answer and answer["blades"][0] > 0
+        skill = int(np.argmax(answer["skill"])) + N_SKILLS * int(down)
+        for key, value in zip(data, (_obs, command, skill)):
+            data[key].append(value)
+        if params is not None:
+            out = forward(params, _obs[None])
+            command, skill = out["mean"][0], int(np.argmax(out["logits"][0]))
+        scores = np.zeros(N_SKILLS, np.float32)
+        scores[skill % N_SKILLS] = 1.0
+        action = {"command": command, "skill": scores}
+        if "blades" in answer:
+            action["blades"] = np.array([1.0 if skill >= N_SKILLS else -1.0], np.float32)
+        obs, _, done, _ = _env.step(action)
+        _obs = _flat(_env.reset() if done else obs)
+    _env.repeat = held
+    return {k: np.array(v) for k, v in data.items()}
+
+
+def imitate(pool, folder: Path, params: dict, workers: int, rng: np.random.Generator) -> dict:
+    """Teach ``params`` to answer like the duck in ``folder``, whatever its network looks like."""
+    seen: dict = {}
+    optimiser = Adam(params, 2e-3)
+    for lesson in range(IMITATION_ROUNDS):
+        driver = params if lesson else None
+        batches = list(pool.map(demonstrate, [(str(folder), driver, IMITATION_STEPS // workers)] * workers))
+        for k in ("obs", "command", "skill"):
+            seen[k] = np.concatenate(([seen[k]] if lesson else []) + [b[k] for b in batches])
+        if not lesson:
+            params["mean"], params["std"] = seen["obs"].mean(axis=0), seen["obs"].std(axis=0) + 1e-3
+        n = len(seen["obs"])
+        for epoch in range(30):
+            optimiser.lr = 2e-3 * 0.9 ** epoch
+            order = rng.permutation(n)
+            for start in range(0, n, 256):
+                pick = order[start:start + 256]
+                obs = seen["obs"][pick]
+                out = forward(params, obs)
+                d_mean = (out["mean"] - seen["command"][pick]) / np.exp(2 * params["log_std"])
+                d_logits = np.exp(log_softmax(out["logits"]))
+                d_logits[np.arange(len(pick)), seen["skill"][pick]] -= 1.0
+                optimiser.step(params, policy_grads(params, obs, out, d_mean / len(pick), d_logits / len(pick)))
+        out = forward(params, seen["obs"])
+        same = (out["logits"].argmax(axis=1) == seen["skill"]).mean()
+        off = np.abs(np.clip(out["mean"], COMMAND_LOW, COMMAND_HIGH) - seen["command"]).mean(axis=0)
+        print(f"copying the duck, lesson {lesson + 1}/{IMITATION_ROUNDS}: same skill {same:.0%} of the time, "
+              f"command off by {off[0]:.3f} m/s forward, {off[1]:.3f} sideways, {off[2]:.2f} rad/s", flush=True)
+    return params
+
+
 def advantages(batch: dict, gamma: float, lam: float) -> tuple[np.ndarray, np.ndarray]:
     """Generalised advantage estimates and returns for one worker's stretch of experience."""
     n = len(batch["reward"])
@@ -275,7 +358,7 @@ def advantages(batch: dict, gamma: float, lam: float) -> tuple[np.ndarray, np.nd
 
 # ---- saving a duck --------------------------------------------------------------------------
 
-def export(params: dict, senses: list[str], folder: Path, name: str) -> None:
+def export(params: dict, senses: list[str], folder: Path, name: str, source: str = "") -> None:
     """Write the pilot as a duck folder: ``duck.onnx`` and ``manifest.json``."""
     from onnx import TensorProto, helper, numpy_helper
 
@@ -326,7 +409,8 @@ def export(params: dict, senses: list[str], folder: Path, name: str) -> None:
     model.ir_version = 9
     with contextlib.redirect_stdout(io.StringIO()):
         make_examples.write(Path(folder).resolve(), model, make_examples.manifest(
-            name, "A pilot trained with PPO on MicroDuck Wipeout courses; chooses when to use each motor skill.",
+            name, "A pilot trained with PPO on MicroDuck Wipeout courses; chooses when to use each motor skill."
+            + (f" Remixed from {source}." if source else ""),
             {"senses": senses, "drives": "skills", **({"gear": ["skates"]} if skates else {})}))
 
 
@@ -349,7 +433,18 @@ def open_run(args: argparse.Namespace):
         if args.iterations:  # train on past the run's first target
             run.meta["config"]["iterations"] = args.iterations
         return run
+    if args.from_duck:
+        if args.senses or args.gear or args.skill or args.start_from:
+            raise SystemExit("--from-duck keeps the duck's own senses, gear and motor skills; leave those out.")
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, source = remix.fetch(args.from_duck, Path(tmp))
+            duck = remix.load(folder)
+        if args.on == "hf" and folder == Path(args.from_duck):
+            raise SystemExit("A job cannot read a duck from this machine. Publish it, then use owner/name.")
+        args.senses, args.gear = ",".join(duck.senses), ",".join(duck.gear)
     config = {k: getattr(args, k.replace("-", "_"), None) or v for k, v in DEFAULTS.items()}
+    if args.from_duck:
+        config |= {"from_duck": source} | ({"skills": list(duck.skills)} if duck.skills else {})
     senses = [s.strip() for s in config["senses"].split(",")]
     unknown = set(senses) - set(SENSE_LEN)
     if unknown:
@@ -387,9 +482,18 @@ def train(args: argparse.Namespace) -> int:
     names = slots(dict(version=2, drives="skills", gear=gear, skills=cfg["skills"])) if "skills" in cfg else []
     skill_paths = [run.folder / (s + ".skill.json") for s in names]
     params = init_params(n_obs, cfg["hidden"], course_at, rng, skates="skates" in gear)
-    optimiser = Adam(params, cfg["lr"])
-    done_iterations, decisions = 0, 0
+    done_iterations, decisions, to_copy = 0, 0, None
     state_file = run.folder / "state.npz"
+    if cfg.get("from_duck") and not state_file.exists():
+        folder, _ = remix.fetch(cfg["from_duck"], Path(tempfile.mkdtemp()))
+        duck = remix.load(folder)
+        if (duck.senses, tuple(duck.gear), list(duck.skills)) != (senses, gear, names):
+            raise SystemExit(f"This run does not list the senses, gear and skills of {cfg['from_duck']}.")
+        for path in skill_paths:
+            shutil.copy(folder / path.name, path)
+        pilot = remix.read_pilot(duck, params, forward)
+        params, to_copy = pilot or params, None if pilot else folder
+    optimiser = Adam(params, cfg["lr"])
     if state_file.exists():
         state = np.load(state_file)
         params = {k: state[k] for k in params}
@@ -408,7 +512,8 @@ def train(args: argparse.Namespace) -> int:
 
     def checkpoint(pool, train_stats: dict) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            export(params, senses, Path(tmp) / "duck", name)
+            export(params, senses, Path(tmp) / "duck", name, Path(cfg.get("from_duck", "")).name
+                   if cfg.get("from_duck", "").startswith("/") else cfg.get("from_duck", ""))
             if skill_paths:
                 equip(Path(tmp) / "duck", skill_paths)
             row = run.record(Path(tmp) / "duck", decisions, train_stats, seeds=cfg["eval_seeds"], pool=pool)
@@ -424,6 +529,8 @@ def train(args: argparse.Namespace) -> int:
     pool = ProcessPoolExecutor(workers, initializer=_start_worker,
                                initargs=(run.courses, senses, cfg["repeat"], cfg["seed"], gear, skill_paths))
     try:
+        if to_copy:
+            params = imitate(pool, to_copy, params, workers, rng)
         if not run.rows():
             checkpoint(pool, {})
         stats, saved_at = {}, done_iterations
@@ -438,20 +545,25 @@ def train(args: argparse.Namespace) -> int:
                 b["adv"], b["ret"] = advantages(b, cfg["gamma"], cfg["lam"])
             data = {k: np.concatenate([b[k] for b in batches])
                     for k in ("obs", "command", "skill", "logp", "adv", "ret")}
-            if iteration == 0:  # the first pilot ignores the scaled input, so this is safe
+            # A new pilot ignores the scaled input at first, so setting the scale is safe. Others rely on it.
+            if iteration == 0 and not (cfg.get("from_duck") or cfg.get("start_from")):
                 params["mean"], params["std"] = data["obs"].mean(axis=0), data["obs"].std(axis=0) + 1e-3
             data["adv"] = (data["adv"] - data["adv"].mean()) / (data["adv"].std() + 1e-8)
             n = len(data["obs"])
+            value_only = bool(cfg.get("from_duck")) and iteration < VALUE_FIRST
             for _ in range(cfg["epochs"]):
                 order = rng.permutation(n)
                 for start in range(0, n, cfg["minibatch"]):
                     pick = order[start:start + cfg["minibatch"]]
                     _, grads = loss_and_grads(params, {k: v[pick] for k, v in data.items()},
                                               cfg["clip"], cfg["entropy"])
+                    if value_only:
+                        grads = {k: g for k, g in grads.items() if k[0] in "Vc"}
                     optimiser.step(params, grads)
-            mean, var = data["obs"].mean(axis=0), data["obs"].var(axis=0)
-            params["mean"] = 0.95 * params["mean"] + 0.05 * mean
-            params["std"] = np.sqrt(0.95 * params["std"] ** 2 + 0.05 * var) + 1e-3
+            if not value_only:
+                mean, var = data["obs"].mean(axis=0), data["obs"].var(axis=0)
+                params["mean"] = 0.95 * params["mean"] + 0.05 * mean
+                params["std"] = np.sqrt(0.95 * params["std"] ** 2 + 0.05 * var) + 1e-3
             decisions += n
             done_iterations = iteration + 1
             episodes = [e for b in batches for e in b["episodes"]]
@@ -475,8 +587,6 @@ def train(args: argparse.Namespace) -> int:
     run.finish(status)
     out = Path(args.out or run.meta["name"].lower().replace(" ", "-"))
     if (run.folder / "best").exists():
-        import shutil
-
         shutil.copytree(run.folder / "best", out, dirs_exist_ok=True)
         best = run.meta["best"]
         print(f"Run {status}. Best checkpoint {best['checkpoint']} ({best['mean_points']:.1f} mean points) "

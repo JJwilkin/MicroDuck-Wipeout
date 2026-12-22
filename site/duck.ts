@@ -1,6 +1,6 @@
 import { $, copy } from './shared'
 import { duckRuns, isReplay, arenaReplay } from './arena'
-import { loadSeason, element, avatar, badges, profile, type Duck } from './season'
+import { loadSeason, element, avatar, badges, profile, remix, type Duck } from './season'
 import badge from './badge.svg?no-inline'
 import type { World } from '../render/types'
 
@@ -36,6 +36,9 @@ async function show() {
   $('owner').append(element('code', duck.commit))
   $('about').textContent = duck.about
   $('sensors').replaceChildren(badges(duck))
+  const training = remix(duck, sample)
+  $('remix').hidden = !training
+  if (training) $<HTMLAnchorElement>('remix').href = training
   const url = new URL(profile(duck.id), location.href)
   $('share').onclick = () => copy($('share'), url.href)
   $('badge').onclick = () =>
@@ -108,7 +111,15 @@ async function live(duck: Duck) {
   if (page?.runs.length) {
     const list = element('ol', '', 'runs')
     for (const run of page.runs) {
-      const link = element('a', (run.title ?? 'Hidden course') + ' · ' + run.outcome.replaceAll('_', ' ') + ' · ' + run.points + ' pts')
+      const link = element(
+        'a',
+        (run.title ?? 'Hidden course') +
+          ' · ' +
+          run.outcome.replaceAll('_', ' ') +
+          ' · ' +
+          run.points +
+          ' pts',
+      )
       link.href = './?run=' + encodeURIComponent(arenaReplay(run.replay))
       const item = element('li')
       item.append(link)
