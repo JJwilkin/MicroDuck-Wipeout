@@ -99,7 +99,7 @@ must be finite with magnitude at most 1,000 and divisors at least 0.000001.
 | --- | --- | --- | --- |
 | `joints` | `joints` | [1, 14] | Joint actions in Pollen's convention (target = default pose + action, same order as `body`). Clipped to ±10. |
 | `skills` | `command` | [1, 3] | Forward m/s (-0.5 to 0.8), sideways m/s (±0.3), turn rad/s (±1.5) for the walking skills |
-| `skills` | `skill` | [1, 3] | Scores for `walk` (Pollen's velstand: stands, turns, sidesteps), `trail` (our fast walker, forward and back only), `jump` (one jump; the walker takes over again on landing or after 2 s) |
+| `skills` | `skill` | [1, 4] | Scores for `walk` (Pollen's velstand: stands, turns, sidesteps), `trail` (our fast walker, forward and back only), `jump` (one jump in place; the walker takes over again on landing or after 2 s), `leap` (one long jump straight ahead across a gap, from a standstill or a run; pick it with the toes a few centimetres from the edge; it lands upright up to about 10 cm past where it takes off; the walker takes over again on landing or after 2 s). Ducks made before `leap` may output [1, 3] and still race. |
 | any, with `gear: ["skates"]` | `blades` | [1, 1] | Above 0 lowers the skate blades (wheels on the snow, the duck glides along its feet); 0 or below raises them (soles on the snow). Read every step, so the duck can switch mid-run. |
 | any, with `memory` | `memory_next` | [1, M] | State for the next step |
 

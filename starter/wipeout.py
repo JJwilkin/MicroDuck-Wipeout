@@ -372,7 +372,7 @@ def main() -> int:
     p.add_argument("--courses", default="island", help="for a new run: sets, course names or .json files")
     p.add_argument("--method", default="external", help="for a new run: how the duck is trained")
     p.add_argument("--skill", action="append", default=[], metavar="NAME=FILE.onnx",
-                   help="race with this ONNX behind a stock skill (trail or jump), to score a skill in training")
+                   help="race with this ONNX behind a stock skill (trail, jump or leap), to score a skill in training")
     p.add_argument("--steps", type=int, help="training steps so far (default: the checkpoint number)")
     p.add_argument("--seeds", type=int, default=3, help="races per course")
     p.add_argument("--done", action="store_true", help="mark the run finished")
