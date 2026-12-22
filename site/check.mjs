@@ -339,7 +339,7 @@ try {
     assert.equal(sceneXml(course), scenes[course.name], course.name)
   await page.goto(url + 'playground.html')
   await page.getByText('Ready.', { exact: false }).waitFor({ timeout: 60000 })
-  await page.getByRole('tab', { name: 'Coding agent' }).click()
+  await page.click('[popovertarget=agentSheet]')
   await page.fill(
     '#paste',
     '{"title": "Two planks", "segments": [{"type": "flat", "length": 0.2}, {"type": "gap", "length": 0.03}]}',
@@ -349,10 +349,11 @@ try {
   await page.click('#auto')
   await page.locator('#result:not(:empty)').waitFor({ timeout: 90000 })
   // A course set collects courses, tests each with the autopilot and downloads as one list.
-  await page.getByRole('tab', { name: 'Course set' }).click()
+  await page.keyboard.press('Escape')
   await page.click('#addToSet')
   await page.click('#testSet')
   await page.locator('#setSummary', { hasText: 'autopilot finished' }).waitFor({ timeout: 90000 })
+  await page.click('[popovertarget=setMenu]')
   const download = page.waitForEvent('download')
   await page.click('#downloadSet')
   const set = JSON.parse(await readFile(await (await download).path(), 'utf8'))

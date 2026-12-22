@@ -1,7 +1,7 @@
 // Playground: build a course from obstacles, watch the duck try it in real physics, hand the
 // course to a coding agent or a trainer. The physics runs in sim/web/playground-worker.js; this
 // page only edits the CourseSpec and draws what the worker sends.
-import { $, copy, manualPlay } from './shared'
+import { $, manualPlay } from './shared'
 import { appendFrame, createRenderer } from '../render/renderer'
 import { completeCourse } from '../sim/web/scene.js'
 import type { Replay, World, Frame, Segment } from '../render/types'
@@ -496,7 +496,7 @@ function fillSegments() {
       // Drag the grip to reorder. With the keyboard, focus it and use the arrow keys.
       const grip = document.createElement('button')
       grip.className = 'grip'
-      grip.textContent = '⠿'
+      grip.append(icon('grip'))
       grip.title = 'Drag to reorder'
       grip.setAttribute(
         'aria-label',
@@ -525,16 +525,16 @@ function fillSegments() {
       }
       const tools = (
         [
-          ['✎', open ? 'Close settings' : 'Edit settings', () => (selected = open ? -1 : i)],
-          ['⧉', 'Duplicate', () => draft.segments.splice(i + 1, 0, structuredClone(s))],
-          ['✕', 'Remove', () => draft.segments.length > 1 && draft.segments.splice(i, 1)],
+          ['edit', open ? 'Close settings' : 'Edit settings', () => (selected = open ? -1 : i)],
+          ['copy', 'Duplicate', () => draft.segments.splice(i + 1, 0, structuredClone(s))],
+          ['x', 'Remove', () => draft.segments.length > 1 && draft.segments.splice(i, 1)],
         ] as const
       ).map(([text, title, act]) => {
         const b = document.createElement('button')
-        b.textContent = text
+        b.append(icon(text))
         b.title = title
         b.setAttribute('aria-label', `${title}: ${piece.label} ${i + 1}`)
-        if (text === '✎') {
+        if (text === 'edit') {
           b.className = 'edit'
           b.setAttribute('aria-pressed', String(open))
         }
@@ -613,8 +613,6 @@ function changed(rebuild = true) {
     `${draft.segments.length} pieces · ${course.finish_x.toFixed(2)} m · ${course.time_limit_s} s limit`
   const title = $<HTMLInputElement>('title')
   if (document.activeElement !== title) title.value = draft.title
-  $('trainOne').textContent =
-    `python starter/wipeout.py train --courses ${course.name}.course.json,island --name my-duck --hub <your-hf-user>/wipeout-training`
   try {
     localStorage.setItem(STORE, JSON.stringify(draft))
   } catch {}
@@ -680,7 +678,7 @@ worker.onmessage = ({
   if (data.error) {
     status.textContent = 'The course could not be simulated: ' + data.error
     running = false
-  } else if (data.ready) status.textContent = 'Ready. Build a course or press Randomize, then race your duck.'
+  } else if (data.ready) status.textContent = 'Ready.'
   else if (data.run) {
     queued = []
     live = data.run
@@ -802,7 +800,10 @@ function setSpecs(entries = current().courses) {
 }
 function fillSaveButton() {
   const exists = current().courses.some((e) => e.draft.title === draft.title)
-  $('addToSet').textContent = exists ? `Update “${draft.title}” in set` : 'Save course to set'
+  $('addToSet').querySelector('span')!.textContent = exists ? 'Update in set' : 'Save course'
+  $('addToSet').title = exists
+    ? `Replace “${draft.title}” in the set with this version`
+    : 'Add this course to the set'
 }
 
 function fillSets() {
@@ -841,7 +842,7 @@ function fillSets() {
           ? 'Finished'
           : `${Math.round(entry.result.progress * 100)}%`
       badge.title = entry.result ? 'Autopilot: ' + describe(entry.result) : 'Not tested yet'
-      remove.textContent = '✕'
+      remove.append(icon('x'))
       remove.title = 'Remove from set'
       remove.setAttribute('aria-label', 'Remove ' + entry.draft.title + ' from the set')
       remove.onclick = () => {
@@ -857,11 +858,11 @@ function fillSets() {
   const finished = done.filter((e) => e.result!.outcome === 'finished').length
   $('setSummary').textContent = !entries.length
     ? 'This set is empty. Save the course above, or add random ones.'
-    : `${entries.length} courses` +
+    : (entries.length === 1 ? '1 course' : `${entries.length} courses`) +
       (done.length ? ` · autopilot finished ${finished} of ${done.length} tested` : '')
   $('trainSet').textContent =
     `python starter/wipeout.py train --courses ${setFile()} --name my-duck --hub <your-hf-user>/wipeout-training`
-  for (const id of ['downloadSet', 'testSet', 'copyTrainSet'])
+  for (const id of ['downloadSet', 'testSet', 'trainButton', 'copyTrainSet'])
     $<HTMLButtonElement>(id).disabled = !entries.length || testing
   fillSaveButton()
 }
@@ -876,7 +877,6 @@ $('addToSet').onclick = () => {
   fillSets()
 }
 $('addRandom').onclick = () => {
-  const level = +$<HTMLSelectElement>('level').value
   for (let i = 0; i < 10; i++) current().courses.push({ draft: randomCourse(level) })
   storeSets()
   fillSets()
@@ -911,7 +911,7 @@ $('deleteSet').onclick = () => {
   fillSets()
 }
 $('downloadSet').onclick = () => save(setFile(), setSpecs())
-$('copyTrainSet').onclick = () => copy($('copyTrainSet'), $('trainSet').textContent ?? '')
+$('copyTrainSet').onclick = () => copyText($('trainSet').textContent ?? '')
 $('loadSet').onclick = () => $<HTMLInputElement>('setFile').click()
 $<HTMLInputElement>('setFile').onchange = async (e) => {
   const input = e.target as HTMLInputElement,
@@ -942,10 +942,10 @@ let testing = false,
 function nextTest() {
   if (testAt >= testEntries.length) {
     testing = false
-    $('testSet').textContent = 'Test set with autopilot'
+    $('testSet').querySelector('span')!.textContent = 'Test'
     return fillSets()
   }
-  $('testSet').textContent = `Testing ${testAt + 1} of ${testEntries.length}…`
+  $('testSet').querySelector('span')!.textContent = `${testAt + 1} of ${testEntries.length}…`
   worker.postMessage({ type: 'test', id: String(testAt), course: testSpecs[testAt], speed: pace() })
 }
 function tested({ id, result: r }: { id: string; result?: Result; error?: string }) {
@@ -966,15 +966,47 @@ $('testSet').onclick = () => {
   nextTest()
 }
 
-// ---------- tabs, sharing and agents ----------
-const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')]
-for (const tab of tabs)
-  tab.onclick = () => {
-    for (const t of tabs) {
-      t.setAttribute('aria-selected', String(t === tab))
-      $(t.getAttribute('aria-controls')!).hidden = t !== tab
-    }
+// ---------- menus, sharing and agents ----------
+// Menus and sheets are popovers. Each opens under (or, near the bottom of the window, above) its button.
+for (const pop of document.querySelectorAll<HTMLElement>('[popover]')) {
+  pop.addEventListener('toggle', (e) => {
+    if ((e as ToggleEvent).newState !== 'open') return
+    const opener = document.querySelector(`[popovertarget="${pop.id}"]`)
+    if (!opener) return
+    const at = opener.getBoundingClientRect(),
+      box = pop.getBoundingClientRect()
+    const below = at.bottom + 6 + box.height <= innerHeight
+    pop.style.top = `${Math.max(6, below ? at.bottom + 6 : at.top - 6 - box.height)}px`
+    pop.style.left = `${Math.max(6, Math.min(at.left, innerWidth - box.width - 6))}px`
+  })
+  // A menu closes once one of its items is chosen.
+  if (pop.classList.contains('menu'))
+    pop.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('button')) pop.hidePopover()
+    })
+}
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+  } catch {
+    return window.prompt('Copy this text', value)
   }
+  const toast = $('toast')
+  toast.textContent = 'Copied'
+  toast.hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => (toast.hidden = true), 1500)
+}
+let toastTimer = 0
+function icon(name: string) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+    use = document.createElementNS('http://www.w3.org/2000/svg', 'use')
+  svg.setAttribute('class', 'i')
+  svg.setAttribute('aria-hidden', 'true')
+  use.setAttribute('href', '#i-' + name)
+  svg.append(use)
+  return svg
+}
 
 function save(name: string, data: unknown) {
   const a = document.createElement('a')
@@ -1013,11 +1045,14 @@ What I want: [describe the course or situation here]
 
 Reply with only JSON, no explanation, so I can paste it into the playground: one course object, or a list of course objects if I asked for several (a training set). If you can write files, also save it as <short-name>.course.json (one course) or <short-name>.courses.json (a list).`
 }
-$('copyPrompt').onclick = () => copy($('copyPrompt'), prompt())
-$('copyJson').onclick = () => copy($('copyJson'), JSON.stringify(draft, null, 1))
-$('copyLink').onclick = () => copy($('copyLink'), link())
+$('copyPrompt').onclick = () => copyText(prompt())
+$('copyJson').onclick = () => copyText(JSON.stringify(draft, null, 1))
+$('copyLink').onclick = () => copyText(link())
 $('download').onclick = () => save(`${spec().name}.course.json`, spec())
-$('copyTrain').onclick = () => copy($('copyTrain'), $('trainOne').textContent ?? '')
+$('copyTrain').onclick = () =>
+  copyText(
+    `python starter/wipeout.py train --courses ${spec().name}.course.json,island --name my-duck --hub <your-hf-user>/wipeout-training`,
+  )
 $('load').onclick = () => {
   try {
     const data = JSON.parse(
@@ -1048,8 +1083,21 @@ $<HTMLInputElement>('title').oninput = (e) => {
   draft.title = (e.target as HTMLInputElement).value || 'My course'
   changed(false)
 }
+// Random courses use the difficulty last picked from the menu beside the dice.
+let level = 2
+const levels = [...document.querySelectorAll<HTMLButtonElement>('[data-level]')]
+function fillLevels() {
+  for (const b of levels) b.setAttribute('aria-checked', String(+b.dataset.level! === level))
+}
+for (const b of levels)
+  b.onclick = () => {
+    level = +b.dataset.level!
+    fillLevels()
+    $('randomize').click()
+  }
+fillLevels()
 $('randomize').onclick = () => {
-  draft = randomCourse(+$<HTMLSelectElement>('level').value)
+  draft = randomCourse(level)
   selected = -1
   result.textContent = ''
   changed()
@@ -1074,6 +1122,7 @@ presetPicker.replaceChildren(
   ...presets.map((p) => new Option(p.title, p.name)),
 )
 presetPicker.onchange = () => {
+  $('courseMenu').hidePopover()
   const p = presets.find((c) => c.name === presetPicker.value)
   if (p)
     draft = structuredClone({ title: (p.title + ' remix').slice(0, 40), seed: p.seed, segments: p.segments })

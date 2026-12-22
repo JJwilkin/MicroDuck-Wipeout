@@ -32,26 +32,137 @@
         padding: 14px 14px 10px;
         border-bottom: 1px solid var(--line);
       }
-      .bhead h2 {
-        font-size: 22px;
-        margin: 0;
-      }
       .row {
         display: flex;
         gap: 6px;
         flex-wrap: wrap;
         align-items: center;
       }
-      .bhead .row > * {
+      .bhead .row {
+        flex-wrap: nowrap;
+      }
+      #title {
         flex: 1;
         min-width: 0;
+        font-weight: 750;
       }
-      .bhead .row > #level {
-        flex: 0 0 auto;
+      svg.i {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
       }
-      #randomize::before {
-        content: '🎲';
-        margin-right: 4px;
+      button.icon {
+        padding: 0;
+        min-width: 40px;
+      }
+      .split {
+        display: inline-flex;
+        gap: 1px;
+      }
+      .split button:first-child {
+        border-radius: 11px 0 0 11px;
+      }
+      .split button:last-child {
+        border-radius: 0 11px 11px 0;
+        min-width: 26px;
+      }
+      /* Menus and sheets open beside the button that opened them (placed by playground.ts). */
+      [popover] {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--paper);
+        box-shadow: 0 10px 30px #10365426;
+        padding: 6px;
+        max-height: min(70dvh, 520px);
+        overflow-y: auto;
+      }
+      .menu {
+        min-width: 220px;
+        flex-direction: column;
+      }
+      .menu:popover-open {
+        display: flex;
+      }
+      .menu button,
+      .menu label {
+        justify-content: flex-start;
+        gap: 10px;
+        min-height: 38px;
+        background: none;
+        font-weight: 650;
+        border-radius: 9px;
+        padding: 0 10px;
+      }
+      .menu label {
+        display: flex;
+        align-items: center;
+      }
+      .menu button:hover {
+        background: var(--foam);
+      }
+      .menu label select,
+      .menu label input {
+        flex: 1;
+        min-width: 0;
+        min-height: 36px;
+      }
+      .menu hr {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 4px 6px;
+        width: auto;
+      }
+      .menu [aria-checked='true'] {
+        color: var(--teal);
+      }
+      .menu [aria-checked='true']::after {
+        content: '✓';
+        margin-left: auto;
+      }
+      .menu .danger {
+        color: #b03417;
+      }
+      #pieces:popover-open {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px;
+      }
+      #toast {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        translate: -50%;
+        margin: 0;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: var(--teal);
+        color: white;
+        font-weight: 750;
+        z-index: 10;
+      }
+      #pieces button::before {
+        content: '';
+        width: 10px;
+        height: 10px;
+        flex: none;
+        background: var(--seg);
+        border-radius: 50%;
+      }
+      .sheet {
+        width: min(420px, 92vw);
+        padding: 14px;
+      }
+      .sheet p {
+        margin: 0 0 10px;
+        font-size: 14px;
       }
       #strip {
         display: flex;
@@ -173,29 +284,8 @@
         padding: 10px 14px 14px;
         border-top: 1px solid var(--line);
       }
-      #pieces {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4px;
-        margin-top: 4px;
-      }
-      #pieces button {
-        min-height: 32px;
-        border-radius: 9px;
-        padding: 2px 6px;
-        font-size: 12px;
-        white-space: nowrap;
-        overflow: hidden;
-        gap: 5px;
-        justify-content: flex-start;
-      }
-      #pieces button::before {
-        content: '';
-        width: 8px;
-        height: 8px;
-        flex: none;
-        background: var(--seg);
-        border-radius: 50%;
+      #addPiece {
+        width: 100%;
       }
       .stage {
         min-height: 0;
@@ -226,7 +316,7 @@
         box-shadow: var(--shade);
         font-size: 13px;
       }
-      .runbar label {
+      .runbar #pace {
         margin-left: auto;
       }
       #runStatus,
@@ -243,20 +333,20 @@
       #result[data-outcome='finished'] {
         color: var(--teal);
       }
-      .tabs {
-        display: flex;
-        gap: 4px;
-      }
-      .tabs button[aria-selected='true'] {
-        background: var(--navy, #103654);
-        color: white;
-      }
       .panel {
         padding: 16px;
         flex: none;
       }
-      .panel p {
-        margin: 6px 0 10px;
+      #setPick {
+        flex: 1;
+        min-width: 0;
+        justify-content: flex-start;
+      }
+      .actions {
+        margin-top: 8px;
+      }
+      .actions > * {
+        flex: 1;
       }
       #setList {
         list-style: none;
@@ -309,6 +399,7 @@
         min-height: 100px;
         margin: 10px 0 6px;
         display: block;
+        box-sizing: border-box;
         font:
           12px ui-monospace,
           monospace;
@@ -339,114 +430,238 @@
   </head>
   <body class="watch">
     <!-- mast -->
+    <svg hidden>
+      <symbol id="i-dice" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="4" />
+        <circle cx="8" cy="8" r="1.3" fill="currentColor" />
+        <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+        <circle cx="16" cy="16" r="1.3" fill="currentColor" />
+      </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1.4" fill="currentColor" />
+        <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+        <circle cx="19" cy="12" r="1.4" fill="currentColor" />
+      </symbol>
+      <symbol id="i-caret" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-agent" viewBox="0 0 24 24">
+        <path
+          d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8ZM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z"
+        />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+      </symbol>
+      <symbol id="i-drive" viewBox="0 0 24 24">
+        <path
+          d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15a3 3 0 0 0 5.4 2l1.6-2h6l1.6 2a3 3 0 0 0 5.4-2l-.7-6.4A4 4 0 0 0 17.3 5Z"
+        />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></symbol>
+      <symbol id="i-open" viewBox="0 0 24 24">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <path
+          d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+        />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="12" height="12" rx="2" />
+        <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+      </symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></symbol>
+      <symbol id="i-remix" viewBox="0 0 24 24">
+        <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+      </symbol>
+      <symbol id="i-test" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m8 12 3 3 5-6" />
+      </symbol>
+      <symbol id="i-train" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l5-6 3 3 6-8M15 4h6v6" /></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4ZM12 7v6M9 10h6" /></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16ZM14 6l4 4" /></symbol>
+      <symbol id="i-grip" viewBox="0 0 24 24">
+        <g fill="currentColor" stroke="none">
+          <circle cx="9" cy="6" r="1.5" />
+          <circle cx="15" cy="6" r="1.5" />
+          <circle cx="9" cy="12" r="1.5" />
+          <circle cx="15" cy="12" r="1.5" />
+          <circle cx="9" cy="18" r="1.5" />
+          <circle cx="15" cy="18" r="1.5" />
+        </g>
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+    </svg>
     <main class="wrap playground">
       <section class="card builder" aria-label="Course builder">
         <div class="bhead">
-          <h2>Build a course</h2>
           <div class="row">
             <input id="title" type="text" maxlength="40" aria-label="Course title" placeholder="My course" />
-            <select id="preset" aria-label="Remix a level"></select>
-          </div>
-          <div class="row">
-            <button id="randomize" class="gold" title="Make a random course at the chosen level">
-              Randomize
+            <span class="split">
+              <button id="randomize" class="gold icon" title="Random course" aria-label="Random course">
+                <svg class="i"><use href="#i-dice" /></svg>
+              </button>
+              <button
+                class="gold icon"
+                popovertarget="levelMenu"
+                title="How hard random courses are"
+                aria-label="Random course difficulty"
+              >
+                <svg class="i"><use href="#i-caret" /></svg>
+              </button>
+            </span>
+            <button
+              class="icon"
+              popovertarget="agentSheet"
+              title="Make courses with a coding agent"
+              aria-label="Coding agent"
+            >
+              <svg class="i"><use href="#i-agent" /></svg>
             </button>
-            <select id="level" aria-label="Level for random courses">
-              <option value="1">Easy</option>
-              <option value="2" selected>Medium</option>
-              <option value="3">Hard</option>
-            </select>
-            <button id="clear" title="Start again from an empty deck">Clear</button>
+            <button class="icon" popovertarget="courseMenu" title="More" aria-label="Course menu">
+              <svg class="i"><use href="#i-more" /></svg>
+            </button>
           </div>
           <div id="strip" aria-label="The course from start to finish"></div>
           <p id="length"></p>
         </div>
         <ol id="segments" aria-label="Pieces"></ol>
         <div class="bfoot">
-          <small class="eyebrow">Add after the selected piece</small>
-          <div id="pieces"></div>
+          <button id="addPiece" popovertarget="pieces">
+            <svg class="i"><use href="#i-plus" /></svg>Add piece
+          </button>
         </div>
       </section>
       <section class="stage">
         <div class="view"><canvas aria-label="The course"></canvas></div>
         <div class="row runbar">
-          <button class="gold" id="auto">Race duck</button>
-          <button id="drive" hidden>Drive course</button>
-          <button id="stop" hidden>Stop</button>
-          <button class="soft" id="saveReplay" hidden>Download replay</button>
-          <label class="row"
-            >Speed
-            <select id="pace">
-              <option value="0.35">Walk</option>
-              <option value="0.5" selected>Fast walk</option>
-              <option value="0.8">Sprint</option>
-            </select></label
-          >
+          <button class="gold" id="auto">
+            <svg class="i"><use href="#i-play" /></svg>Race duck
+          </button>
+          <button id="drive" hidden>
+            <svg class="i"><use href="#i-drive" /></svg>Drive
+          </button>
+          <button id="stop" hidden>
+            <svg class="i"><use href="#i-stop" /></svg>Stop
+          </button>
+          <button class="icon" id="saveReplay" title="Download replay" aria-label="Download replay" hidden>
+            <svg class="i"><use href="#i-download" /></svg>
+          </button>
+          <select id="pace" aria-label="Duck speed">
+            <option value="0.35">Walk</option>
+            <option value="0.5" selected>Fast walk</option>
+            <option value="0.8">Sprint</option>
+          </select>
         </div>
         <p id="runStatus" role="status">Loading physics…</p>
         <p id="result" role="status"></p>
         <p class="note" id="keys" hidden>
           W / S walk, A / D turn, Q / E sidestep, Shift + W sprint, Space jump.
         </p>
-        <div class="tabs" role="tablist">
-          <button role="tab" aria-selected="true" aria-controls="setPanel">Course set</button>
-          <button role="tab" aria-selected="false" aria-controls="agentPanel">Coding agent</button>
-          <button role="tab" aria-selected="false" aria-controls="sharePanel">Share this course</button>
-        </div>
-        <div class="card panel" id="setPanel" role="tabpanel">
-          <p>
-            Collect courses into a set, test them with the autopilot, then train your duck on the whole set.
-          </p>
+        <section class="card panel" id="setPanel" aria-label="Course set">
           <div class="row">
             <select id="setPick" aria-label="Course set"></select>
-            <input id="setName" type="text" maxlength="40" aria-label="Set name" />
-            <button id="newSet">New set</button>
-            <button id="deleteSet">Delete set</button>
-          </div>
-          <div class="row" style="margin-top: 8px">
-            <button class="gold" id="addToSet">Save course to set</button>
-            <button id="addRandom" title="Add ten random courses at the level chosen next to Randomize">
-              Add 10 random
+            <button class="icon" popovertarget="setMenu" title="Set options" aria-label="Set menu">
+              <svg class="i"><use href="#i-more" /></svg>
             </button>
-            <button id="testSet">Test set with autopilot</button>
-            <button id="downloadSet">Download set</button>
-            <button id="loadSet">Open set file</button>
-            <input id="setFile" type="file" accept=".json,application/json" hidden />
+          </div>
+          <div class="row actions">
+            <button class="gold" id="addToSet">
+              <svg class="i"><use href="#i-save" /></svg><span>Save course</span>
+            </button>
+            <button id="testSet" title="Race every course with the autopilot">
+              <svg class="i"><use href="#i-test" /></svg><span>Test</span>
+            </button>
+            <button id="trainButton" popovertarget="trainSheet" title="Train a duck on this set">
+              <svg class="i"><use href="#i-train" /></svg>Train
+            </button>
           </div>
           <ol id="setList" aria-label="Courses in the set"></ol>
           <p id="setSummary" role="status"></p>
-          <small class="eyebrow">Train on the set</small>
-          <p>Download the set into your copy of the repository, then run:</p>
-          <pre id="trainSet"></pre>
-          <button id="copyTrainSet">Copy command</button>
-        </div>
-        <div class="card panel" id="agentPanel" role="tabpanel" hidden>
-          <p>
-            Copy this prompt into Codex, Claude Code or another agent and describe the course you want, or ask
-            for several to make a set. Paste what it gives back below: a list of courses becomes a new set.
-          </p>
-          <button class="gold" id="copyPrompt">Copy prompt</button>
-          <textarea
-            id="paste"
-            aria-label="Paste a course or a list of courses"
-            placeholder='Paste a course here: {"title": …, "segments": [ … ]}'
-          ></textarea>
-          <div class="row">
-            <button id="load">Load pasted course</button><span id="pasteStatus" role="status"></span>
-          </div>
-        </div>
-        <div class="card panel" id="sharePanel" role="tabpanel" hidden>
-          <div class="row">
-            <button id="copyLink">Copy link</button>
-            <button id="copyJson">Copy course JSON</button>
-            <button id="download">Download .course.json</button>
-          </div>
-          <p>Train on just this course, mixed with the island levels:</p>
-          <pre id="trainOne"></pre>
-          <button id="copyTrain">Copy command</button>
-        </div>
+        </section>
       </section>
     </main>
+
+    <div class="menu" id="levelMenu" popover>
+      <button data-level="1" role="menuitemradio">Easy</button>
+      <button data-level="2" role="menuitemradio">Medium</button>
+      <button data-level="3" role="menuitemradio">Hard</button>
+    </div>
+    <div class="menu" id="courseMenu" popover>
+      <label
+        ><svg class="i"><use href="#i-remix" /></svg
+        ><select id="preset" aria-label="Remix a level"></select
+      ></label>
+      <button id="clear">
+        <svg class="i"><use href="#i-reset" /></svg>Start over
+      </button>
+      <hr />
+      <button id="copyLink">
+        <svg class="i"><use href="#i-link" /></svg>Copy link
+      </button>
+      <button id="copyJson">
+        <svg class="i"><use href="#i-copy" /></svg>Copy course JSON
+      </button>
+      <button id="download">
+        <svg class="i"><use href="#i-download" /></svg>Download .course.json
+      </button>
+      <button id="copyTrain">
+        <svg class="i"><use href="#i-train" /></svg>Copy command to train on it
+      </button>
+    </div>
+    <div class="menu" id="pieces" popover></div>
+    <div class="menu" id="setMenu" popover>
+      <label
+        ><svg class="i"><use href="#i-edit" /></svg
+        ><input id="setName" type="text" maxlength="40" aria-label="Set name"
+      /></label>
+      <button id="newSet">
+        <svg class="i"><use href="#i-plus" /></svg>New set
+      </button>
+      <button id="addRandom">
+        <svg class="i"><use href="#i-dice" /></svg>Add 10 random courses
+      </button>
+      <hr />
+      <button id="loadSet">
+        <svg class="i"><use href="#i-open" /></svg>Open set file
+      </button>
+      <button id="downloadSet">
+        <svg class="i"><use href="#i-download" /></svg>Download set
+      </button>
+      <hr />
+      <button id="deleteSet" class="danger">
+        <svg class="i"><use href="#i-trash" /></svg>Delete set
+      </button>
+    </div>
+    <p id="toast" role="status" hidden></p>
+    <input id="setFile" type="file" accept=".json,application/json" hidden />
+    <div class="sheet" id="trainSheet" popover>
+      <p>Download the set into your copy of the repository, then run:</p>
+      <pre id="trainSet"></pre>
+      <button class="gold" id="copyTrainSet">
+        <svg class="i"><use href="#i-copy" /></svg>Copy command
+      </button>
+    </div>
+    <div class="sheet" id="agentSheet" popover>
+      <p>
+        Copy the prompt into Codex, Claude Code or another agent and describe the course you want, or ask for
+        several. Paste what it gives back here. A list of courses becomes a new set.
+      </p>
+      <button class="gold" id="copyPrompt">
+        <svg class="i"><use href="#i-copy" /></svg>Copy prompt
+      </button>
+      <textarea
+        id="paste"
+        aria-label="Paste a course or a list of courses"
+        placeholder='Paste a course here: {"title": …, "segments": [ … ]}'
+      ></textarea>
+      <div class="row"><button id="load">Load</button><span id="pasteStatus" role="status"></span></div>
+    </div>
     <script type="module" src="./playground.ts"></script>
   </body>
 </html>
