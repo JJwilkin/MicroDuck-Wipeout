@@ -8,12 +8,13 @@ import {
   explain,
   finishSignIn,
   framed,
-  jobIsLive,
+  endIfDead,
   publishBest,
   session,
   signIn,
   stopTraining,
 } from './hub'
+import { DATASET, myRuns, rememberRuns } from './my-runs'
 import type { Replay, World } from '../render/types'
 
 type Level = {
@@ -58,7 +59,9 @@ const signInProblem = await finishSignIn().then(
   (error) => explain(error),
 )
 const params = new URLSearchParams(location.search)
-const hub = params.get('hub')
+const chosen = params.has('hub') || params.has('runs')
+const hub = chosen ? params.get('hub') : await myRuns()
+if (hub) params.set('hub', hub)
 const base = new URL(
   params.get('runs') ?? (hub ? `https://huggingface.co/datasets/${hub}/resolve/main/` : 'training-sample/'),
   location.href,
@@ -78,6 +81,10 @@ const words = (outcome: string) => outcome.replaceAll('_', ' ')
 // Datasets and URL parameters supply arguments for commands people paste into a shell.
 const shellArg = (s: string) => (/^[\w./-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'")
 const live = (r: Summary | Run) => r.status === 'queued' || r.status === 'running'
+// Only the owner's sign-in can ask Hugging Face about a job, so everyone else sees that it went quiet.
+const QUIET_MS = 45 * 60_000
+const stateOf = (r: Summary | Run) =>
+  live(r) && Date.now() - Date.parse(r.updated_at) > QUIET_MS ? 'no reports' : r.status
 
 let selected = params.get('run')
 let shown = ''
@@ -325,9 +332,10 @@ async function ownerControls(run: Run) {
   const note = (text: string) => ($('ownerNote').textContent = text)
   const [user] = (hub ?? '').split('/')
   const s = session()
-  // A job cut off by its time limit never gets to write its last status.
-  const ended =
-    live(run) && run.job && s?.user === user && !(await jobIsLive(s, run.job.id).catch(() => true))
+  if (live(run) && run.job && s?.user === user && (await endIfDead(s, run.id).catch(() => false))) {
+    refresh()
+    return
+  }
   if (selected !== run.id) return
   box.replaceChildren()
   box.hidden = !hub || hub !== datasetOf(user) || !(live(run) ? run.job : run.best)
@@ -373,12 +381,7 @@ async function ownerControls(run: Run) {
       location.href = 'duck.html?id=' + encodeURIComponent(await enterDuck(repo))
     }).className = 'gold'
   }
-  if (ended) {
-    $('runState').textContent = 'ended'
-    $('runState').dataset.state = 'stopped'
-    note('The Hugging Face job has ended, at its time limit or on an error. Every checkpoint so far is kept.')
-  }
-  if (ended || !live(run)) return race()
+  if (!live(run)) return race()
   add('Stop this run', async () => {
     if (!confirm('Stop this run? Its checkpoints are kept, and Hugging Face stops charging for it.')) return
     note('Stopping…')
@@ -398,7 +401,7 @@ async function show(id: string) {
         .map((l) => JSON.parse(l))
     : []
   if (selected !== id) return
-  const stamp = JSON.stringify([id, run.status, run.updated_at, rows.length])
+  const stamp = JSON.stringify([id, stateOf(run), run.updated_at, rows.length])
   if (stamp === shown) {
     if (live(run) && session()) void ownerControls(run) // the job may have ended without a word
     return
@@ -419,10 +422,13 @@ async function show(id: string) {
     run.job ? 'Hugging Face · ' + run.job.flavor : 'Local training',
     ...(live(run) ? ['Last report ' + new Date(run.updated_at).toLocaleString()] : []),
   ].join(' · ')
-  $('runState').textContent = run.status
-  $('runState').dataset.state = run.status
+  $('runState').textContent = $('runState').dataset.state = stateOf(run)
   commands(run)
-  $('ownerNote').textContent = signInProblem
+  $('ownerNote').textContent =
+    signInProblem ||
+    (run.status === 'failed' && run.job
+      ? 'The Hugging Face job was cut off by an error or its time limit. Every checkpoint so far is kept.'
+      : '')
   void ownerControls(run)
   const last = rows.at(-1)
   $('count').textContent = String(run.checkpoints)
@@ -488,9 +494,9 @@ async function refresh() {
       ...index.runs.map((r) => {
         const button = el('button')
         button.setAttribute('aria-current', String(r.id === selected))
-        const state = el('span', r.status)
+        const state = el('span', stateOf(r))
         state.className = 'state'
-        state.dataset.state = r.status
+        state.dataset.state = stateOf(r)
         const title = el('strong', r.name)
         title.append(state)
         button.append(
@@ -534,6 +540,18 @@ async function refresh() {
   }
   if (again && version === revision) poll = window.setTimeout(refresh, 20000)
 }
+$<HTMLFormElement>('open').onsubmit = (e) => {
+  e.preventDefault()
+  const typed = $<HTMLInputElement>('hub')
+    .value.trim()
+    .replace(/^https:\/\/huggingface\.co\/(datasets\/)?|\/$/g, '')
+  if (!typed) return
+  const dataset = typed.includes('/') ? typed : typed + '/' + DATASET
+  rememberRuns(dataset)
+  location.search = '?' + new URLSearchParams({ hub: dataset })
+}
+// The island keeps this page loaded. Coming back to the sample after starting a run shows the run.
+if (!chosen && !hub) addEventListener('resume', async () => (await myRuns()) && location.reload())
 if (hub) {
   $<HTMLInputElement>('hub').value = hub
   $('source').textContent = hub
