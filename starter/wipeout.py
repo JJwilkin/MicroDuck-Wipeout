@@ -3,7 +3,7 @@
     python starter/wipeout.py pack-skill <slot> <checkpoint.onnx> --name <name> --out <pack.skill.json>
     python starter/wipeout.py equip <duck-folder> <pack.skill.json> ... --out <new-folder>
     python starter/wipeout.py check  <duck-folder>
-    python starter/wipeout.py eval   <duck-folder> [--courses drills|cup|practice] [--replays DIR]
+    python starter/wipeout.py eval   <duck-folder> [--courses cup|test|drills|practice] [--replays DIR]
     python starter/wipeout.py race   <duck-folder> <course-name|my.course.json> [--out run.replay.json]
     python starter/wipeout.py publish <duck-folder> --repo <hf-user>/<repo-name>
     python starter/wipeout.py train  --courses island --name my-duck   (see starter/train_level.py)
@@ -12,8 +12,9 @@
     python starter/wipeout.py log    <run-id> <duck-folder> [--skill trail=checkpoint.onnx]
 
 `eval` uses the same simulator and scorer as the server, on the public practice courses, and
-compares with Dodger v2, the reference duck. The server races on hidden courses drawn from the
-same generator, so a duck that only memorises the practice courses will score lower there.
+compares with Dodger v2, the reference duck. The server ranks ducks on hidden courses. Use
+`--courses test` for courses drawn the same way: a duck that only memorised its training
+courses scores lower there.
 """
 from __future__ import annotations
 
@@ -33,9 +34,6 @@ sys.path.insert(0, str(ROOT / "starter"))
 
 COURSES = ROOT / "sim" / "web" / "courses.json"
 BASELINE = Path(__file__).resolve().parent / "baseline-dodge-v2.json"
-CUP = ["course-d1-s100", "course-d1-s103", "course-d1-s124", "course-d1-s106", "course-d1-s118",
-       "course-d1-s115", "course-d1-s121", "course-d2-s101", "course-d2-s122", "course-d1-s109",
-       "course-d2-s113", "course-d2-s107"]
 TAG = "microduck-wipeout"
 
 
@@ -48,17 +46,6 @@ def course_spec(name: str) -> dict:
     if name.endswith(".json"):
         return json.loads(Path(name).read_text())
     return courses()[name]
-
-
-def pick(which: str) -> list[str]:
-    names = list(courses())
-    if which == "drills":
-        return [n for n in names if n.startswith("drill-")]
-    if which == "cup":
-        return CUP
-    if which == "practice":
-        return names
-    return which.split(",")
 
 
 def cmd_check(args) -> int:
@@ -75,28 +62,29 @@ def cmd_check(args) -> int:
     return 0
 
 
-def _race_one(job: tuple[str, str, str | None]) -> dict:
-    folder, name, replays = job
+def _race_one(job: tuple[str, dict, str | None]) -> dict:
+    folder, course, replays = job
     from duck_rl.course import Course
     from duck_rl.entry import load_duck, race
 
-    course = course_spec(name)
     replay = race(load_duck(folder), Course.from_dict(course), 0, kind=course.get("kind"),
                   title=course.get("title"))
     if replays:
         Path(replays).mkdir(parents=True, exist_ok=True)
         (Path(replays) / f"{course['name']}.replay.json").write_text(json.dumps(replay, separators=(",", ":")))
     result = replay["results"][0]
-    return {"course": course["name"], "title": course.get("title", name), **{
+    return {"course": course["name"], "title": course.get("title", course["name"]), **{
         k: result.get(k) for k in ("outcome", "points", "finish_time_s", "stuck_on")}}
 
 
 def cmd_eval(args) -> int:
     if cmd_check(args):
         return 1
-    names = pick(args.courses)
+    from duck_rl.training_run import resolve_courses
+
+    specs = resolve_courses(args.courses)
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
-    jobs = [(str(args.duck), n, args.replays) for n in names]
+    jobs = [(str(args.duck), spec, args.replays) for spec in specs]
     rows = []
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for row in pool.map(_race_one, jobs):
@@ -339,9 +327,10 @@ def main() -> int:
     p = sub.add_parser("check", help="validate a duck folder")
     p.add_argument("duck", type=Path)
     p.set_defaults(func=cmd_check)
-    p = sub.add_parser("eval", help="race the practice courses and compare with Dodger v2")
+    p = sub.add_parser("eval", help="race a set of courses and compare with Dodger v2")
     p.add_argument("duck", type=Path)
-    p.add_argument("--courses", default="cup", help="drills, cup (default), practice, or names joined by commas")
+    p.add_argument("--courses", default="cup", help="cup (default), test (new courses like the hidden ones; test:7 draws others), island, peak, "
+                        "drills, practice, course names or .json files, joined by commas")
     p.add_argument("--replays", help="folder to write each run's replay into")
     p.add_argument("--json", help="write the results here")
     p.add_argument("--workers", type=int, default=None)

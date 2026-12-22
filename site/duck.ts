@@ -86,17 +86,25 @@ async function show() {
     count.append(element('dt', key.replace('_', ' ')), element('dd', String(duck[key])))
     $('counts').append(count)
   }
-  for (const spot of duck.weak_spots) {
+  const skills = duck.skill_results?.length ? duck.skill_results : null
+  if (skills) {
+    $('weakTitle').textContent = 'Hidden test by skill'
+    $('weakNote').textContent = 'Hidden races finished'
+  }
+  const bars = skills
+    ? skills.map((s) => ({ name: s.skill, value: s.finished, runs: s.runs, label: ' finishes' }))
+    : duck.weak_spots.map((s) => ({ name: s.obstacle, value: s.failed, runs: s.runs, label: ' failures' }))
+  for (const { name: id, value, runs, label } of bars) {
     const row = element('div')
-    const name = spot.obstacle.replaceAll('_', ' ')
+    const name = id.replaceAll('_', ' ')
     const bar = element('progress')
-    bar.setAttribute('aria-label', name + ' failures')
-    bar.max = spot.runs || 1
-    bar.value = spot.failed
-    row.append(element('span', name), bar, element('strong', spot.failed + ' / ' + spot.runs))
+    bar.setAttribute('aria-label', name + label)
+    bar.max = runs || 1
+    bar.value = value
+    row.append(element('span', name), bar, element('strong', value + ' / ' + runs))
     $('weak').append(row)
   }
-  if (!duck.weak_spots.length) $('weak').textContent = 'No weak spots recorded.'
+  if (!bars.length) $('weak').textContent = 'No weak spots recorded.'
   await highlights(duck)
 }
 

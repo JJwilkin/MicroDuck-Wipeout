@@ -22,9 +22,9 @@ class MotorTests(unittest.TestCase):
         with patch.dict(os.environ, SEASON_SECRET="test"):
             import arena
         checkpoint = POLICIES / "dash-run2-r500.onnx"
-        course = arena.season_courses("test")[0]
+        course = arena.SHOWCASE[0]
         expected = race(load_duck(PILOT), course, kind="season", skill_files={"trail": checkpoint})
-        expected["course"]["title"] = "Season course 1"
+        expected["course"]["title"] = "Showcase 1"
         expected["ducks"][0]["build"]["skills"]["trail"] = "Dash"
 
         def download(repo, revision, local_dir, allow_patterns):
@@ -44,10 +44,11 @@ class MotorTests(unittest.TestCase):
             patch.multiple(
                 arena,
                 DIR=Path(tmp),
-                COURSES=[course],
+                SHOWCASE=[course],
+                HIDDEN=arena.HIDDEN[:1],
                 RESULTS_REPO=None,
                 queue=deque(),
-                state={"version": 1, "ducks": {}, "runs": {}, "events": []},
+                state={"version": 1, "ducks": {}, "runs": {}, "hidden": {}, "entries": {}, "events": []},
             ),
         ):
             arena.enter("test/racer", "a" * 40, "test", {})
