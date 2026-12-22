@@ -1,6 +1,6 @@
 import { skillSlots, readSkill, motors } from '../../sim/web/skills.js'
 import { communitySkills, openBuilder, takeBuild } from './builder'
-import { download, hubDuck, modelInfo, modelRoot, prepareDuck } from '../duck-files'
+import { download, hubDuck, modelInfo, modelRoot, prepareDuck, type DuckMessage } from '../duck-files'
 import {
   followLive,
   liveDuck,
@@ -101,6 +101,22 @@ liveEvents.addEventListener('failed', (e) => {
     'Could not start ' + liveDuck.name + '. Tap a pilot to retry. ' + (e as CustomEvent).detail
   badge('Recorded demo')
 })
+// The Playground, open in the workspace panel, races the island's duck, and a duck picked there races here.
+function shareDuck(target: MessageEventSource | null) {
+  ;(target as Window | null)?.postMessage({ wipeoutDuck: liveDuck } satisfies DuckMessage, location.origin)
+}
+liveEvents.addEventListener('ready', () => {
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>('#workspace iframe'))
+    shareDuck(frame.contentWindow)
+})
+addEventListener('message', (e: MessageEvent<DuckMessage>) => {
+  if (e.origin !== location.origin || !e.data?.wipeoutDuck) return
+  const duck = e.data.wipeoutDuck
+  if (duck === 'get') return shareDuck(e.source)
+  if (duck.repo) rememberDuck(duck.repo)
+  localRaces(duck)
+})
+
 const recent = $('recent')
 const results = new Map<string, HTMLElement>()
 liveEvents.addEventListener('outcome', (e) => {

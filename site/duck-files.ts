@@ -108,7 +108,7 @@ async function loadRuntime(signal: AbortSignal, progress: (size: number) => void
  * @param progress Called with a status line while the engine downloads.
  */
 export async function prepareDuck(model: LiveDuck, signal: AbortSignal, progress: (text: string) => void) {
-  if (model.kind !== 'network') return model
+  if (model.kind !== 'network' || model.level || model.runtime) return model
   model.level = await levelWeights(model.manifest, model.weights)
   if (!model.level && !runtime) {
     progress('Preparing ' + model.name + '…')
@@ -118,3 +118,9 @@ export async function prepareDuck(model: LiveDuck, signal: AbortSignal, progress
   } else if (!model.level) model.runtime = runtime
   return model
 }
+
+/**
+ * The message the island and an embedded Playground exchange to race the same duck: `'get'` asks for
+ * the island's current duck, and a LiveDuck is a ready-to-race duck (picked on either page).
+ */
+export type DuckMessage = { wipeoutDuck: 'get' | LiveDuck }

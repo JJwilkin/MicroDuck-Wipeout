@@ -7,7 +7,7 @@ import { completeCourse } from '../sim/web/scene.js'
 import type { Replay, World, Frame, Segment } from '../render/types'
 import world from '../worlds/pool-party/world.json'
 import type { LiveDuck } from '../render/island/island'
-import { download, hubDuck, prepareDuck } from './duck-files'
+import { download, hubDuck, prepareDuck, type DuckMessage } from './duck-files'
 import { savedDucks } from './arena'
 import coursePilot from '../starter/examples/course-pilot/manifest.json'
 import blindWalker from '../starter/examples/blind-walker/manifest.json'
@@ -723,7 +723,16 @@ $('auto').onclick = () => run(racer.key === 'auto' ? 'auto' : 'duck')
 
 // ---------- choosing the duck ----------
 // The autopilot jumps gaps by itself. Any other duck is the island's pilot code running its own model.
-type Choice = { key: string; name: string; note: string; load?: (signal: AbortSignal) => Promise<LiveDuck> }
+type Choice = {
+  key: string
+  name: string
+  note: string
+  load?: (signal: AbortSignal) => Promise<LiveDuck>
+  /** The loaded duck, kept so the island can race it too. */
+  model?: LiveDuck
+  /** Picked on the island, so not sent back to it. */
+  fromIsland?: boolean
+}
 const builtIn = (kind: LiveDuck['kind'], name: string, color: string) => async () => ({ kind, name, color })
 const starterDuck = (manifest: { name: string }, url: string, color: string) => async (signal: AbortSignal) =>
   ({
@@ -822,9 +831,11 @@ function showDuck() {
   $('pace').hidden = !['auto', 'trail'].includes(racer.key)
 }
 
-async function chooseDuck(choice: Choice) {
+async function chooseDuck(choice: Choice, fromIsland = false) {
   $('duckMenu').hidePopover()
-  if (testing) return void (status.textContent = 'Wait for the set test to finish, then change ducks.')
+  choice.fromIsland = fromIsland
+  if (testing)
+    return void (fromIsland || (status.textContent = 'Wait for the set test to finish, then change ducks.'))
   if (running) $('stop').click()
   choosing?.request.abort()
   if (!choice.load) {
@@ -841,6 +852,7 @@ async function chooseDuck(choice: Choice) {
     })
     if (request.signal.aborted) return
     if (choice.key.startsWith('hub:')) choice.name = model.name
+    choice.model = model
     worker.postMessage({ type: 'duck', model })
   } catch (error) {
     if (request.signal.aborted) return
@@ -860,23 +872,47 @@ function duckLoaded(error?: string) {
   settle(choice)
 }
 function settle(choice: Choice) {
+  const picked = racer !== choice && choice.model && !choice.fromIsland
   racer = choice
+  // Inside the island, the island races the duck picked here.
+  if (picked && embedded)
+    parent.postMessage({ wipeoutDuck: choice.model! } satisfies DuckMessage, location.origin)
   try {
-    localStorage.setItem(DUCK_STORE, choice.key)
+    if (!choice.key.startsWith('island:')) localStorage.setItem(DUCK_STORE, choice.key)
   } catch {}
   showDuck()
   fillDucks()
   if (!running) status.textContent = choice.name + ' is ready. Press Race.'
 }
 $('duckPick').addEventListener('click', fillDucks)
-{
+
+// Inside the island's panel, start with the island's duck and follow its picker.
+const embedded = parent !== window
+addEventListener('message', (e: MessageEvent<DuckMessage>) => {
+  const duck = e.data?.wipeoutDuck
+  if (e.origin !== location.origin || e.source !== parent || !duck || duck === 'get') return
+  const house = HOUSE.find((c) => c.key === duck.kind)
+  if (house) return racer !== house && void chooseDuck(house, true)
+  if (racer.model?.name === duck.name && racer.model?.repo === duck.repo) return
+  void chooseDuck(
+    {
+      key: duck.repo ? 'hub:' + duck.repo : 'island:' + duck.name,
+      name: duck.name,
+      note: 'Picked on the island',
+      load: async () => duck,
+    },
+    true,
+  )
+})
+if (embedded) parent.postMessage({ wipeoutDuck: 'get' } satisfies DuckMessage, location.origin)
+else {
   const key = localStorage.getItem(DUCK_STORE) ?? 'auto'
   const saved =
     HOUSE.find((c) => c.key === key) ?? (key.startsWith('hub:') ? hubChoice(key.slice(4)) : HOUSE[0])
   if (saved.load) void chooseDuck(saved)
-  showDuck()
-  fillDucks()
 }
+showDuck()
+fillDucks()
 $('drive').hidden = !manualPlay
 $('drive').onclick = () => run('drive')
 $('stop').onclick = () => {
