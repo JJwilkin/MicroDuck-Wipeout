@@ -196,13 +196,14 @@ def gauntlet_course(difficulty: int, seed: int) -> Course:
 def hill_courses() -> list[Course]:
     """Hand-built courses that climb a hill: leap a gap at the top, or slide down ice.
 
-    The 14 cm gap is past a walking stride: the trail walker never stepped across it in
-    18 tries, where it crossed 10 cm about one time in four.
+    The gap was 14 cm until 2026-12-22: past a walking stride (the trail walker never
+    stepped across it in 18 tries) and past any upright long jump trained for it (best
+    10-12 cm). At 8 cm the stock leap skill clears it, and walking still does not.
     """
     up, down = Segment("slope", 0.48, size=0.21), Segment("slope", 0.48, size=-0.21)
     courses = [
         Course("hill-gap", 2, 0, [
-            Segment("flat", 0.2), up, Segment("flat", 0.36), Segment("gap", 0.14),
+            Segment("flat", 0.2), up, Segment("flat", 0.36), Segment("gap", 0.08),
             Segment("flat", 0.36), down, Segment("flat", 0.3)]),
         Course("ice-slide", 2, 0, [
             Segment("flat", 0.2), Segment("slope", 1.0, size=0.12), Segment("flat", 0.2),

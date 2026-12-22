@@ -17,6 +17,7 @@ STOCK = {
     "trail": POLICIES / "trail-run1-r250.onnx",
     "jump": POLICIES / "jump-run1-r250.onnx",
     "skate": POLICIES / "skate-run1-r499.onnx",
+    "leap": POLICIES / "leap-hill.onnx",
 }
 # Inference order in sim/web/duck.json.
 ORDER = ["obs_normalizer._mean", "onnx::Div_24"] + [

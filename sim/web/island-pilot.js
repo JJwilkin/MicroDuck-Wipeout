@@ -188,6 +188,12 @@ function terrain(sim, ground) {
   return heights
 }
 
+/**
+ * Skills that keep the duck until it lands or two seconds pass, as in duck_rl.entry, with
+ * the command each is fed meanwhile: the jump stands still, the leap reads its direction.
+ */
+const HELD_COMMANDS = { jump: [0, 0, 0], leap: [0.3, 0, 0] }
+
 export function pilot(sim, kind, speed, network) {
   if (kind === 'straight')
     return () => {
@@ -204,7 +210,7 @@ export function pilot(sim, kind, speed, network) {
   if (kind === 'dodger') return dodger(view)
   const { senses, memory, run } = network
   let state = new Float32Array(memory),
-    jump = null,
+    held = null,
     airborne = 0
   return async () => {
     const inputs = {}
@@ -225,21 +231,22 @@ export function pilot(sim, kind, speed, network) {
       sim.skills.walk.policy = { run: () => action }
       return [0, 0, 0]
     }
-    if (jump !== null) {
+    if (held !== null) {
       if (!sim.grounded()) airborne++
-      else if (airborne >= 3) jump = null
+      else if (airborne >= 3) held = null
       else airborne = 0
-      if (jump !== null && sim.t - jump >= 2) jump = null
+      if (held !== null && sim.t - held.from >= 2) held = null
     }
-    const skill = ['walk', 'trail', 'jump'][out.skill.indexOf(Math.max(...out.skill))]
-    if (jump === null && skill === 'jump') {
-      jump = sim.t
+    // Ducks made before the leap skill score only walk, trail and jump.
+    const skill = ['walk', 'trail', 'jump', 'leap'][out.skill.indexOf(Math.max(...out.skill))]
+    if (held === null && HELD_COMMANDS[skill]) {
+      held = { skill, from: sim.t }
       airborne = 0
     }
     // Blades down, the walkers hand over to the skill trained on wheels (as in entry.py).
     const skating = sim.blades?.down && (skill === 'walk' || skill === 'trail')
-    sim.use(jump !== null ? 'jump' : skating ? 'skate' : skill)
+    sim.use(held !== null ? held.skill : skating ? 'skate' : skill)
     const [vx, vy, wz] = out.command
-    return jump !== null ? [0, 0, 0] : [clamp(vx, -0.5, 0.8), clamp(vy, -0.3, 0.3), clamp(wz, -1.5, 1.5)]
+    return held !== null ? HELD_COMMANDS[held.skill] : [clamp(vx, -0.5, 0.8), clamp(vy, -0.3, 0.3), clamp(wz, -1.5, 1.5)]
   }
 }

@@ -33,7 +33,7 @@ A duck has a pilot or joint network, a manifest and optional motor skill files (
 - **Senses**, any mix: `body` (joints and IMU), `camera` (64 x 64 head camera, RGB or
   depth), `terrain` (a height map around the feet), `course` (exact obstacle positions and
   timing from the simulator).
-- **Drives**: `skills` (send a speed and pick walk, trail or jump; the equipped motors move the legs,
+- **Drives**: `skills` (send a speed and pick walk, trail, jump or leap; the equipped motors move the legs,
   the quickest start) or `joints` (all 14 joints, end to end).
 
 Every result on the leaderboard shows the senses the duck used, so a camera-only duck and a
