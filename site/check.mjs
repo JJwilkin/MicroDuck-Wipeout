@@ -1,6 +1,6 @@
 // Run from the repository root after tools/build_site.sh.
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 const fromRender = createRequire(new URL('../render/package.json', import.meta.url))
 const { chromium } = fromRender('playwright')
@@ -361,6 +361,103 @@ try {
     set.map((c) => [c.name, c.segments.length]),
     [['playground-two-planks', 2]],
   )
+  // "Train on this set" signs in with Hugging Face, saves the run and starts one CPU job, which the
+  // Training page can then stop. The handler below plays Hugging Face.
+  const hf = { files: {}, jobs: [], stage: 'RUNNING' }
+  const context = page.context()
+  await context.addInitScript(() => {
+    window.huggingface = { variables: { OAUTH_CLIENT_ID: 'site', OAUTH_SCOPES: 'jobs contribute-repos' } }
+  })
+  await context.route('https://huggingface.co/**', async (route) => {
+    const request = route.request()
+    const { pathname, searchParams } = new URL(request.url())
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'authorization,content-type',
+    }
+    const json = (body, status = 200) => route.fulfill({ status, json: body, headers })
+    if (request.method() === 'OPTIONS') return route.fulfill({ headers })
+    if (pathname === '/oauth/authorize') {
+      const back = new URLSearchParams({ code: 'ok', state: searchParams.get('state') })
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<script>location.replace(${JSON.stringify(searchParams.get('redirect_uri') + '?' + back)})</script>`,
+      })
+    }
+    if (pathname === '/.well-known/openid-configuration')
+      return json({
+        authorization_endpoint: 'https://huggingface.co/oauth/authorize',
+        token_endpoint: 'https://huggingface.co/oauth/token',
+        userinfo_endpoint: 'https://huggingface.co/oauth/userinfo',
+      })
+    if (pathname === '/oauth/token')
+      return json({ access_token: 'hf_oauth_test', expires_in: 28800, scope: '' })
+    if (pathname === '/oauth/userinfo') return json({ sub: '1', preferred_username: 'tinkerer' })
+    if (pathname === '/api/jobs/hardware') {
+      const cpu = { name: 'cpu-upgrade', prettyName: 'CPU Upgrade', cpu: '8 vCPU', ram: '32 GB' }
+      const minute = { accelerator: null, unitCostUSD: 0.0005, unitLabel: 'minute' }
+      return json([
+        { ...cpu, ...minute },
+        { ...cpu, ...minute, name: 't4-small', accelerator: { type: 'gpu' } },
+      ])
+    }
+    if (pathname === '/api/repos/create') return json({ url: 'https://huggingface.co/x', id: 'x' })
+    if (pathname.includes('/preupload/'))
+      return json({
+        files: request.postDataJSON().files.map((f) => ({ path: f.path, uploadMode: 'regular' })),
+      })
+    if (pathname.includes('/commit/')) {
+      for (const line of request.postData().split('\n').filter(Boolean)) {
+        const { key, value } = JSON.parse(line)
+        if (key === 'file') hf.files[value.path] = Buffer.from(value.content, 'base64').toString()
+      }
+      return json({ commitUrl: 'https://huggingface.co/x/commit/1', commitOid: '1', hookOutput: '' })
+    }
+    if (pathname.startsWith('/api/jobs/tinkerer')) {
+      if (pathname === '/api/jobs/tinkerer') hf.jobs.push(request.postDataJSON())
+      if (pathname.endsWith('/cancel')) hf.stage = 'CANCELED'
+      return json({ id: 'job1', status: { stage: hf.stage } })
+    }
+    const file = hf.files[pathname.split('/resolve/main/')[1]]
+    return file === undefined ? json({ error: 'Not found' }, 404) : route.fulfill({ body: file, headers })
+  })
+  await page.click('#trainButton')
+  const [launch] = await Promise.all([context.waitForEvent('page'), page.click('#trainHere')])
+  launch.on('pageerror', (e) => errors.push(e.message))
+  launch.on('dialog', (dialog) => dialog.accept())
+  await launch.getByRole('button', { name: 'Sign in with Hugging Face' }).waitFor()
+  assert.deepEqual(await launch.locator('#hardware option, #cost').allTextContents(), [
+    'CPU Upgrade · 8 vCPU · $0.03/hour',
+    '$0.06',
+  ])
+  await launch.fill('#duck', 'Plank Walker')
+  await launch.click('#start')
+  await launch.getByRole('button', { name: 'Start training as tinkerer · up to $0.06' }).click()
+  await launch.waitForURL('**/training.html?*')
+  await launch.getByRole('button', { name: 'Stop this run' }).waitFor()
+  const runId = new URL(launch.url()).searchParams.get('run')
+  // SAVE_RUN=<file> keeps what the page wrote, to resume it with the Python trainer.
+  if (process.env.SAVE_RUN) await writeFile(process.env.SAVE_RUN, JSON.stringify(hf.files))
+  const listed = () => JSON.parse(hf.files['index.json']).runs.map((r) => [r.id, r.status, r.job.id])
+  assert.deepEqual(
+    {
+      jobs: hf.jobs.map((j) => [j.flavor, j.timeoutSeconds, j.environment.RUN_ID, j.environment.RUN_HUB]),
+      courses: JSON.parse(hf.files[runId + '/courses.json']).map((c) => c.name),
+      state: await launch.textContent('#runState'),
+      listed: listed(),
+    },
+    {
+      jobs: [['cpu-upgrade', 7200, runId, 'tinkerer/wipeout-site-training']],
+      courses: ['playground-two-planks'],
+      state: 'queued',
+      listed: [[runId, 'queued', 'job1']],
+    },
+  )
+  await launch.getByRole('button', { name: 'Stop this run' }).click()
+  await launch.locator('#runState[data-state=stopped]').waitFor()
+  assert.deepEqual([hf.stage, listed()], ['CANCELED', [[runId, 'stopped', 'job1']]])
+  await launch.close()
+  await context.unroute('https://huggingface.co/**')
   // The Training page opens on the bundled sample run: a chart per course, and a checkpoint's replay.
   await page.goto(url + 'training.html')
   await page.waitForSelector('#view.ready')

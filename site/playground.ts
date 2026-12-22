@@ -1114,6 +1114,12 @@ $('deleteSet').onclick = () => {
   fillSets()
 }
 $('downloadSet').onclick = () => save(setFile(), setSpecs())
+// A new tab, because Hugging Face's sign-in page cannot open inside the frame the Space runs in. The
+// set travels in the URL: the framed page and the new tab do not share storage.
+$('trainHere').onclick = () => {
+  const set = { name: current().name, courses: setSpecs() }
+  window.open('launch.html#' + encodeURIComponent(JSON.stringify(set)), '_blank')
+}
 $('copyTrainSet').onclick = () => copyText($('trainSet').textContent ?? '')
 $('loadSet').onclick = () => $<HTMLInputElement>('setFile').click()
 $<HTMLInputElement>('setFile').onchange = async (e) => {

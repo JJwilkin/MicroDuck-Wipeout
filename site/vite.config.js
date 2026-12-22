@@ -5,6 +5,15 @@ import { highlights, lead } from './highlights.ts'
 // tools/build_site.sh adds Play and the Cup recordings after Vite finishes.
 export default {
   publicDir: '../render/public',
+  // render/ holds the site's packages.
+  resolve: {
+    alias: {
+      '@huggingface/hub': new URL(
+        '../render/node_modules/@huggingface/hub/dist/browser/index.mjs',
+        import.meta.url,
+      ).pathname,
+    },
+  },
   server: { fs: { allow: ['..'] } },
   worker: {
     format: 'es',
@@ -64,7 +73,7 @@ export default {
             let mast = readFileSync(new URL('./mast.html', import.meta.url), 'utf8')
             if (ctx.filename.endsWith('/playground.html'))
               mast = mast.replace('href="playground.html"', 'href="playground.html" aria-current="page"')
-            if (ctx.filename.endsWith('/training.html'))
+            if (ctx.filename.endsWith('/training.html') || ctx.filename.endsWith('/launch.html'))
               mast = mast.replace('href="training.html"', 'href="training.html" aria-current="page"')
             return html.replace('<!-- mast -->', mast)
           }
@@ -99,6 +108,7 @@ export default {
         tracker: 'tracker.html',
         playground: 'playground.html',
         training: 'training.html',
+        launch: 'launch.html',
         island: 'island/index.html',
       },
       output: {

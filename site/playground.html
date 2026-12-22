@@ -696,9 +696,13 @@
     <p id="toast" role="status" hidden></p>
     <input id="setFile" type="file" accept=".json,application/json" hidden />
     <div class="sheet" id="trainSheet" popover>
-      <p>Download the set into your copy of the repository, then run:</p>
+      <p>Trains on your own Hugging Face account. You see the price before it starts.</p>
+      <button class="gold" id="trainHere">
+        <svg class="i"><use href="#i-train" /></svg>Train on this set
+      </button>
+      <p>Or download the set into your copy of the repository, then run:</p>
       <pre id="trainSet"></pre>
-      <button class="gold" id="copyTrainSet">
+      <button id="copyTrainSet">
         <svg class="i"><use href="#i-copy" /></svg>Copy command
       </button>
     </div>

@@ -7,6 +7,13 @@ sdk: static
 pinned: false
 license: cc-by-nc-sa-4.0
 short_description: Watch and drive robot ducks over a pool obstacle course
+# "Train on this": run a job on the visitor's own account, and create and fill the repos it needs.
+# contribute-repos reaches only repos this app created, never the visitor's other work.
+hf_oauth: true
+hf_oauth_expiration_minutes: 480
+hf_oauth_scopes:
+  - jobs
+  - contribute-repos
 ---
 
 # MicroDuck Wipeout

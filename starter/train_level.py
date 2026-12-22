@@ -345,6 +345,7 @@ def open_run(args: argparse.Namespace):
             pull(args.hub, args.resume, args.runs)
         run = TrainingRun(folder)
         run.meta.update(status="running", pid=os.getpid())
+        run.meta["config"] = DEFAULTS | run.meta["config"]  # a run started on the site lists only its changes
         if args.iterations:  # train on past the run's first target
             run.meta["config"]["iterations"] = args.iterations
         return run
@@ -375,6 +376,8 @@ def train(args: argparse.Namespace) -> int:
     run = open_run(args)
     if args.on == "hf":
         return launch_job(run, args)
+    if args.resume:
+        run._save()  # show a queued run as running before its first checkpoint
     cfg, senses, name = run.meta["config"], run.meta["senses"], run.meta["name"]
     n_obs = sum(SENSE_LEN[s] for s in senses)
     course_at = sum(SENSE_LEN[s] for s in senses[:senses.index("course")]) if "course" in senses else None
