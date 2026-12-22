@@ -827,6 +827,8 @@ function fillDucks() {
 
 function showDuck() {
   $('duckName').textContent = racer.name
+  $('remixHere').hidden = !racer.key.startsWith('hub:')
+  $('remixHere').textContent = `Remix ${racer.name} on this set`
   // Speed sets the pace of the autopilot and the trail walker. Other ducks choose their own.
   $('pace').hidden = !['auto', 'trail'].includes(racer.key)
 }
@@ -1116,10 +1118,12 @@ $('deleteSet').onclick = () => {
 $('downloadSet').onclick = () => save(setFile(), setSpecs())
 // A new tab, because Hugging Face's sign-in page cannot open inside the frame the Space runs in. The
 // set travels in the URL: the framed page and the new tab do not share storage.
-$('trainHere').onclick = () => {
-  const set = { name: current().name, courses: setSpecs() }
+function openTraining(duck?: string) {
+  const set = { name: current().name, courses: setSpecs(), duck }
   window.open('launch.html#' + encodeURIComponent(JSON.stringify(set)), '_blank')
 }
+$('trainHere').onclick = () => openTraining()
+$('remixHere').onclick = () => openTraining(racer.key.replace('hub:', ''))
 $('copyTrainSet').onclick = () => copyText($('trainSet').textContent ?? '')
 $('loadSet').onclick = () => $<HTMLInputElement>('setFile').click()
 $<HTMLInputElement>('setFile').onchange = async (e) => {
