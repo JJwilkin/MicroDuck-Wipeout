@@ -1003,12 +1003,30 @@ function setSpecs(entries = current().courses) {
     return spec({ ...d, title })
   })
 }
+// The set course being edited: the one opened from the set or last saved, else one with the same title.
+let linked: Entry | null = null
+function savedCourse() {
+  const entries = current().courses
+  return (
+    (linked && entries.includes(linked) ? linked : entries.find((e) => e.draft.title === draft.title)) ?? null
+  )
+}
+/** Save course, Saved, or (once a saved course is edited) a choice between updating it and saving a new one. */
 function fillSaveButton() {
-  const exists = current().courses.some((e) => e.draft.title === draft.title)
-  $('addToSet').querySelector('span')!.textContent = exists ? 'Update in set' : 'Save course'
-  $('addToSet').title = exists
-    ? `Replace “${draft.title}” in the set with this version`
-    : 'Add this course to the set'
+  const button = $('addToSet'),
+    saved = savedCourse()
+  const edited = saved !== null && JSON.stringify(saved.draft) !== JSON.stringify(draft)
+  button.querySelector('span')!.textContent = !saved ? 'Save course' : edited ? 'Save changes…' : 'Saved'
+  button.title = !saved
+    ? 'Add this course to the set'
+    : edited
+      ? `Update “${saved.draft.title}” or save this as a new course`
+      : 'This course is in the set'
+  button.classList.toggle('gold', !saved || edited)
+  // An edited course asks first, from the menu the button opens.
+  if (edited) button.setAttribute('popovertarget', 'saveMenu')
+  else button.removeAttribute('popovertarget')
+  $('updateCourse').textContent = saved ? `Update “${saved.draft.title}”` : ''
 }
 
 function fillSets() {
@@ -1035,6 +1053,7 @@ function fillSets() {
       open.append(b, small)
       open.onclick = () => {
         draft = structuredClone(entry.draft)
+        linked = entry
         selected = 0
         result.textContent = ''
         changed()
@@ -1072,15 +1091,28 @@ function fillSets() {
   fillSaveButton()
 }
 
-$('addToSet').onclick = () => {
-  const entries = current().courses
-  const at = entries.findIndex((e) => e.draft.title === draft.title)
+function saveCourse(as: 'new' | 'update') {
+  const entries = current().courses,
+    saved = savedCourse()
+  if (as === 'new') {
+    // A new course needs its own title, or the set would hold two courses of one name.
+    const base = draft.title.replace(/ \d+$/, '')
+    for (let n = 2; entries.some((e) => e.draft.title === draft.title); n++)
+      draft.title = `${base.slice(0, 40 - String(n).length - 1)} ${n}`
+  }
   const entry = { draft: structuredClone(draft) }
-  if (at >= 0) entries[at] = entry
+  if (as === 'update' && saved) entries[entries.indexOf(saved)] = entry
   else entries.push(entry)
+  linked = entry
   storeSets()
   fillSets()
+  changed(false)
 }
+$('addToSet').onclick = () => {
+  if (!$('addToSet').hasAttribute('popovertarget')) saveCourse(savedCourse() ? 'update' : 'new')
+}
+$('updateCourse').onclick = () => saveCourse('update')
+$('saveAsNew').onclick = () => saveCourse('new')
 $('addRandom').onclick = () => {
   for (let i = 0; i < 10; i++) current().courses.push({ draft: randomCourse(level) })
   storeSets()
@@ -1287,9 +1319,11 @@ $('load').onclick = () => {
       storeSets()
       fillSets()
       draft = structuredClone(courses[0].draft)
+      linked = courses[0]
       $('pasteStatus').textContent = `Loaded ${courses.length} courses as a new set.`
     } else {
       draft = toDraft(data)
+      linked = null
       $('pasteStatus').textContent = `Loaded ${draft.segments.length} pieces.`
     }
     selected = 0
@@ -1317,12 +1351,14 @@ for (const b of levels)
 fillLevels()
 $('randomize').onclick = () => {
   draft = randomCourse(level)
+  linked = null
   selected = -1
   result.textContent = ''
   changed()
 }
 $('clear').onclick = () => {
   draft = { title: 'My course', seed: 1, segments: [{ ...PIECES.flat.start }] }
+  linked = null
   selected = 0
   result.textContent = ''
   changed()
@@ -1345,6 +1381,7 @@ presetPicker.onchange = () => {
   const p = presets.find((c) => c.name === presetPicker.value)
   if (p)
     draft = structuredClone({ title: (p.title + ' remix').slice(0, 40), seed: p.seed, segments: p.segments })
+  linked = null
   selected = 0
   presetPicker.value = ''
   changed()
