@@ -2,7 +2,7 @@
 
 Enter a Microduck in [MicroDuck Wipeout](https://huggingface.co/spaces/jjwilkin/microduck-wipeout):
 train it however you like, publish it on Hugging Face with the `microduck-wipeout` tag, and it
-races the season's hidden pool courses on its own.
+races the season's hidden courses on its own.
 
 ## The fast way: let a coding agent do it
 
@@ -58,7 +58,7 @@ python starter/wipeout.py train --courses island --name my-duck
 ```
 
 `--courses` takes any mix, joined by commas, of sets (`island` is the eight courses of the island
-map, `peak` the eight of Snow Peak; also `cup`, `drills`, `practice`), practice course names, and course files ending in
+map, `peak` the eight of Snow Peak; also `cup`, `drills`, `practice`, `test`), practice course names, and course files ending in
 `.json`, such as one saved from the playground. Every ten iterations the current pilot is saved
 as a duck folder and raced three times on each course, so you see where it stands course by
 course:
@@ -141,6 +141,7 @@ See the [file format](../contracts/duck-file.md#pilot-and-motor-skills) for supp
 ```bash
 python starter/wipeout.py check my-duck
 python starter/wipeout.py eval my-duck --courses cup        # 12 courses; or drills, practice (all 99)
+python starter/wipeout.py eval my-duck --courses test       # 54 new courses; test:7 draws others
 python starter/wipeout.py race my-duck course-d1-s115 --out run.replay.json
 ```
 

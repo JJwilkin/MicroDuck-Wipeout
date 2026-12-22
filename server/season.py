@@ -1,28 +1,54 @@
-"""The season's hidden courses, drawn from the practice generator with a secret seed.
+"""The season's courses, drawn from a secret seed (``SEASON_SECRET``).
 
-Entrants train on the 99 public courses; ranks come from these. Without the secret
-(``SEASON_SECRET``) nobody can list them in advance, and a new secret starts a new season.
+- **Showcase** courses have public replays, so anyone can download their layout and train on
+  them. They are for watching and never count towards rank.
+- **Hidden** courses decide points and rank. Their layouts and single results never leave the
+  server: only totals per skill do.
+
+A new secret, or a change to how courses are drawn, starts a new season.
 """
 from __future__ import annotations
 
 import hashlib
+import json
+from dataclasses import dataclass
 
-from duck_rl.course import Course, generate_course
+from duck_rl.course import Course
+from duck_rl.test_set import mixed_courses, test_set
 
-#: Courses per difficulty level.
-MIX = {1: 12, 2: 12, 3: 6}
+SHOWCASE = 8
+#: Races per hidden course, each with its own motor delays, so one lucky run moves a rank less.
+REPEATS = 3
 
 
-def season_courses(secret: str) -> list[Course]:
-    courses = []
-    i = 0
-    for difficulty, count in MIX.items():
-        for _ in range(count):
-            digest = hashlib.sha256(f"{secret}:{i}".encode()).digest()
-            # Practice courses use seeds 100-299; keep season seeds well away from them.
-            seed = 10_000 + int.from_bytes(digest[:4], "big") % 1_000_000_000
-            course = generate_course(difficulty, seed)
-            course.name = f"season-{i + 1:02d}"
-            courses.append(course)
-            i += 1
-    return courses
+@dataclass(frozen=True)
+class HiddenRace:
+    skill: str  # the skill the course tests, or ``mixed``
+    course: Course
+    seed: int
+
+
+@dataclass(frozen=True)
+class Season:
+    showcase: list[Course]
+    hidden: list[HiddenRace]
+
+    @property
+    def fingerprint(self) -> str:
+        """Changes whenever any race of the season does. Private: it is derived from the layouts."""
+        races = [c.to_dict() for c in self.showcase]
+        races += [[r.skill, r.course.to_dict(), r.seed] for r in self.hidden]
+        return hashlib.sha256(json.dumps(races, sort_keys=True).encode()).hexdigest()
+
+
+def draw_season(secret: str) -> Season:
+    # Showcase replays publish their course's seed. Hashing the secret with a different label for
+    # each set keeps that seed from saying anything about the hidden courses.
+    def seed(label: str) -> str:
+        return hashlib.sha256(f"{secret}:{label}".encode()).hexdigest()
+
+    hidden = test_set(seed("hidden"))
+    return Season(
+        showcase=mixed_courses(seed("showcase"), SHOWCASE, "showcase"),
+        hidden=[HiddenRace(skill, course, repeat) for repeat in range(REPEATS) for skill, course in hidden],
+    )

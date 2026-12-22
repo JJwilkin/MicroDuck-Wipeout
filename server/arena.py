@@ -1,17 +1,21 @@
-"""The race server: finds ducks on Hugging Face, races them on the season's hidden courses and
-serves the duck board (``contracts/ducks-board.md``) and every run's replay.
+"""The race server: finds ducks on Hugging Face, races them on the season's courses and
+serves the duck board (``contracts/ducks-board.md``).
+
+A season has showcase courses, whose replays are public, and hidden courses, which decide the
+rank (``season.py``). Nothing served may describe a single hidden course or race: a replay
+holds the whole layout, and entrants could train on it.
 
 Ducks arrive two ways: a visitor pastes a Hugging Face link (``POST /api/enter``), or the
 server finds repos tagged ``microduck-wipeout`` (checked every few minutes). Each duck races
 once per commit. One duck races at a time, on ``ARENA_WORKERS`` processes.
 
 Environment:
-    SEASON_SECRET   seeds the hidden courses (required)
+    SEASON_SECRET   seeds the season's courses (required)
     RESULTS_REPO    HF dataset that keeps state.json and replays across restarts (optional)
     HF_TOKEN        write access to RESULTS_REPO
     ARENA_DIR       working folder (default /tmp/arena)
     ARENA_WORKERS   processes racing courses (default 2)
-    ARENA_COURSES   race only the first N season courses (for tests)
+    ARENA_COURSES   race only the first N showcase courses and N hidden races (for tests)
     MICRODUCK_RL_DIR  Pollen's microduck_rl checkout (the sim needs its runtime)
 
 Run: uvicorn arena:app --app-dir server  (with sim/python on PYTHONPATH)
@@ -40,7 +44,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from overall import controls_used, overall
-from season import season_courses
+from season import draw_season
 
 TAG = "microduck-wipeout"
 DIR = Path(os.environ.get("ARENA_DIR", "/tmp/arena"))
@@ -57,10 +61,15 @@ HOUSE = {
                             "never waits.", ["body", "course"]),
 }
 
-COURSES = season_courses(os.environ["SEASON_SECRET"])[: int(os.environ.get("ARENA_COURSES", "1000"))]
+SEASON = draw_season(os.environ["SEASON_SECRET"])
+_LIMIT = int(os.environ.get("ARENA_COURSES", "1000"))
+SHOWCASE = SEASON.showcase[:_LIMIT]
+HIDDEN = SEASON.hidden[:_LIMIT]
 lock = threading.RLock()
 queue: deque[str] = deque()
-state: dict = {"version": 1, "ducks": {}, "runs": {}, "events": []}
+#: ``runs`` holds showcase rows, which are public. ``hidden`` holds hidden rows, which are not.
+state: dict = {"version": 1, "season": SEASON.fingerprint, "ducks": {}, "runs": {}, "hidden": {},
+               "entries": {}, "events": []}
 MAX_EVENTS = 200
 
 
@@ -86,20 +95,24 @@ def api():
     return HfApi()
 
 
-def restore_controls(duck: dict) -> None:
-    """Recover pre-upgrade gear and actions from archived runs without reracing."""
-    used = set()
-    for row in state["runs"].get(duck["id"], []):
-        path = DIR / "replays" / key(duck["id"]) / f"{row['n']}.json.gz"
-        try:
-            with gzip.open(path, "rt") as file:
-                replay = json.load(file)
-            duck["gear"] = ["skates"] if replay["ducks"][0]["build"]["body"] == "skates" else []
-            used.update(controls_used(replay))
-        except (OSError, EOFError, ValueError, KeyError, IndexError, TypeError):
-            return  # No complete record. Leave usage unknown.
-    if used:
-        duck["used"] = sorted(used)
+def unscored() -> dict:
+    """The result fields of a duck that has not finished the season."""
+    return {
+        "status": "found", "progress": {"done": 0, "total": len(HIDDEN)}, "rejected_reason": None,
+        "rank": None, "points": None, "finished": None, "fell": None, "splashed": None,
+        "timed_out": None, "weak_spots": [], "skill_results": [], "best_run": None, "worst_run": None,
+        "raced_at": None,
+    }
+
+
+def start_season(old: dict) -> dict:
+    """Keep the ducks of ``old`` but none of its results, so every duck races the new courses."""
+    archive = DIR / "seasons" / f"{now().replace(':', '')}.json"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    archive.write_text(json.dumps(old))
+    ducks = {k: d | unscored() for k, d in old["ducks"].items()}
+    return {"version": 1, "season": SEASON.fingerprint, "ducks": ducks, "runs": {}, "hidden": {},
+            "entries": old.get("entries", {}), "events": []}
 
 
 def load() -> None:
@@ -114,12 +127,11 @@ def load() -> None:
     path = DIR / "state.json"
     if path.exists():
         state = json.loads(path.read_text())
-        state.setdefault("events", [])
+        if state.get("season") != SEASON.fingerprint:
+            state = start_season(state)
     for duck in state["ducks"].values():
-        if duck["status"] == "scored" and "used" not in duck:
-            restore_controls(duck)
         if duck["status"] in ("found", "checking", "racing"):
-            duck.update(status="found", progress={"done": 0, "total": len(COURSES)})
+            duck.update(unscored())
             queue.append(duck["id"])
 
 
@@ -130,7 +142,7 @@ def save(duck_id: Optional[str] = None) -> None:
     (DIR / "state.json").write_text(text)
     if not RESULTS_REPO:
         return
-    patterns = ["state.json"] + ([f"replays/{key(duck_id)}/**"] if duck_id else [])
+    patterns = ["state.json", "seasons/*"] + ([f"replays/{key(duck_id)}/**"] if duck_id else [])
     try:
         api().upload_folder(folder_path=str(DIR), repo_id=RESULTS_REPO, repo_type="dataset",
                             allow_patterns=patterns, commit_message=f"Results: {duck_id or 'state'}")
@@ -154,17 +166,17 @@ def enter(duck_id: str, sha: str, author: str, card: dict) -> dict:
         old = state["ducks"].get(duck_id)
         if old and old["commit"] == sha[:7] and old["status"] != "rejected":
             return old
+        # New commits count too: unlimited re-scoring would let a duck be tuned to the hidden set.
         today = now()[:10]
-        entered_today = sum(1 for d in state["ducks"].values()
-                            if d["author"] == author and (d.get("entered_at") or "").startswith(today))
-        if entered_today >= MAX_PER_AUTHOR_PER_DAY and not old:
-            raise ValueError(f"{author} has entered {MAX_PER_AUTHOR_PER_DAY} ducks today; try tomorrow.")
+        entries = state["entries"] = {k: v for k, v in state["entries"].items() if v["day"] == today}
+        used = entries.setdefault(author, {"day": today, "count": 0})
+        if used["count"] >= MAX_PER_AUTHOR_PER_DAY:
+            raise ValueError(f"{author} has entered {MAX_PER_AUTHOR_PER_DAY} times today; try tomorrow.")
+        used["count"] += 1
         duck = {
             "id": duck_id, "house": False, "author": author, "name": card.get("name") or duck_id.split("/")[1],
             "about": card.get("about", ""), "commit": sha[:7], "sha": sha, "senses": [], "drives": None,
-            "status": "found", "progress": {"done": 0, "total": len(COURSES)}, "rejected_reason": None,
-            "rank": None, "points": None, "finished": None, "fell": None, "splashed": None, "timed_out": None,
-            "weak_spots": [], "best_run": None, "worst_run": None, "raced_at": None, "entered_at": now(),
+            "entered_at": now(), **unscored(),
         }
         state["ducks"][duck_id] = duck
         event("entered", duck)
@@ -197,51 +209,66 @@ def poll_hub() -> None:
 
 
 # ---------- racing ----------
-def race_one(job: tuple[str, dict, int, str, Optional[str]]) -> dict:
-    """In a worker process: race one course and write its replay."""
-    folder, course_dict, n, out, house_pilot = job
-    from duck_rl.course import Course
-
-    course = Course.from_dict(course_dict)
+def run_course(folder: str, course, seed: int, house_pilot: Optional[str]) -> dict:
+    """In a worker process: race one course and return its replay."""
     if house_pilot:
         from duck_rl.pilots import load_pilot
         from duck_rl.replay import record_replay
 
-        replay = record_replay(course, load_pilot(house_pilot), 0, duck_id=folder, label=folder,
-                               pilot_name=house_pilot, kind="season")
-    else:
-        from duck_rl.entry import load_duck, race
+        return record_replay(course, load_pilot(house_pilot), seed, duck_id=folder, label=folder,
+                             pilot_name=house_pilot, kind="season")
+    from duck_rl.entry import load_duck, race
 
-        replay = race(load_duck(folder), course, 0, kind="season")
-    replay["course"]["title"] = f"Season course {n + 1}"
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(out, "wt") as f:
-        json.dump(replay, f, separators=(",", ":"))
+    return race(load_duck(folder), course, seed, kind="season")
+
+
+def result_row(replay: dict) -> dict:
     r = replay["results"][0]
-    return {"n": n, "used": controls_used(replay), "course": course.name, "title": f"Season course {n + 1}", "outcome": r["outcome"],
-            "points": round(r["points"], 1), "stuck_on": r.get("stuck_on"),
-            "types": sorted({s.type for s in course.segments if s.type != "flat"}),
+    return {"used": controls_used(replay), "outcome": r["outcome"], "points": round(r["points"], 1),
+            "stuck_on": r.get("stuck_on"),
+            "types": sorted({s["type"] for s in replay["course"]["segments"] if s["type"] != "flat"}),
             "time_s": round(r.get("finish_time_s") or r["duration_s"], 2)}
 
 
-def summarize(duck: dict, runs: list[dict]) -> None:
-    runs.sort(key=lambda r: r["n"])
-    count = lambda o: sum(r["outcome"] == o for r in runs)  # noqa: E731
+def race_showcase(folder: str, house_pilot: Optional[str], n: int, out: str) -> dict:
+    """In a worker process: race showcase course ``n`` and write its public replay."""
+    replay = run_course(folder, SHOWCASE[n], 0, house_pilot)
+    title = replay["course"]["title"] = f"Showcase {n + 1}"
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(out, "wt") as f:
+        json.dump(replay, f, separators=(",", ":"))
+    return {"n": n, "course": SHOWCASE[n].name, "title": title, **result_row(replay)}
+
+
+def race_hidden(folder: str, house_pilot: Optional[str], n: int) -> dict:
+    """In a worker process: run hidden race ``n``. Its replay is dropped here, never written."""
+    race = HIDDEN[n]
+    return {"n": n, "skill": race.skill, **result_row(run_course(folder, race.course, race.seed, house_pilot))}
+
+
+def summarize(duck: dict, hidden: list[dict], showcase: list[dict]) -> None:
+    """Score a duck: totals come from the hidden races, watchable runs from the showcase."""
+    count = lambda o: sum(r["outcome"] == o for r in hidden)  # noqa: E731
     weak: dict[str, list[int]] = {}
-    for r in runs:
-        for obstacle in r.get("types", []):
+    skills: dict[str, list[int]] = {}
+    for r in sorted(hidden, key=lambda r: r["n"]):
+        tally = skills.setdefault(r["skill"], [0, 0])
+        tally[0] += 1
+        tally[1] += r["outcome"] == "finished"
+        for obstacle in r["types"]:
             weak.setdefault(obstacle, [0, 0])[0] += 1
-        if r["outcome"] != "finished" and r.get("stuck_on") in weak:
+        if r["outcome"] != "finished" and r["stuck_on"] in weak:
             weak[r["stuck_on"]][1] += 1
-    best = max(runs, key=lambda r: r["points"])
-    worst = min(runs, key=lambda r: r["points"])
+    best = max(showcase, key=lambda r: r["points"])
+    worst = min(showcase, key=lambda r: r["points"])
     link = lambda r: {k: r[k] for k in ("course", "title", "outcome", "points")} | {  # noqa: E731
         "replay": f"api/replay/{duck['id']}/{r['n']}"}
     duck.update(
-        points=round(sum(r["points"] for r in runs) / len(runs), 1), finished=count("finished"),
+        points=round(sum(r["points"] for r in hidden) / len(hidden), 1), finished=count("finished"),
         fell=count("fell"), splashed=count("splashed"), timed_out=count("timed_out"),
         weak_spots=[{"obstacle": k, "runs": v[0], "failed": v[1]}
                     for k, v in sorted(weak.items(), key=lambda kv: -kv[1][1] / kv[1][0]) if v[1]],
+        skill_results=[{"skill": k, "runs": v[0], "finished": v[1]} for k, v in skills.items()],
         best_run=link(best), worst_run=link(worst), raced_at=now(), status="scored")
 
 
@@ -284,32 +311,40 @@ def race_duck(pool: ProcessPoolExecutor, duck_id: str) -> None:
             duck.update(name=checked.name, about=checked.about[:200], senses=checked.senses,
                         drives=checked.drives, gear=checked.gear, camera=checked.camera, skills=checked.skills)
     with lock:
-        duck.update(status="racing", used=[], gear=duck.get("gear", []), progress={"done": 0, "total": len(COURSES)})
-        event("racing", duck, courses=len(COURSES))
-        state["runs"][duck_id] = []
+        duck.update(unscored() | {"status": "racing"}, used=[], gear=duck.get("gear", []))
+        event("racing", duck, courses=len(SHOWCASE))
+        showcase = state["runs"][duck_id] = []
+        hidden = state["hidden"][duck_id] = []
     out = DIR / "replays" / key(duck_id)
-    jobs = [(folder, c.to_dict(), n, str(out / f"{n}.json.gz"), house_pilot) for n, c in enumerate(COURSES)]
-    futures = [pool.submit(race_one, job) for job in jobs]
+    # The showcase goes first, so there is something to watch while the hidden races run.
+    futures = {pool.submit(race_showcase, folder, house_pilot, n, str(out / f"{n}.json.gz")): showcase
+               for n in range(len(SHOWCASE))}
+    futures |= {pool.submit(race_hidden, folder, house_pilot, n): hidden for n in range(len(HIDDEN))}
     for future in as_completed(futures):
+        rows = futures[future]
         try:
             row = future.result()
         except Exception as e:
             traceback.print_exc()
             for f in futures:
                 f.cancel()
+            # An error raised on a hidden course can quote its layout, so only its type is public.
+            detail = e if rows is showcase else f"{type(e).__name__} on a hidden course"
             with lock:
-                duck.update(status="rejected", rejected_reason=f"The duck crashed the race: {e}")
+                duck.update(status="rejected", rejected_reason=f"The duck crashed the race: {detail}")
                 event("rejected", duck, reason=duck["rejected_reason"])
             save()
             return
         with lock:
             duck["used"] = sorted(set(duck["used"]) | row.pop("used"))
-            state["runs"][duck_id].append(row)
-            duck["progress"]["done"] += 1
-            event("run", duck, n=row["n"], title=row["title"], outcome=row["outcome"], points=row["points"],
-                  replay=f"api/replay/{duck_id}/{row['n']}")
+            rows.append(row)
+            if rows is showcase:
+                event("run", duck, n=row["n"], title=row["title"], outcome=row["outcome"], points=row["points"],
+                      replay=f"api/replay/{duck_id}/{row['n']}")
+            else:
+                duck["progress"]["done"] += 1
     with lock:
-        summarize(duck, state["runs"][duck_id])
+        summarize(duck, hidden, showcase)
         rerank()
         event("scored", duck, rank=duck["rank"], points=duck["points"], finished=duck["finished"])
     save(duck_id)
@@ -342,10 +377,7 @@ def seed_house() -> None:
             continue
         state["ducks"][duck_id] = {
             "id": duck_id, "house": True, "author": "jjwilkin", "name": name, "about": about,
-            "commit": "-", "sha": "-", "senses": senses, "drives": "skills", "status": "found",
-            "progress": {"done": 0, "total": len(COURSES)}, "rejected_reason": None, "rank": None,
-            "points": None, "finished": None, "fell": None, "splashed": None, "timed_out": None,
-            "weak_spots": [], "best_run": None, "worst_run": None, "raced_at": None, "entered_at": None,
+            "commit": "-", "sha": "-", "senses": senses, "drives": "skills", "entered_at": None, **unscored(),
         }
         queue.append(duck_id)
 
@@ -373,7 +405,8 @@ def board() -> dict:
         ducks = sorted(state["ducks"].values(),
                        key=lambda d: (d["status"] != "scored", d["rank"] or 0, d.get("entered_at") or ""))
         return {"version": 1, "updated": now(),
-                "season": {"name": "Season 1", "courses": len(COURSES), "ends": None,
+                "season": {"name": "Season 1", "courses": len({r.course.name for r in HIDDEN}),
+                           "races": len(HIDDEN), "showcase": len(SHOWCASE), "ends": None,
                            "baseline": "house/dodger-v2"},
                 "queue": list(queue), "ducks": [public(d) for d in ducks]}
 
@@ -382,7 +415,9 @@ def board() -> dict:
 def overall_board() -> dict:
     with lock:
         snapshot = board()
-        snapshot["overall"] = overall(snapshot["ducks"], state["runs"], [c.time_limit_s for c in COURSES])
+        snapshot["overall"] = overall(
+            snapshot["ducks"], state["hidden"], [r.course.time_limit_s for r in HIDDEN],
+            state["runs"], len(SHOWCASE))
         return snapshot
 
 
@@ -419,7 +454,7 @@ def live() -> dict:
                 "ducks": len(entries),
                 "builders": len({d["author"] for d in entries}),
                 "entered_today": sum((d.get("entered_at") or "").startswith(today) for d in entries),
-                "races": sum(len(state["runs"].get(d["id"], [])) for d in ducks),
+                "races": sum(len(rows.get(d["id"], [])) for d in ducks for rows in (state["runs"], state["hidden"])),
                 "queued": len(queue),
             },
             "now_racing": now_racing,
@@ -447,8 +482,12 @@ def post_enter(entry: Entry) -> dict:
 
 @app.get("/api/replay/{owner}/{name}/{n}")
 def replay(owner: str, name: str, n: int):
-    path = DIR / "replays" / key(f"{owner}/{name}") / f"{n}.json.gz"
-    if not path.exists():
+    duck_id = f"{owner}/{name}"
+    path = DIR / "replays" / key(duck_id) / f"{n}.json.gz"
+    with lock:
+        # Files of earlier seasons stay on disk; only this season's showcase is served.
+        raced = any(r["n"] == n for r in state["runs"].get(duck_id, []))
+    if not raced or not path.exists():
         raise HTTPException(404, "No replay yet.")
     return FileResponse(path, media_type="application/json", headers={"Content-Encoding": "gzip",
                                                                       "Cache-Control": "public, max-age=300"})

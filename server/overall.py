@@ -24,32 +24,39 @@ def stats(runs: list[dict]) -> dict:
     }
 
 
-def overall(ducks: list[dict], runs: dict, limits: list[float]) -> dict:
-    """Compute from complete sets only, so every duck faces exactly the same courses."""
+def _complete(rows: list[dict], count: int) -> list[dict]:
+    """``rows`` in race order, or nothing when the duck has not run all ``count`` races."""
+    rows = sorted(rows, key=lambda r: r["n"])
+    return rows if [r["n"] for r in rows] == list(range(count)) else []
+
+
+def overall(ducks: list[dict], hidden: dict, limits: list[float], showcase: dict, showcase_count: int) -> dict:
+    """Rank from complete hidden sets only, so every duck faces exactly the same races.
+
+    Hidden races are served as totals. The per-course results and statistics are the showcase's.
+    """
     ranked = []
-    by_course = [[] for _ in limits]
+    by_course = [[] for _ in range(showcase_count)]
     for duck in ducks:
         if duck["status"] != "scored":
             continue
-        rows = sorted(runs.get(duck["id"], []), key=lambda r: r["n"])
-        if not rows or [r["n"] for r in rows] != list(range(len(limits))):
+        rows = _complete(hidden.get(duck["id"], []), len(limits))
+        shown = _complete(showcase.get(duck["id"], []), showcase_count)
+        if not rows or not shown:
             continue
         score = 0.0
-        results = []
-        for row, limit, course in zip(rows, limits, by_course):
-            course.append(row)
-            outcome = row["outcome"]
-            if outcome == "finished":
+        for row, limit in zip(rows, limits):
+            if row["outcome"] == "finished":
                 score += 70 + 20 * max(0, 1 - row["time_s"] / limit)
-            if outcome not in ("fell", "splashed"):
+            if row["outcome"] not in ("fell", "splashed"):
                 score += 10
-            results.append({"outcome": outcome, "time_s": row["time_s"]})
-        ranked.append({"id": duck["id"], "score": round(score / len(rows), 2),
-                       **stats(rows), "results": results})
+        for row, course in zip(shown, by_course):
+            course.append(row)
+        ranked.append({"id": duck["id"], "score": round(score / len(rows), 2), **stats(rows),
+                       "results": [{"outcome": r["outcome"], "time_s": r["time_s"]} for r in shown]})
 
     ranked.sort(key=lambda d: (-d["score"], d["id"]))
     for i, duck in enumerate(ranked):
         duck["rank"] = ranked[i - 1]["rank"] if i and duck["score"] == ranked[i - 1]["score"] else i + 1
-    courses = [{"title": rows[0].get("title") or "Hidden course", **stats(rows)}
-               for rows in by_course if rows]
+    courses = [{"title": rows[0]["title"], **stats(rows)} for rows in by_course if rows]
     return {"rankings": ranked, "courses": courses}

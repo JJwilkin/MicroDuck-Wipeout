@@ -25,6 +25,7 @@ export type Duck = {
   fell: number | null
   splashed: number | null
   timed_out: number | null
+  skill_results?: { skill: string; runs: number; finished: number }[]
   weak_spots: { obstacle: string; runs: number; failed: number }[]
   best_run: Highlight | null
   worst_run: Highlight | null
@@ -45,7 +46,7 @@ export type Ranking = Stats & {
 }
 export type CourseStats = Stats & { title: string }
 export type Season = {
-  season: { name: string; baseline: string; courses: number }
+  season: { name: string; baseline: string; courses: number; races?: number }
   ducks: Duck[]
   overall?: { rankings: Ranking[]; courses: CourseStats[] }
   _note?: string
