@@ -1,12 +1,11 @@
 import { skillSlots, readSkill, motors } from '../../sim/web/skills.js'
 import { communitySkills, openBuilder, takeBuild } from './builder'
-import { levelWeights } from '../../render/island/level-pilot.js'
+import { download, hubDuck, modelInfo, modelRoot, prepareDuck, type DuckMessage } from '../duck-files'
 import {
   followLive,
   liveDuck,
   liveEvents,
   localRaces,
-  runtimeUrl,
   trail,
   type LiveDuck,
 } from '../../render/island/island'
@@ -102,6 +101,22 @@ liveEvents.addEventListener('failed', (e) => {
     'Could not start ' + liveDuck.name + '. Tap a pilot to retry. ' + (e as CustomEvent).detail
   badge('Recorded demo')
 })
+// The Playground, open in the workspace panel, races the island's duck, and a duck picked there races here.
+function shareDuck(target: MessageEventSource | null) {
+  ;(target as Window | null)?.postMessage({ wipeoutDuck: liveDuck } satisfies DuckMessage, location.origin)
+}
+liveEvents.addEventListener('ready', () => {
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>('#workspace iframe'))
+    shareDuck(frame.contentWindow)
+})
+addEventListener('message', (e: MessageEvent<DuckMessage>) => {
+  if (e.origin !== location.origin || !e.data?.wipeoutDuck) return
+  const duck = e.data.wipeoutDuck
+  if (duck === 'get') return shareDuck(e.source)
+  if (duck.repo) rememberDuck(duck.repo)
+  localRaces(duck)
+})
+
 const recent = $('recent')
 const results = new Map<string, HTMLElement>()
 liveEvents.addEventListener('outcome', (e) => {
@@ -122,30 +137,6 @@ liveEvents.addEventListener('outcome', (e) => {
   }
 })
 
-// Share the runtime across pilots and worlds. Download before replacing the running
-// worker so a slow connection cannot use up the simulation's startup timeout.
-let runtime: Blob | undefined
-async function loadRuntime(signal: AbortSignal, name: string) {
-  if (runtime) return runtime
-  status.textContent = 'Preparing ' + name + '…'
-  try {
-    const bytes = await download(runtimeUrl, signal, 16 * 1024 * 1024, (size) => {
-      if (!signal.aborted) status.textContent = 'Preparing ' + name + ' · ' + (size / 1e6).toFixed(1) + ' MB'
-    })
-    const raw = new Blob([bytes])
-    // Development and hosts that decode gzip automatically return plain WASM.
-    const binary =
-      new Uint8Array(bytes)[0] === 0x1f
-        ? await new Response(raw.stream().pipeThrough(new DecompressionStream('gzip'))).blob()
-        : raw
-    if ((await binary.slice(0, 4).text()) !== '\0asm') throw Error()
-    runtime = binary
-    return runtime
-  } catch {
-    throw Error('Could not load the pilot engine. Tap a pilot to retry.')
-  }
-}
-
 async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck, file = false) {
   trying = undefined
   pending?.abort()
@@ -154,12 +145,8 @@ async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck,
   try {
     const model = await load(request.signal)
     if (request.signal.aborted) return
-    if (model.kind === 'network') {
-      model.level = await levelWeights(model.manifest, model.weights)
-      if (request.signal.aborted) return
-      if (!model.level) model.runtime = await loadRuntime(request.signal, model.name)
-      if (request.signal.aborted) return
-    }
+    await prepareDuck(model, request.signal, (text) => (status.textContent = text))
+    if (request.signal.aborted) return
     trying = { model, file }
     status.textContent = 'Starting ' + model.name + '…'
     localRaces(model)
@@ -170,56 +157,6 @@ async function pick(load: (signal: AbortSignal) => Promise<LiveDuck> | LiveDuck,
   }
 }
 
-function modelInfo(
-  manifest: { name?: string; wipeout?: { senses?: string[]; file?: string } },
-  fallback = 'Local duck',
-) {
-  if (!Array.isArray(manifest?.wipeout?.senses)) throw Error('Choose a Wipeout manifest.')
-  if (manifest.wipeout.senses.includes('camera'))
-    throw Error('Camera ducks need the race server. Watch their races from Top pilots.')
-  const file = manifest.wipeout.file ?? 'duck.onnx'
-  if (typeof file !== 'string' || !/^[\w.-]+\.onnx$/i.test(file))
-    throw Error('Choose a duck with one ONNX file at the top of its repo.')
-  return { file, name: (typeof manifest.name === 'string' && manifest.name.trim().slice(0, 60)) || fallback }
-}
-
-async function download(
-  url: string,
-  signal: AbortSignal,
-  max = 25 * 1024 * 1024,
-  progress?: (size: number) => void,
-) {
-  const r = await fetch(url, { signal, credentials: 'omit' })
-  if (!r.ok || !r.body) throw Error('Cannot read this public model. Check the repo ID and duck files.')
-  const reader = r.body.getReader(),
-    parts: Uint8Array<ArrayBuffer>[] = []
-  let size = 0
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.length
-    if (size > max) {
-      await reader.cancel()
-      throw Error('File exceeds the ' + max + ' byte limit.')
-    }
-    parts.push(value)
-    progress?.(size)
-  }
-  return new Blob(parts).arrayBuffer()
-}
-async function modelRoot(id: string, signal: AbortSignal, commit?: string) {
-  if (!/^[\w-]+\/[\w-][\w.-]*$/.test(id)) throw Error('Enter a public model as owner/duck-name.')
-  const json = async (url: string) =>
-    JSON.parse(new TextDecoder().decode(await download(url, signal, 512 * 1024)))
-  // A leaderboard entry refers to the version that raced, even after the next push.
-  if (commit && !/^[a-f0-9]{7}$/.test(commit)) throw Error('Unknown model version.')
-  const revision = commit ? '/revision/' + commit : ''
-  const { sha } = await json('https://huggingface.co/api/models/' + id + revision)
-  if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha))
-    throw Error('Could not resolve the model version.')
-  if (commit && sha.slice(0, 7) !== commit) throw Error('Could not verify the ranked model version.')
-  return 'https://huggingface.co/' + id + '/resolve/' + sha + '/'
-}
 async function motorFile(url: string, signal: AbortSignal) {
   if (!url.startsWith('/skills/')) {
     const [id, spec] = url.split('@')
@@ -230,30 +167,13 @@ async function motorFile(url: string, signal: AbortSignal) {
   return JSON.parse(new TextDecoder().decode(await download(url, signal, 1500000)))
 }
 function fromHub(id: string, entry?: Duck) {
-  pick(async (signal) => {
-    const root = await modelRoot(id, signal, entry?.commit)
-    const manifest = JSON.parse(
-      new TextDecoder().decode(await download(root + 'manifest.json', signal, 512 * 1024)),
-    )
-    const { file, name } = modelInfo(manifest, id)
-    const motors: NonNullable<LiveDuck['motors']> = {}
-    const [weights] = await Promise.all([
-      download(root + file, signal),
-      ...skillSlots(manifest.wipeout).map(async (slot) => {
-        const data = await download(root + slot + '.skill.json', signal, 1500000)
-        motors[slot] = readSkill(JSON.parse(new TextDecoder().decode(data)), slot)
-      }),
-    ])
-    return {
-      kind: 'network',
-      repo: id,
-      motors,
-      name: entry?.name || name,
+  pick((signal) =>
+    hubDuck(id, signal, {
+      commit: entry?.commit,
+      name: entry?.name,
       color: entry ? raceColor(entry) : 'purple',
-      manifest,
-      weights,
-    }
-  })
+    }),
+  )
 }
 $('tryModel').onsubmit = (e) => {
   e.preventDefault()

@@ -1,11 +1,18 @@
 // Playground: build a course from obstacles, watch the duck try it in real physics, hand the
 // course to a coding agent or a trainer. The physics runs in sim/web/playground-worker.js; this
 // page only edits the CourseSpec and draws what the worker sends.
-import { $, copy, manualPlay } from './shared'
+import { $, manualPlay } from './shared'
 import { appendFrame, createRenderer } from '../render/renderer'
 import { completeCourse } from '../sim/web/scene.js'
 import type { Replay, World, Frame, Segment } from '../render/types'
 import world from '../worlds/pool-party/world.json'
+import type { LiveDuck } from '../render/island/island'
+import { download, hubDuck, prepareDuck, type DuckMessage } from './duck-files'
+import { savedDucks } from './arena'
+import coursePilot from '../starter/examples/course-pilot/manifest.json'
+import blindWalker from '../starter/examples/blind-walker/manifest.json'
+import coursePilotFile from '../starter/examples/course-pilot/duck.onnx?url&no-inline'
+import blindWalkerFile from '../starter/examples/blind-walker/duck.onnx?url&no-inline'
 
 type Field = {
   key: 'length' | 'size' | 'count' | 'rate' | 'walls' | 'friction'
@@ -235,7 +242,18 @@ const PIECES: Record<Segment['type'], Piece> = {
   },
 }
 
-const STORE = 'playground-course'
+type Result = {
+  outcome: string
+  points: number
+  progress: number
+  finish_time_s: number | null
+  stuck_on?: string
+}
+type Entry = { draft: Draft; result?: Result; by?: string }
+type CourseSet = { name: string; courses: Entry[] }
+
+const STORE = 'playground-course',
+  SETS = 'playground-sets'
 const status = $('runStatus'),
   result = $('result')
 let draft: Draft = restore() ?? starter()
@@ -270,9 +288,8 @@ function restore(): Draft | null {
   }
 }
 
-/** Reads a course someone pasted: a CourseSpec, or just `{ title, segments }`. Throws on anything else. */
-function parse(text: string): Draft {
-  const data = JSON.parse(text.trim().replace(/^```(json)?|```$/g, ''))
+/** Reads one course: a CourseSpec, or just `{ title, segments }`. Throws on anything else. */
+function toDraft(data: { title?: unknown; name?: unknown; seed?: unknown; segments?: unknown }): Draft {
   if (!Array.isArray(data?.segments) || !data.segments.length) throw Error('Expected a "segments" list')
   const segments = data.segments.map((s: Segment, i: number) => {
     const piece = PIECES[s?.type]
@@ -289,53 +306,136 @@ function parse(text: string): Draft {
   })
   return {
     title: String(data.title ?? data.name ?? 'Pasted course').slice(0, 40),
-    seed: Number.isInteger(data.seed) ? data.seed : 1,
+    seed: Number.isInteger(data.seed) ? (data.seed as number) : 1,
     segments,
   }
 }
+function parse(text: string) {
+  return toDraft(JSON.parse(text.trim().replace(/^```(json)?|```$/g, '')))
+}
+
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'course'
 
 /** The CourseSpec the worker, the renderer and the trainer read. */
-function spec() {
-  const slug =
-    draft.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'course'
+function spec(d: Draft = draft) {
   return {
     version: 1,
     kind: 'custom',
     deck: { top_z: 0.03, half_width: 0.22, runup: 0.35, runout: 0.3 },
     water_z: 0,
     ...completeCourse({
-      name: 'playground-' + slug,
-      title: draft.title,
+      name: 'playground-' + slug(d.title),
+      title: d.title,
       difficulty: 1,
-      seed: draft.seed,
-      segments: draft.segments.map((s) => ({
-        size: 0,
-        count: 0,
-        rate: 0,
-        ...s,
-      })),
+      seed: d.seed,
+      segments: d.segments.map((s) => ({ size: 0, count: 0, rate: 0, ...s })),
     }),
   }
 }
 
+// ---------- random courses ----------
+const pick = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]
+const jitter = (value: number, spread = 0.15) => value * (1 + (Math.random() * 2 - 1) * spread)
+const round = (value: number, digits = 3) => +value.toFixed(digits)
+/**
+ * Obstacles at a level (1 to 3), sized like course.py's generator, plus hills and gaps. Each
+ * returns the segments it adds, so a hill can climb, rest and come back down.
+ */
+const RANDOM: Record<string, (d: number) => Segment[]> = {
+  steps: (d) => [{ type: 'steps', length: 0.6, size: round(jitter(0.008 + 0.005 * d)), count: 2 }],
+  ramp: (d) => [{ type: 'ramp', length: 0.9, size: round(jitter(0.05 + 0.03 * d)) }],
+  rubble: (d) => [{ type: 'rubble', length: 0.5, size: round(jitter(0.004 + 0.004 * d)) }],
+  slick: (d) => [
+    { type: 'slick', length: 0.5, size: round(jitter(0.4 - 0.05 * d)), rate: d >= 2 ? 0.08 : 0 },
+  ],
+  bouncy: (d) => [{ type: 'bouncy', length: 0.6, size: round(jitter(0.01 + 0.015 * d)), count: 3 }],
+  beam: (d) => [{ type: 'beam', length: 0.6, size: round(Math.max(jitter(0.14 - 0.025 * d), 0.06)) }],
+  sweeper: (d) => [
+    {
+      type: 'sweeper',
+      length: 0.6,
+      size: round(jitter(0.4 + 0.3 * d), 2),
+      rate: round(Math.random() * 6.28, 2),
+    },
+  ],
+  swing_ball: (d) => [
+    {
+      type: 'swing_ball',
+      length: 0.6,
+      size: 0.2,
+      count: Math.min(d, 3),
+      rate: round(jitter(0.15 + 0.08 * d)),
+    },
+  ],
+  pusher: (d) => [
+    {
+      type: 'pusher',
+      length: 0.7,
+      size: round(jitter(0.1 + 0.07 * (d - 1) + 0.02)),
+      count: Math.min(d, 3),
+      rate: round(jitter(0.3 + 0.1 * d)),
+    },
+  ],
+  turntable: (d) => [
+    {
+      type: 'turntable',
+      length: 0.5,
+      size: round(jitter(0.3 + 0.35 * d), 2),
+      rate: round(Math.random() * 6.28, 2),
+    },
+  ],
+  hill: (d) => {
+    const grade = round(jitter(0.06 + 0.05 * d), 2)
+    return [
+      { type: 'slope', length: 0.48, size: grade },
+      { type: 'flat', length: 0.3 },
+      { type: 'slope', length: 0.48, size: -grade },
+    ]
+  },
+  gap: (d) => [{ type: 'gap', length: round(jitter(0.02 + 0.02 * d), 2), size: 0 }],
+}
+function randomCourse(level: number): Draft {
+  const seed = Math.floor(Math.random() * 100000)
+  const segments: Segment[] = [{ type: 'flat', length: 0.3 }]
+  const count = 3 + Math.floor(Math.random() * 3)
+  for (let i = 0; i < count; i++)
+    segments.push(...RANDOM[pick(Object.keys(RANDOM))](level), { type: 'flat', length: 0.3 })
+  return { title: `Random level ${level} #${seed}`, seed, segments }
+}
+
 // ---------- editor ----------
+const short = (n: number) => String(+n.toFixed(3))
+function summary(s: Segment) {
+  const piece = PIECES[s.type]
+  const parts = piece.fields
+    .filter((f) => f.key !== 'walls' && f.key !== 'friction')
+    .map((f) =>
+      f.key === 'length'
+        ? short(s.length) + ' m'
+        : `${f.label.replace(/ \(.*\)/, '').toLowerCase()} ${short(value(s, f.key))}`,
+    )
+  if (s.surface) parts.push('icy')
+  if (s.walls) parts.push('walls')
+  return parts.join(' · ')
+}
+
 function fillPieces() {
   $('pieces').replaceChildren(
     ...Object.entries(PIECES).map(([type, piece]) => {
       const b = document.createElement('button')
       b.textContent = piece.label
       b.setAttribute('aria-label', 'Add ' + piece.label)
-      b.title = piece.about
+      b.title = 'Add after the selected piece: ' + piece.about
       b.style.setProperty('--seg', piece.color)
       b.onclick = () => {
         selected = Math.min(selected + 1, draft.segments.length)
-        draft.segments.splice(selected, 0, {
-          ...PIECES[type as Segment['type']].start,
-        })
+        draft.segments.splice(selected, 0, { ...PIECES[type as Segment['type']].start })
         changed()
+        reveal()
       }
       return b
     }),
@@ -354,91 +454,180 @@ function set(s: Segment, key: Field['key'], v: number) {
   else s[key] = v
 }
 
+function select(i: number) {
+  selected = i
+  fillSegments()
+  reveal()
+}
+function reveal() {
+  $('segments').children[selected]?.scrollIntoView({ block: 'nearest' })
+}
+
+/** The course as a strip of coloured blocks, one per piece, sized by length. Click one to edit it. */
+function fillStrip() {
+  const total = draft.segments.reduce((sum, s) => sum + s.length, 0)
+  $('strip').replaceChildren(
+    ...draft.segments.map((s, i) => {
+      const b = document.createElement('button')
+      b.style.flexGrow = String(s.length / total)
+      b.style.setProperty('--seg', PIECES[s.type].color)
+      b.title = `${i + 1}. ${PIECES[s.type].label}`
+      b.setAttribute('aria-label', 'Edit ' + b.title)
+      b.setAttribute('aria-current', String(i === selected))
+      b.onclick = () => select(i)
+      return b
+    }),
+  )
+}
+
 function fillSegments() {
-  const list = $('segments')
-  list.replaceChildren(
+  fillStrip()
+  $('segments').replaceChildren(
     ...draft.segments.map((s, i) => {
       const piece = PIECES[s.type],
-        li = document.createElement('li')
+        li = document.createElement('li'),
+        open = i === selected
       li.style.setProperty('--seg', piece.color)
-      li.setAttribute('aria-current', String(i === selected))
-      li.onclick = () => {
-        if (selected === i) return
-        selected = i
-        for (const [j, el] of [...list.children].entries()) el.setAttribute('aria-current', String(j === i))
-      }
+      li.setAttribute('aria-current', String(open))
       const head = document.createElement('div')
       head.className = 'head'
-      const name = document.createElement('span')
-      name.textContent = `${i + 1}. ${piece.label}`
+      const name = document.createElement('button')
+      name.className = 'name'
+      name.setAttribute('aria-expanded', String(open))
+      const label = document.createElement('b'),
+        about = document.createElement('small')
+      label.textContent = `${i + 1}. ${piece.label}`
+      about.textContent = summary(s)
+      name.append(label, about)
+      name.onclick = () => select(open ? -1 : i)
+      // Drag the grip to reorder. With the keyboard, focus it and use the arrow keys.
+      const grip = document.createElement('button')
+      grip.className = 'grip'
+      grip.append(icon('grip'))
+      grip.title = 'Drag to reorder'
+      grip.setAttribute(
+        'aria-label',
+        `Reorder ${piece.label} ${i + 1}: drag, or use the up and down arrow keys`,
+      )
+      grip.onpointerdown = () => (li.draggable = true)
+      grip.onpointerup = () => (li.draggable = false)
+      grip.onkeydown = (e) => {
+        const to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0)
+        if (to === i || to < 0 || to >= draft.segments.length) return
+        e.preventDefault()
+        move(i, to)
+        changed()
+        ;($('segments').children[to]?.querySelector('.grip') as HTMLElement | null)?.focus()
+      }
+      li.ondragstart = (e) => {
+        dragging = i
+        e.dataTransfer?.setData('text/plain', String(i))
+        li.classList.add('dragging')
+      }
+      li.ondragend = () => {
+        li.draggable = false
+        dragging = -1
+        clearDrop()
+        li.classList.remove('dragging')
+      }
       const tools = (
         [
-          ['↑', 'Move up', () => i > 0 && move(i, i - 1)],
-          ['↓', 'Move down', () => i < draft.segments.length - 1 && move(i, i + 1)],
-          ['⧉', 'Duplicate', () => draft.segments.splice(i + 1, 0, structuredClone(s))],
-          ['✕', 'Remove', () => draft.segments.length > 1 && draft.segments.splice(i, 1)],
+          ['edit', open ? 'Close settings' : 'Edit settings', () => (selected = open ? -1 : i)],
+          ['copy', 'Duplicate', () => draft.segments.splice(i + 1, 0, structuredClone(s))],
+          ['x', 'Remove', () => draft.segments.length > 1 && draft.segments.splice(i, 1)],
         ] as const
-      ).map(([text, label, act]) => {
+      ).map(([text, title, act]) => {
         const b = document.createElement('button')
-        b.textContent = text
-        b.title = label
-        b.setAttribute('aria-label', `${label}: ${piece.label} ${i + 1}`)
-        b.onclick = (e) => {
-          e.stopPropagation()
+        b.append(icon(text))
+        b.title = title
+        b.setAttribute('aria-label', `${title}: ${piece.label} ${i + 1}`)
+        if (text === 'edit') {
+          b.className = 'edit'
+          b.setAttribute('aria-pressed', String(open))
+        }
+        b.onclick = () => {
           act()
           selected = Math.min(selected, draft.segments.length - 1)
           changed()
+          if (selected >= 0) reveal()
         }
         return b
       })
-      head.append(name, ...tools)
+      head.append(grip, name, ...tools)
       li.append(head)
-      for (const field of piece.fields) {
-        const label = document.createElement('label'),
-          input = document.createElement('input'),
-          out = document.createElement('output')
-        Object.assign(input, {
-          type: 'range',
-          min: field.min,
-          max: field.max,
-          step: field.step,
-        })
-        input.value = String(value(s, field.key))
-        out.textContent = input.value
-        input.oninput = () => {
-          set(s, field.key, +input.value)
+      if (open)
+        for (const field of piece.fields) {
+          const row = document.createElement('label'),
+            input = document.createElement('input'),
+            out = document.createElement('output')
+          Object.assign(input, { type: 'range', min: field.min, max: field.max, step: field.step })
+          input.value = String(value(s, field.key))
           out.textContent = input.value
-          changed(false)
+          input.oninput = () => {
+            set(s, field.key, +input.value)
+            out.textContent = input.value
+            about.textContent = summary(s)
+            changed(false)
+          }
+          row.append(field.label, input, out)
+          li.append(row)
         }
-        label.append(field.label, input, out)
-        li.append(label)
-      }
       return li
     }),
   )
 }
+// Dropping a dragged piece: the insertion point is above or below the row under the pointer.
+let dragging = -1,
+  dropAt = -1
+function clearDrop() {
+  for (const el of $('segments').querySelectorAll('.drop-before, .drop-after'))
+    el.classList.remove('drop-before', 'drop-after')
+}
+$('segments').ondragover = (e) => {
+  if (dragging < 0) return
+  e.preventDefault()
+  const rows = [...$('segments').children] as HTMLElement[]
+  const below = rows.findIndex((row) => e.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2)
+  dropAt = below < 0 ? rows.length : below
+  clearDrop()
+  if (below < 0) rows.at(-1)?.classList.add('drop-after')
+  else rows[below].classList.add('drop-before')
+}
+$('segments').ondrop = (e) => {
+  e.preventDefault()
+  if (dragging < 0 || dropAt < 0) return
+  const to = dropAt > dragging ? dropAt - 1 : dropAt
+  if (to !== dragging) {
+    move(dragging, to)
+    changed()
+  }
+}
+
 function move(from: number, to: number) {
+  const open = draft.segments[selected]
   draft.segments.splice(to, 0, ...draft.segments.splice(from, 1))
-  selected = to
+  // The open piece stays open wherever it lands.
+  selected = open ? draft.segments.indexOf(open) : -1
 }
 
 let previewTimer = 0
 /** Saves the draft and redraws. `rebuild` is false while a slider is dragged, to keep focus. */
 function changed(rebuild = true) {
   if (rebuild) fillSegments()
+  else fillStrip()
   const course = spec()
   $('length').textContent =
-    `${draft.segments.length} pieces, ${course.finish_x.toFixed(2)} m to the finish, ${course.time_limit_s} s limit.`
-  $<HTMLInputElement>('title').value = draft.title
-  $('trainCommand').textContent =
-    `python starter/wipeout.py train --courses ${course.name}.course.json,island --name my-duck --hub <your-hf-user>/wipeout-training`
+    `${draft.segments.length} pieces · ${course.finish_x.toFixed(2)} m · ${course.time_limit_s} s limit`
+  const title = $<HTMLInputElement>('title')
+  if (document.activeElement !== title) title.value = draft.title
   try {
     localStorage.setItem(STORE, JSON.stringify(draft))
   } catch {}
+  fillSaveButton()
   clearTimeout(previewTimer)
   previewTimer = window.setTimeout(() => {
     // Editing ends the run in progress and shows the new course.
-    if (running) status.textContent = 'Course changed. Run it again.'
+    if (running) status.textContent = 'Course changed. Race it again.'
     running = false
     worker.postMessage({ type: 'preview', course })
     $('stop').hidden = $('keys').hidden = true
@@ -467,6 +656,18 @@ function drawQueued() {
   requestAnimationFrame(drawQueued)
 }
 requestAnimationFrame(drawQueued)
+
+function describe(r: Result) {
+  if (r.outcome === 'finished')
+    return `Finished in ${r.finish_time_s?.toFixed(1)} s, ${Math.round(r.points)} points.`
+  const what =
+    { splashed: 'Splashed', fell: 'Fell over', timed_out: 'Ran out of time' }[r.outcome] ?? r.outcome
+  const where = r.stuck_on
+    ? `, on the ${PIECES[r.stuck_on as Segment['type']]?.label.toLowerCase() ?? r.stuck_on}`
+    : ''
+  return `${what} ${Math.round(r.progress * 100)}% of the way${where}.`
+}
+
 worker.onmessage = ({
   data,
 }: {
@@ -474,63 +675,244 @@ worker.onmessage = ({
     ready?: boolean
     run?: Replay
     frame?: Frame
-    result?: {
-      outcome: string
-      points: number
-      progress: number
-      finish_time_s: number | null
-      stuck_on?: string
-    }
+    result?: Result
     replay?: Replay
+    tested?: { id: string; result?: Result; error?: string }
+    duck?: string | null
+    duckError?: string
     error?: string
   }
 }) => {
+  if (data.tested) return tested(data.tested)
+  if ('duck' in data || data.duckError) return duckLoaded(data.duckError)
   if (data.error) {
     status.textContent = 'The course could not be simulated: ' + data.error
     running = false
-  } else if (data.ready) status.textContent = 'Ready. Add obstacles, then race your duck.'
+  } else if (data.ready) status.textContent = 'Ready.'
   else if (data.run) {
     queued = []
     live = data.run
     app.load([live])
-    if (running) status.textContent = 'Running…'
+    if (running) status.textContent = 'Racing…'
   } else if (data.frame && running) queued.push(data.frame)
   else if (data.result && running) {
     running = false
     lastReplay = data.replay ?? null
-    const r = data.result
-    result.dataset.outcome = r.outcome
-    result.textContent =
-      r.outcome === 'finished'
-        ? `Finished in ${r.finish_time_s?.toFixed(1)} s, ${Math.round(r.points)} points.`
-        : `${{ splashed: 'Splashed', fell: 'Fell over', timed_out: 'Ran out of time' }[r.outcome] ?? r.outcome} ${Math.round(r.progress * 100)}% of the way` +
-          (r.stuck_on
-            ? `, on the ${PIECES[r.stuck_on as Segment['type']]?.label.toLowerCase() ?? r.stuck_on}.`
-            : '.')
-    status.textContent = 'Run over. Change the course or run again.'
+    result.dataset.outcome = data.result.outcome
+    result.textContent = describe(data.result)
+    status.textContent = 'Run over. Change the course or race again.'
   }
   $('stop').hidden = !running
   $('saveReplay').hidden = running || !lastReplay
   $('keys').hidden = !(running && pilot === 'drive')
 }
 
-let pilot: 'auto' | 'drive' = 'auto'
-function run(kind: 'auto' | 'drive') {
+const pace = () => +$<HTMLSelectElement>('pace').value
+let pilot: 'auto' | 'duck' | 'drive' = 'auto'
+function run(kind: 'auto' | 'duck' | 'drive') {
   clearTimeout(previewTimer)
   pilot = kind
   running = true
   result.textContent = ''
-  worker.postMessage({
-    type: 'run',
-    course: spec(),
-    pilot: kind,
-    speed: +$<HTMLSelectElement>('pace').value,
-  })
+  worker.postMessage({ type: 'run', course: spec(), pilot: kind, speed: pace() })
   $('stop').hidden = false
   $('keys').hidden = kind !== 'drive'
   if (kind === 'drive') canvas.focus()
 }
-$('auto').onclick = () => run('auto')
+$('auto').onclick = () => run(racer.key === 'auto' ? 'auto' : 'duck')
+
+// ---------- choosing the duck ----------
+// The autopilot jumps gaps by itself. Any other duck is the island's pilot code running its own model.
+type Choice = {
+  key: string
+  name: string
+  note: string
+  load?: (signal: AbortSignal) => Promise<LiveDuck>
+  /** The loaded duck, kept so the island can race it too. */
+  model?: LiveDuck
+  /** Picked on the island, so not sent back to it. */
+  fromIsland?: boolean
+}
+const builtIn = (kind: LiveDuck['kind'], name: string, color: string) => async () => ({ kind, name, color })
+const starterDuck = (manifest: { name: string }, url: string, color: string) => async (signal: AbortSignal) =>
+  ({
+    kind: 'network',
+    name: manifest.name,
+    color,
+    manifest,
+    weights: await download(url, signal),
+  }) as LiveDuck
+const fromHub = (id: string) => (signal: AbortSignal) => hubDuck(id, signal)
+const HOUSE: Choice[] = [
+  { key: 'auto', name: 'Autopilot', note: 'Walks the centre line and jumps gaps' },
+  { key: 'trail', name: 'Trail', note: 'Stock trail walker', load: builtIn('trail', 'Trail', 'yellow') },
+  { key: 'dodger', name: 'Dodger v2', note: 'Times obstacles', load: builtIn('dodger', 'Dodger v2', 'blue') },
+  {
+    key: 'straight',
+    name: 'Straight Line',
+    note: 'Walks the centre',
+    load: builtIn('straight', 'Straight Line', 'purple'),
+  },
+  {
+    key: 'starter:course',
+    name: coursePilot.name,
+    note: 'Starter ONNX',
+    load: starterDuck(coursePilot, coursePilotFile, 'blue'),
+  },
+  {
+    key: 'starter:walker',
+    name: blindWalker.name,
+    note: 'Starter ONNX',
+    load: starterDuck(blindWalker, blindWalkerFile, 'yellow'),
+  },
+]
+const FEATURED = ['jjwilkin/island-pilot', 'jjwilkin/island-pilot-skates']
+const hubChoice = (id: string): Choice => ({
+  key: 'hub:' + id,
+  name: id,
+  note: 'Hugging Face',
+  load: fromHub(id),
+})
+const DUCK_STORE = 'playground-duck'
+let racer = HOUSE[0],
+  choosing: { choice: Choice; request: AbortController } | undefined
+
+function fillDucks() {
+  const menu = $('duckMenu')
+  const option = (c: Choice) => {
+    const b = document.createElement('button'),
+      label = document.createElement('span'),
+      note = document.createElement('small')
+    b.setAttribute('role', 'menuitemradio')
+    b.setAttribute('aria-checked', String(c.key === racer.key))
+    label.textContent = c.name
+    note.textContent = c.note
+    b.append(label, note)
+    b.onclick = () => chooseDuck(c)
+    return b
+  }
+  const heading = (text: string) => {
+    const h = document.createElement('small')
+    h.className = 'eyebrow'
+    h.textContent = text
+    return h
+  }
+  const hub = [...new Set([...savedDucks(), ...FEATURED])].map(hubChoice)
+  const form = document.createElement('form'),
+    input = document.createElement('input'),
+    go = document.createElement('button')
+  Object.assign(input, {
+    placeholder: 'owner/duck-name',
+    ariaLabel: 'Hugging Face duck repo',
+    required: true,
+  })
+  go.textContent = 'Race it'
+  form.append(input, go)
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const id = input.value
+      .trim()
+      .replace(/^https:\/\/huggingface\.co\//, '')
+      .replace(/\/$/, '')
+    if (id) chooseDuck(hubChoice(id))
+  }
+  menu.replaceChildren(
+    heading('House pilots'),
+    ...HOUSE.map(option),
+    heading('Hugging Face'),
+    ...hub.map(option),
+    form,
+  )
+}
+
+function showDuck() {
+  $('duckName').textContent = racer.name
+  // Speed sets the pace of the autopilot and the trail walker. Other ducks choose their own.
+  $('pace').hidden = !['auto', 'trail'].includes(racer.key)
+}
+
+async function chooseDuck(choice: Choice, fromIsland = false) {
+  $('duckMenu').hidePopover()
+  choice.fromIsland = fromIsland
+  if (testing)
+    return void (fromIsland || (status.textContent = 'Wait for the set test to finish, then change ducks.'))
+  if (running) $('stop').click()
+  choosing?.request.abort()
+  if (!choice.load) {
+    choosing = undefined
+    worker.postMessage({ type: 'duck', model: null })
+    return settle(choice)
+  }
+  const request = new AbortController()
+  choosing = { choice, request }
+  status.textContent = 'Loading ' + choice.name + '…'
+  try {
+    const model = await prepareDuck(await choice.load(request.signal), request.signal, (text) => {
+      if (!request.signal.aborted) status.textContent = text
+    })
+    if (request.signal.aborted) return
+    if (choice.key.startsWith('hub:')) choice.name = model.name
+    choice.model = model
+    worker.postMessage({ type: 'duck', model })
+  } catch (error) {
+    if (request.signal.aborted) return
+    choosing = undefined
+    status.textContent = 'Could not load ' + choice.name + ': ' + (error as Error).message
+  }
+}
+function duckLoaded(error?: string) {
+  const choice = choosing?.choice
+  choosing = undefined
+  if (!choice) return
+  if (error) {
+    status.textContent = 'Could not start ' + choice.name + ': ' + error
+    worker.postMessage({ type: 'duck', model: null })
+    return settle(HOUSE[0])
+  }
+  settle(choice)
+}
+function settle(choice: Choice) {
+  const picked = racer !== choice && choice.model && !choice.fromIsland
+  racer = choice
+  // Inside the island, the island races the duck picked here.
+  if (picked && embedded)
+    parent.postMessage({ wipeoutDuck: choice.model! } satisfies DuckMessage, location.origin)
+  try {
+    if (!choice.key.startsWith('island:')) localStorage.setItem(DUCK_STORE, choice.key)
+  } catch {}
+  showDuck()
+  fillDucks()
+  if (!running) status.textContent = choice.name + ' is ready. Press Race.'
+}
+$('duckPick').addEventListener('click', fillDucks)
+
+// Inside the island's panel, start with the island's duck and follow its picker.
+const embedded = parent !== window
+addEventListener('message', (e: MessageEvent<DuckMessage>) => {
+  const duck = e.data?.wipeoutDuck
+  if (e.origin !== location.origin || e.source !== parent || !duck || duck === 'get') return
+  const house = HOUSE.find((c) => c.key === duck.kind)
+  if (house) return racer !== house && void chooseDuck(house, true)
+  if (racer.model?.name === duck.name && racer.model?.repo === duck.repo) return
+  void chooseDuck(
+    {
+      key: duck.repo ? 'hub:' + duck.repo : 'island:' + duck.name,
+      name: duck.name,
+      note: 'Picked on the island',
+      load: async () => duck,
+    },
+    true,
+  )
+})
+if (embedded) parent.postMessage({ wipeoutDuck: 'get' } satisfies DuckMessage, location.origin)
+else {
+  const key = localStorage.getItem(DUCK_STORE) ?? 'auto'
+  const saved =
+    HOUSE.find((c) => c.key === key) ?? (key.startsWith('hub:') ? hubChoice(key.slice(4)) : HOUSE[0])
+  if (saved.load) void chooseDuck(saved)
+}
+showDuck()
+fillDucks()
 $('drive').hidden = !manualPlay
 $('drive').onclick = () => run('drive')
 $('stop').onclick = () => {
@@ -590,7 +972,251 @@ addEventListener('blur', () => {
   sendKeys()
 })
 
-// ---------- sharing, agents and training ----------
+// ---------- course sets ----------
+// A set is a named collection of courses kept in this browser. It downloads as one JSON list of
+// CourseSpecs, which `wipeout.py train --courses <file>` trains on.
+let sets: { active: number; sets: CourseSet[] } = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETS) ?? '')
+    if (Array.isArray(saved?.sets) && saved.sets.length) return saved
+  } catch {}
+  return { active: 0, sets: [{ name: 'My set', courses: [] }] }
+})()
+const current = () => sets.sets[sets.active]
+function storeSets() {
+  try {
+    localStorage.setItem(SETS, JSON.stringify(sets))
+  } catch {}
+}
+function setFile() {
+  return slug(current().name) + '.courses.json'
+}
+/** The set as CourseSpecs, with titles made unique, because the trainer keys courses by name. */
+function setSpecs(entries = current().courses) {
+  const seen = new Set<string>()
+  return entries.map(({ draft: d }) => {
+    let title = d.title
+    for (let n = 2; seen.has(slug(title)); n++) title = `${d.title} ${n}`
+    seen.add(slug(title))
+    return spec({ ...d, title })
+  })
+}
+function fillSaveButton() {
+  const exists = current().courses.some((e) => e.draft.title === draft.title)
+  $('addToSet').querySelector('span')!.textContent = exists ? 'Update in set' : 'Save course'
+  $('addToSet').title = exists
+    ? `Replace “${draft.title}” in the set with this version`
+    : 'Add this course to the set'
+}
+
+function fillSets() {
+  const picker = $<HTMLSelectElement>('setPick')
+  picker.replaceChildren(...sets.sets.map((s, i) => new Option(`${s.name} (${s.courses.length})`, String(i))))
+  picker.value = String(sets.active)
+  const name = $<HTMLInputElement>('setName')
+  if (document.activeElement !== name) name.value = current().name
+  const list = $('setList'),
+    entries = current().courses
+  list.replaceChildren(
+    ...entries.map((entry, i) => {
+      const li = document.createElement('li'),
+        open = document.createElement('button'),
+        badge = document.createElement('span'),
+        remove = document.createElement('button')
+      const course = spec(entry.draft)
+      open.className = 'name'
+      open.title = 'Open in the builder'
+      const b = document.createElement('b'),
+        small = document.createElement('small')
+      b.textContent = entry.draft.title
+      small.textContent = `${entry.draft.segments.length} pieces · ${course.finish_x.toFixed(2)} m`
+      open.append(b, small)
+      open.onclick = () => {
+        draft = structuredClone(entry.draft)
+        selected = 0
+        result.textContent = ''
+        changed()
+      }
+      badge.className = 'badge'
+      badge.dataset.outcome = entry.result?.outcome ?? ''
+      badge.textContent = !entry.result
+        ? 'Untested'
+        : entry.result.outcome === 'finished'
+          ? 'Finished'
+          : `${Math.round(entry.result.progress * 100)}%`
+      badge.title = entry.result ? `${entry.by ?? 'Autopilot'}: ${describe(entry.result)}` : 'Not tested yet'
+      remove.append(icon('x'))
+      remove.title = 'Remove from set'
+      remove.setAttribute('aria-label', 'Remove ' + entry.draft.title + ' from the set')
+      remove.onclick = () => {
+        entries.splice(i, 1)
+        storeSets()
+        fillSets()
+      }
+      li.append(open, badge, remove)
+      return li
+    }),
+  )
+  const done = entries.filter((e) => e.result)
+  const finished = done.filter((e) => e.result!.outcome === 'finished').length
+  $('setSummary').textContent = !entries.length
+    ? 'This set is empty. Save the course above, or add random ones.'
+    : (entries.length === 1 ? '1 course' : `${entries.length} courses`) +
+      (done.length ? ` · ${done[0].by ?? 'Autopilot'} finished ${finished} of ${done.length} tested` : '')
+  $('trainSet').textContent =
+    `python starter/wipeout.py train --courses ${setFile()} --name my-duck --hub <your-hf-user>/wipeout-training`
+  for (const id of ['downloadSet', 'testSet', 'trainButton', 'copyTrainSet'])
+    $<HTMLButtonElement>(id).disabled = !entries.length || testing
+  fillSaveButton()
+}
+
+$('addToSet').onclick = () => {
+  const entries = current().courses
+  const at = entries.findIndex((e) => e.draft.title === draft.title)
+  const entry = { draft: structuredClone(draft) }
+  if (at >= 0) entries[at] = entry
+  else entries.push(entry)
+  storeSets()
+  fillSets()
+}
+$('addRandom').onclick = () => {
+  for (let i = 0; i < 10; i++) current().courses.push({ draft: randomCourse(level) })
+  storeSets()
+  fillSets()
+}
+$('setPick').onchange = (e) => {
+  sets.active = +(e.target as HTMLSelectElement).value
+  storeSets()
+  fillSets()
+}
+$('setName').oninput = (e) => {
+  current().name = (e.target as HTMLInputElement).value.slice(0, 40) || 'My set'
+  storeSets()
+  fillSets()
+}
+$('newSet').onclick = () => {
+  sets.sets.push({ name: `Set ${sets.sets.length + 1}`, courses: [] })
+  sets.active = sets.sets.length - 1
+  storeSets()
+  fillSets()
+  $('setName').focus()
+}
+$('deleteSet').onclick = () => {
+  if (
+    current().courses.length &&
+    !confirm(`Delete “${current().name}” and its ${current().courses.length} courses?`)
+  )
+    return
+  sets.sets.splice(sets.active, 1)
+  if (!sets.sets.length) sets.sets.push({ name: 'My set', courses: [] })
+  sets.active = Math.min(sets.active, sets.sets.length - 1)
+  storeSets()
+  fillSets()
+}
+$('downloadSet').onclick = () => save(setFile(), setSpecs())
+$('copyTrainSet').onclick = () => copyText($('trainSet').textContent ?? '')
+$('loadSet').onclick = () => $<HTMLInputElement>('setFile').click()
+$<HTMLInputElement>('setFile').onchange = async (e) => {
+  const input = e.target as HTMLInputElement,
+    file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  try {
+    const data = JSON.parse(await file.text())
+    const courses = (Array.isArray(data) ? data : [data]).map((c) => ({ draft: toDraft(c) }))
+    sets.sets.push({
+      name: file.name.replace(/\.(courses|course)?\.?json$/, '').slice(0, 40) || 'Loaded set',
+      courses,
+    })
+    sets.active = sets.sets.length - 1
+    storeSets()
+    fillSets()
+    $('setSummary').textContent = `Loaded ${courses.length} courses from ${file.name}.`
+  } catch (error) {
+    $('setSummary').textContent = 'Could not read that file: ' + (error as Error).message
+  }
+}
+
+// Testing races every course of the set with the chosen duck, without drawing, one after another.
+let testing = false,
+  testEntries: Entry[] = [],
+  testSpecs: ReturnType<typeof setSpecs> = [],
+  testAt = 0
+function nextTest() {
+  if (testAt >= testEntries.length) {
+    testing = false
+    $('testSet').querySelector('span')!.textContent = 'Test'
+    return fillSets()
+  }
+  $('testSet').querySelector('span')!.textContent = `${testAt + 1} of ${testEntries.length}…`
+  worker.postMessage({
+    type: 'test',
+    id: String(testAt),
+    course: testSpecs[testAt],
+    pilot: racer.key === 'auto' ? 'auto' : 'duck',
+    speed: pace(),
+  })
+}
+function tested({ id, result: r }: { id: string; result?: Result; error?: string }) {
+  const entry = testEntries[+id]
+  if (entry && r) Object.assign(entry, { result: r, by: racer.name })
+  storeSets()
+  fillSets()
+  testAt++
+  nextTest()
+}
+$('testSet').onclick = () => {
+  if (testing) return
+  testing = true
+  testEntries = [...current().courses]
+  testSpecs = setSpecs(testEntries)
+  testAt = 0
+  fillSets()
+  nextTest()
+}
+
+// ---------- menus, sharing and agents ----------
+// Menus and sheets are popovers. Each opens under (or, near the bottom of the window, above) its button.
+for (const pop of document.querySelectorAll<HTMLElement>('[popover]')) {
+  pop.addEventListener('toggle', (e) => {
+    if ((e as ToggleEvent).newState !== 'open') return
+    const opener = document.querySelector(`[popovertarget="${pop.id}"]`)
+    if (!opener) return
+    const at = opener.getBoundingClientRect(),
+      box = pop.getBoundingClientRect()
+    const below = at.bottom + 6 + box.height <= innerHeight
+    pop.style.top = `${Math.max(6, below ? at.bottom + 6 : at.top - 6 - box.height)}px`
+    pop.style.left = `${Math.max(6, Math.min(at.left, innerWidth - box.width - 6))}px`
+  })
+  // A menu closes once one of its items is chosen.
+  if (pop.classList.contains('menu'))
+    pop.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('button')) pop.hidePopover()
+    })
+}
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+  } catch {
+    return window.prompt('Copy this text', value)
+  }
+  const toast = $('toast')
+  toast.textContent = 'Copied'
+  toast.hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => (toast.hidden = true), 1500)
+}
+let toastTimer = 0
+function icon(name: string) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+    use = document.createElementNS('http://www.w3.org/2000/svg', 'use')
+  svg.setAttribute('class', 'i')
+  svg.setAttribute('aria-hidden', 'true')
+  use.setAttribute('href', '#i-' + name)
+  svg.append(use)
+  return svg
+}
+
 function save(name: string, data: unknown) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
@@ -626,59 +1252,94 @@ ${JSON.stringify(draft)}
 
 What I want: [describe the course or situation here]
 
-Reply with only the new course as one JSON object, no explanation, so I can paste it into the playground. If you can write files, also save it as <short-name>.course.json.`
+Reply with only JSON, no explanation, so I can paste it into the playground: one course object, or a list of course objects if I asked for several (a training set). If you can write files, also save it as <short-name>.course.json (one course) or <short-name>.courses.json (a list).`
 }
-$('copyPrompt').onclick = () => copy($('copyPrompt'), prompt())
-$('copyJson').onclick = () => copy($('copyJson'), JSON.stringify(draft, null, 1))
-$('copyLink').onclick = () => copy($('copyLink'), link())
+$('copyPrompt').onclick = () => copyText(prompt())
+$('copyJson').onclick = () => copyText(JSON.stringify(draft, null, 1))
+$('copyLink').onclick = () => copyText(link())
 $('download').onclick = () => save(`${spec().name}.course.json`, spec())
-$('copyTrain').onclick = () => copy($('copyTrain'), $('trainCommand').textContent ?? '')
+$('copyTrain').onclick = () =>
+  copyText(
+    `python starter/wipeout.py train --courses ${spec().name}.course.json,island --name my-duck --hub <your-hf-user>/wipeout-training`,
+  )
 $('load').onclick = () => {
   try {
-    draft = parse($<HTMLTextAreaElement>('paste').value)
+    const data = JSON.parse(
+      $<HTMLTextAreaElement>('paste')
+        .value.trim()
+        .replace(/^```(json)?|```$/g, ''),
+    )
+    if (Array.isArray(data)) {
+      // A list becomes a new set, so an agent can write a whole training collection at once.
+      const courses = data.map((c) => ({ draft: toDraft(c) }))
+      sets.sets.push({ name: `Pasted set ${sets.sets.length + 1}`, courses })
+      sets.active = sets.sets.length - 1
+      storeSets()
+      fillSets()
+      draft = structuredClone(courses[0].draft)
+      $('pasteStatus').textContent = `Loaded ${courses.length} courses as a new set.`
+    } else {
+      draft = toDraft(data)
+      $('pasteStatus').textContent = `Loaded ${draft.segments.length} pieces.`
+    }
     selected = 0
-    $('pasteStatus').textContent = `Loaded ${draft.segments.length} pieces.`
     changed()
   } catch (error) {
-    $('pasteStatus').textContent = 'Could not read that course: ' + (error as Error).message
+    $('pasteStatus').textContent = 'Could not read that: ' + (error as Error).message
   }
 }
 $<HTMLInputElement>('title').oninput = (e) => {
   draft.title = (e.target as HTMLInputElement).value || 'My course'
   changed(false)
 }
+// Random courses use the difficulty last picked from the menu beside the dice.
+let level = 2
+const levels = [...document.querySelectorAll<HTMLButtonElement>('[data-level]')]
+function fillLevels() {
+  for (const b of levels) b.setAttribute('aria-checked', String(+b.dataset.level! === level))
+}
+for (const b of levels)
+  b.onclick = () => {
+    level = +b.dataset.level!
+    fillLevels()
+    $('randomize').click()
+  }
+fillLevels()
+$('randomize').onclick = () => {
+  draft = randomCourse(level)
+  selected = -1
+  result.textContent = ''
+  changed()
+}
+$('clear').onclick = () => {
+  draft = { title: 'My course', seed: 1, segments: [{ ...PIECES.flat.start }] }
+  selected = 0
+  result.textContent = ''
+  changed()
+}
 
 // Start from any course on the site, so a level can be remixed.
 const presets: (Draft & { name: string })[] = await fetch(new URL('../sim/web/courses.json', import.meta.url))
   .then((r) => r.json())
   .then((all: (Draft & { name: string })[]) =>
-    all.map(({ name, title, seed, segments }) => ({
-      name,
-      title: title ?? name,
-      seed,
-      segments,
-    })),
+    all.map(({ name, title, seed, segments }) => ({ name, title: title ?? name, seed, segments })),
   )
   .catch(() => [])
-const select = $<HTMLSelectElement>('preset')
-select.replaceChildren(
-  new Option('Start from…', ''),
-  new Option('Empty deck', 'empty'),
+const presetPicker = $<HTMLSelectElement>('preset')
+presetPicker.replaceChildren(
+  new Option('Remix a level…', ''),
   ...presets.map((p) => new Option(p.title, p.name)),
 )
-select.onchange = () => {
-  const p = presets.find((c) => c.name === select.value)
-  draft = p
-    ? structuredClone({
-        title: p.title + ' remix',
-        seed: p.seed,
-        segments: p.segments,
-      })
-    : { title: 'My course', seed: 1, segments: [{ ...PIECES.flat.start }] }
+presetPicker.onchange = () => {
+  $('courseMenu').hidePopover()
+  const p = presets.find((c) => c.name === presetPicker.value)
+  if (p)
+    draft = structuredClone({ title: (p.title + ' remix').slice(0, 40), seed: p.seed, segments: p.segments })
   selected = 0
-  select.value = ''
+  presetPicker.value = ''
   changed()
 }
 
 fillPieces()
+fillSets()
 changed()
