@@ -405,7 +405,7 @@ def board() -> dict:
         ducks = sorted(state["ducks"].values(),
                        key=lambda d: (d["status"] != "scored", d["rank"] or 0, d.get("entered_at") or ""))
         return {"version": 1, "updated": now(),
-                "season": {"name": "Season 2", "courses": len({r.course.name for r in HIDDEN}),
+                "season": {"name": "Season 1", "courses": len({r.course.name for r in HIDDEN}),
                            "races": len(HIDDEN), "showcase": len(SHOWCASE), "ends": None,
                            "baseline": "house/dodger-v2"},
                 "queue": list(queue), "ducks": [public(d) for d in ducks]}
