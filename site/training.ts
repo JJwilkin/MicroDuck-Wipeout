@@ -46,7 +46,7 @@ type Summary = {
 }
 type Run = Omit<Summary, 'levels'> & {
   senses: string[]
-  config?: { skill?: string; skills?: string[]; pilot?: string }
+  config?: { skill?: string; skills?: string[]; pilot?: string; from_duck?: string }
   hub: string | null
   job: { id: string; url: string; flavor: string } | null
   levels: { id: string; title: string; obstacles: string[]; reference_points: number | null }[]
@@ -414,6 +414,7 @@ async function show(id: string) {
         : run.method,
     ...(run.config?.pilot ? ['Pilot · ' + run.config.pilot] : []),
     ...(run.config?.skills?.length ? ['Custom motors · ' + run.config.skills.join(', ')] : []),
+    ...(run.config?.from_duck ? ['Remixed from ' + run.config.from_duck.split('@')[0]] : []),
     'Senses ' + run.senses.join(', '),
     run.job ? 'Hugging Face · ' + run.job.flavor : 'Local training',
     ...(live(run) ? ['Last report ' + new Date(run.updated_at).toLocaleString()] : []),

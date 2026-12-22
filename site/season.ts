@@ -112,6 +112,13 @@ export function profile(id: string) {
   return 'duck.html?id=' + encodeURIComponent(id)
 }
 
+/** The page that trains a new duck on top of this one, or null when the trainer cannot start from it. */
+export function remix(d: Duck, sample: boolean) {
+  if (sample || d.house || d.status !== 'scored' || d.drives !== 'skills' || d.senses.includes('camera'))
+    return null
+  return 'launch.html#' + encodeURIComponent(JSON.stringify({ duck: d.id }))
+}
+
 export function avatar(d: Duck, sample: boolean) {
   const circle = element('span', d.author.slice(0, 1).toUpperCase(), 'avatar')
   // Fixture names are fictional. Don't associate them with real Hub users.

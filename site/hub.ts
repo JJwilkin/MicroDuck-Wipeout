@@ -12,6 +12,7 @@ import {
   oauthLoginUrl,
   runJob,
 } from '@huggingface/hub'
+import { download, modelRoot } from './duck-files'
 
 export type Course = {
   name: string
@@ -35,6 +36,26 @@ const DATASET = 'wipeout-site-training'
 const TAG = 'microduck-wipeout'
 const REPO = 'https://github.com/JJwilkin/MicroDuck-Wipeout'
 const REF = import.meta.env.VITE_WIPEOUT_REF ?? 'main'
+
+/** A published duck to train on top of, at the commit it was read at. */
+export type Base = { source: string; name: string; senses: string[]; gear: string[]; skills: string[] }
+
+/** Reads a public duck's manifest and refuses, with the reason, one the trainer cannot start from. */
+export async function readBase(id: string): Promise<Base> {
+  const signal = AbortSignal.timeout(20_000)
+  const root = await modelRoot(id, signal)
+  const manifest = JSON.parse(
+    new TextDecoder().decode(await download(root + 'manifest.json', signal, 512 * 1024)),
+  )
+  const { senses, drives, gear = [], skills = [], memory } = manifest?.wipeout ?? {}
+  if (!Array.isArray(senses)) throw Error(id + ' is not a Wipeout duck.')
+  if (drives !== 'skills')
+    throw Error(id + ' moves its own joints. Only ducks that pick skills can be trained here.')
+  if (senses.some((s) => !['course', 'terrain', 'body', 'surface'].includes(s)) || memory)
+    throw Error(id + ' uses a camera or a memory, which this trainer cannot train.')
+  const commit = root.match(/resolve\/([a-f0-9]{40})\/$/)![1]
+  return { source: id + '@' + commit, name: String(manifest.name ?? id), senses, gear, skills }
+}
 
 /** Hugging Face refuses to show its sign-in page inside a frame, and the Space page is one. */
 export const framed = window !== window.top
@@ -179,6 +200,7 @@ export async function startTraining(
     iterations: number
     flavor: string
     minutes: number
+    base: Base | null
   },
 ) {
   const dataset = datasetOf(s.user)
@@ -198,7 +220,7 @@ export async function startTraining(
     id,
     name: plan.name,
     method: 'ppo-pilot',
-    senses: ['course'],
+    senses: plan.base?.senses ?? ['course'],
     drives: 'skills',
     status: 'queued',
     started_at: started,
@@ -214,7 +236,15 @@ export async function startTraining(
       time_limit_s: c.time_limit_s,
       reference_points: null,
     })),
-    config: { iterations: plan.iterations, course_set: plan.set },
+    config: {
+      iterations: plan.iterations,
+      course_set: plan.set,
+      ...(plan.base && {
+        from_duck: plan.base.source,
+        gear: plan.base.gear.join(','),
+        ...(plan.base.skills.length && { skills: plan.base.skills }),
+      }),
+    },
     checkpoints: 0,
     best: null,
   }
@@ -285,14 +315,17 @@ export async function stopTraining(s: Session, id: string) {
 /** Publishes a run's best checkpoint as a public model the race server can enter; returns its id. */
 export async function publishBest(s: Session, id: string) {
   const base = `https://huggingface.co/datasets/${datasetOf(s.user)}/resolve/main/${id}/best/`
-  const [manifest, duck] = await Promise.all(
-    ['manifest.json', 'duck.onnx'].map(async (file) => {
-      const response = await fetch(base + file, { cache: 'no-store' })
-      if (!response.ok) throw Error('Could not read the best duck of this run.')
-      return response.blob()
-    }),
-  )
+  const read = async (file: string) => {
+    const response = await fetch(base + file, { cache: 'no-store' })
+    if (!response.ok) throw Error('Could not read the best duck of this run.')
+    return [file, await response.blob()] as const
+  }
+  const [, manifest] = await read('manifest.json')
   const { name, wipeout } = JSON.parse(await manifest.text())
+  const packs: string[] = wipeout.skills ?? []
+  const files = await Promise.all(['duck.onnx', ...packs.map((slot) => slot + '.skill.json')].map(read))
+  const run = await readJson<{ config?: { from_duck?: string } }>(s.user, id + '/run.json')
+  const from = run?.config?.from_duck?.match(/^([\w-]+\/[\w.-]+)@/)?.[1]
   const repo = s.user + '/' + id
   try {
     await createRepo({
@@ -311,25 +344,19 @@ tags:
 - onnx
 - robotics
 library_name: onnx
----
+${from ? `base_model: ${from}\nbase_model_relation: finetune\n` : ''}---
 
 # ${name}
 
-A duck for [MicroDuck Wipeout](https://huggingface.co/spaces/jjwilkin/microduck-wipeout). Senses: ${wipeout.senses.join(', ')}. Drives: ${wipeout.drives}.
+A duck for [MicroDuck Wipeout](https://huggingface.co/spaces/jjwilkin/microduck-wipeout). Senses: ${wipeout.senses.join(', ')}. Drives: ${wipeout.drives}.${from ? ` Remixed from [${from}](https://huggingface.co/${from}).` : ''}
 `
   await commit({
     repo: { type: 'model', name: repo },
     accessToken: s.token,
     title: 'Publish duck for MicroDuck Wipeout',
-    operations: Object.entries({
-      'README.md': text(card),
-      'manifest.json': manifest,
-      'duck.onnx': duck,
-    }).map(([path, content]) => ({
-      operation: 'addOrUpdate' as const,
-      path,
-      content,
-    })),
+    operations: [['README.md', text(card)] as const, ['manifest.json', manifest] as const, ...files].map(
+      ([path, content]) => ({ operation: 'addOrUpdate' as const, path, content }),
+    ),
   })
   return repo
 }

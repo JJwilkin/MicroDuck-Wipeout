@@ -418,6 +418,15 @@ try {
       if (pathname.endsWith('/cancel')) hf.stage = 'CANCELED'
       return json({ id: 'job1', status: { stage: hf.stage } })
     }
+    if (pathname === '/api/models') return json([{ id: 'maker/skater' }])
+    if (pathname.startsWith('/api/models/')) return json({ sha: 'a'.repeat(40) })
+    if (pathname === `/maker/skater/resolve/${'a'.repeat(40)}/manifest.json`)
+      return json({
+        name: 'Skater',
+        wipeout: { drives: 'skills', senses: ['course', 'surface'], gear: ['skates'] },
+      })
+    if (pathname === `/maker/walker/resolve/${'a'.repeat(40)}/manifest.json`)
+      return json({ name: 'Walker', wipeout: { drives: 'joints', senses: ['body'] } })
     const file = hf.files[pathname.split('/resolve/main/')[1]]
     return file === undefined ? json({ error: 'Not found' }, 404) : route.fulfill({ body: file, headers })
   })
@@ -456,6 +465,33 @@ try {
   await launch.getByRole('button', { name: 'Stop this run' }).click()
   await launch.locator('#runState[data-state=stopped]').waitFor()
   assert.deepEqual([hf.stage, listed()], ['CANCELED', [[runId, 'stopped', 'job1']]])
+  // "Remix this duck" opens the same page with a duck to start from, on the island's courses.
+  await launch.goto(url + 'launch.html#' + encodeURIComponent(JSON.stringify({ duck: 'maker/walker' })))
+  await launch.locator('#status', { hasText: 'moves its own joints' }).waitFor()
+  await launch.fill('#from', 'maker/skater')
+  await launch.press('#from', 'Tab')
+  hf.stage = 'RUNNING'
+  await launch.locator('#fromNote', { hasText: 'as good as Skater' }).waitFor()
+  await launch.click('#start')
+  await launch.waitForURL('**/training.html?*')
+  await launch.getByRole('button', { name: 'Stop this run' }).waitFor()
+  const remixId = new URL(launch.url()).searchParams.get('run')
+  const remixed = JSON.parse(hf.files[remixId + '/run.json'])
+  if (process.env.SAVE_RUN) await writeFile(process.env.SAVE_RUN + '.remix', JSON.stringify(hf.files))
+  assert.deepEqual(
+    [remixed.name, remixed.senses, remixed.levels.length, remixed.config],
+    [
+      'Skater Remix',
+      ['course', 'surface'],
+      8,
+      {
+        iterations: 150,
+        course_set: 'Pool Party Island',
+        from_duck: 'maker/skater@' + 'a'.repeat(40),
+        gear: 'skates',
+      },
+    ],
+  )
   await launch.close()
   await context.unroute('https://huggingface.co/**')
   // The Training page opens on the bundled sample run: a chart per course, and a checkpoint's replay.
