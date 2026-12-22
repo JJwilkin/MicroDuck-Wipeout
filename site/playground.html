@@ -695,6 +695,12 @@
     </div>
     <p id="toast" role="status" hidden></p>
     <input id="setFile" type="file" accept=".json,application/json" hidden />
+    <div class="menu" id="saveMenu" popover>
+      <button id="updateCourse"></button>
+      <button id="saveAsNew">
+        <svg class="i"><use href="#i-plus" /></svg>Save as a new course
+      </button>
+    </div>
     <div class="sheet" id="trainSheet" popover>
       <p>Trains on your own Hugging Face account. You see the price before it starts.</p>
       <button class="gold" id="trainHere">
