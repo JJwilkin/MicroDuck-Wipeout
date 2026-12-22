@@ -530,7 +530,8 @@ function compactCard() {
 function mapFocus() {
   if (snow) {
     const center = summit.clone()
-    if (compactCard()) center.z += 1.6
+    // Keep the courses on the near side above the course card.
+    center.z += compactCard() ? 1.6 : 1.3
     return center
   }
   if (compactCard()) return new T.Vector3(0, -1, 0)
@@ -543,7 +544,7 @@ function overview() {
   const portrait = camera.aspect < 0.95
   const card = compactCard()
   const direction = snow
-    ? new T.Vector3(-0.12, 1.38, 1)
+    ? new T.Vector3(-0.3, 1.38, 1)
     : new T.Vector3(portrait ? -0.32 : -0.07, card ? 0.73 : portrait ? 0.31 : 0.205, 1)
   const distance = snow
     ? Math.max(24.3, 28.4 / camera.aspect) * (card ? 1.22 : 1)

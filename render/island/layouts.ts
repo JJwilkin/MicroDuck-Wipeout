@@ -1,10 +1,12 @@
 // Seeded layouts for the island and mountain levels. A level keeps its theme and its start gate.
 // Its pieces, their sizes and the turns between them change. A layout must stay inside the level's
-// plot, the free space round its start gate, so decks never cross scenery or another level.
+// plot, the free space round its start gate, so decks never cross scenery or another level. Snow
+// Peak's levels follow their mountain round instead (`ledge`), and peak.ts builds rock under them.
 // A layout number gives the same courses in every browser. These numbers are public: never use
 // this file to make the race server's hidden courses.
 import type { Course, Replay, Segment } from '../types'
 import { track } from '../track.ts'
+import { ledge } from './trails.ts'
 
 type Rng = {
   between(low: number, high: number, digits?: number): number
@@ -131,7 +133,7 @@ const riseOf = (course: Course) =>
 type Rect = [x0: number, x1: number, y0: number, y1: number]
 type Level = {
   /** Free ground in the level's own frame: metres from its start gate, x ahead and y to the left. */
-  plot: Rect[]
+  plot?: Rect[]
   /** Furthest the course may point away from its start direction, degrees. */
   swing: number
   /** The level's pieces in order, given the original's climb. Turns or deck go between them. */
@@ -230,13 +232,11 @@ const LEVELS: Record<string, Level> = {
     },
   },
   'peak-base-camp': {
-    plot: [[-0.5, 3.1, -2, 0.35]],
-    swing: 85,
+    swing: 45,
     pieces: (r, rise) => climbs(r, rise, r.whole(0, 1) ? [r.between(0.6, 0.8, 2), 0.7] : [0.5, 0.5, 0.5]),
   },
   'peak-mogul-meadow': {
-    plot: [[-0.5, 3.9, -2, 0.35]],
-    swing: 85,
+    swing: 45,
     pieces: (r, rise) =>
       r.shuffle([
         ...climbs(r, rise, [0.55, 0.55]),
@@ -244,8 +244,7 @@ const LEVELS: Record<string, Level> = {
       ]),
   },
   'peak-snow-stairs': {
-    plot: [[-0.5, 3.6, -2, 0.35]],
-    swing: 85,
+    swing: 45,
     pieces: (r, rise) =>
       r.shuffle([
         ...climbs(r, rise, [0.6]),
@@ -254,20 +253,18 @@ const LEVELS: Record<string, Level> = {
       ]),
   },
   'peak-ice-shelf': {
-    plot: [[-0.5, 3.5, -2, 0.35]],
-    swing: 85,
+    swing: 45,
     pieces: (r, rise) =>
       r.shuffle([...climbs(r, rise, [0.6]), ...several(r.whole(2, 3), () => slick(r, 0.24, 0.34))]),
   },
   // Ridge Walk: two or three narrow ridges, under cables that follow the course.
   'peak-ridge-walk': {
     plot: [[-0.5, 3.5, -1.3, 1]],
-    swing: 70,
+    swing: 45,
     pieces: (r, rise) => [...climbs(r, rise, [0.7]), ...several(r.whole(2, 3), () => beam(r, 0.09, 0.13))],
   },
   'peak-frozen-chute': {
-    plot: [[-0.5, 3.7, -0.35, 2]],
-    swing: 80,
+    swing: 45,
     pieces: (r, rise) => {
       const slide = r.between(0.7, 0.95, 2),
         grade = r.between(0.06, 0.1)
@@ -278,8 +275,7 @@ const LEVELS: Record<string, Level> = {
     },
   },
   'peak-crevasse': {
-    plot: [[-0.5, 3.6, -0.35, 2]],
-    swing: 80,
+    swing: 45,
     pieces: (r, rise) => {
       const [first, last] = climbs(r, rise, [0.55, 0.45])
       return [first, ...several(r.whole(1, 3), () => gap(r, 0.04, 0.07)), last]
@@ -287,8 +283,7 @@ const LEVELS: Record<string, Level> = {
   },
   // Summit Run: the mountain's whole menu in a new order, with the ice slide always last.
   'peak-summit-run': {
-    plot: [[-0.5, 7, -0.35, 2]],
-    swing: 80,
+    swing: 45,
     pieces: (r, rise) => {
       const slide = r.between(0.5, 0.65, 2),
         grade = r.between(0.06, 0.09)
@@ -305,11 +300,11 @@ const LEVELS: Record<string, Level> = {
 }
 
 /**
- * What goes between two pieces: a turn towards somewhere within `swing` degrees of the start
- * direction, or straight deck. A gap gets a straight run-up and landing.
+ * What goes between two pieces: a turn towards somewhere within `swing` degrees of `aim`,
+ * the way the ground runs, or straight deck. A gap gets a straight run-up and landing.
  */
-function joint(r: Rng, heading: number, swing: number, before?: Piece, after?: Piece): Piece[] {
-  const degrees = r.between(-swing, swing, 0) - heading
+function joint(r: Rng, heading: number, aim: number, swing: number, before?: Piece, after?: Piece): Piece[] {
+  const degrees = Math.round(aim + r.between(-swing, swing, 0) - heading)
   const nearGap = before?.type === 'gap' || after?.type === 'gap'
   if (Math.abs(degrees) < 25 || r.whole(1, 8) === 1)
     return [flat(nearGap ? r.between(0.3, 0.4, 2) : r.between(0.15, 0.3, 2))]
@@ -328,11 +323,11 @@ const SIDE = 0.32,
  * Whether the deck from course x `from` on, with room for the gates and rails, stays in the plot
  * and clear of the deck before it.
  */
-function fits(course: Course, plot: Rect[], from: number) {
+function fits(course: Course, free: (x: number, y: number) => boolean, from: number) {
   const line = track(course)
   const inside = (x: number, y: number) => {
     const p = line.at(x, y)
-    return plot.some(([x0, x1, y0, y1]) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)
+    return free(p.x, p.y)
   }
   const end = course.finish_x + course.deck.runout
   // The far end is the likeliest to stick out.
@@ -359,6 +354,11 @@ export function layoutCourse(original: Course, layout: number, title: string): C
   const r = generator(layout, original.name)
   const packed = original.world === 'snow-peak' ? { surface: { friction: 0.5 } } : {}
   const rise = riseOf(original)
+  const shelf = ledge(original.name)
+  const free =
+    shelf?.free ??
+    ((x: number, y: number) =>
+      level.plot!.some(([x0, x1, y0, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1))
   const leastTurning = Math.min(60, 0.75 * level.swing)
   const { runup, runout } = original.deck
   function complete(pieces: Piece[]): Course {
@@ -390,11 +390,13 @@ export function layoutCourse(original: Course, layout: number, title: string): C
     const lay = (laid: Piece[], heading: number, j: number): Piece[] | undefined => {
       if (j > pieces.length) return turning(laid) >= leastTurning ? laid : undefined
       for (let k = 0; k < BRANCHES && checks < CHECKS; k++) {
-        const between = joint(r, heading, level.swing, pieces[j - 1], pieces[j])
+        const here = track(complete(laid)).finish
+        const aim = shelf ? shelf.round(here.x, here.y) : 0
+        const between = joint(r, heading, aim, level.swing, pieces[j - 1], pieces[j])
         const next = [...laid, ...between, pieces[j] ?? flat(0.15)]
         const from = laid.reduce((sum, s) => sum + s.length, runup)
         checks++
-        if (!fits(complete(next), level.plot, from)) continue
+        if (!fits(complete(next), free, from)) continue
         const turned = between.reduce((sum, s) => sum + (s.type === 'bend' ? s.size! : 0), 0)
         const found = lay(next, heading + turned, j + 1)
         if (found) return found
