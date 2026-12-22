@@ -21,7 +21,7 @@ again. `idle-timeout` comes from the browser game's own recorder.
 | `jump-and-finish` | On an open deck: a brisk walk, one jump, walks on to the finish | jump, land, finish |
 | `double-jump-splash` | Two jumps; the second landing goes wrong and the duck ends in the water | jump, land, splash |
 | `sprint` | A sprint down an open deck at about 0.5 m/s, finishing in 4.6 s | finish |
-| `gap-splash` | Hilltop Leap: the duck climbs a 10 cm hill and steps into the 14 cm gap at the top | jump, land, splash |
+| `gap-splash` | Hilltop Leap: the duck climbs a 10 cm hill and falls at the 8 cm gap at the top | fall |
 | `ice-slide-fall` | Glacier Slide: climbs the hill, then falls on the ice chute | jump, land, fall |
 | `ice-slide-finish` | Glacier Slide: a slow walk up, slipping down the walled ice chute, finished in 36 s | jump, land, finish |
 | `peak-base-camp` | Snow Peak, Base Camp: two packed-snow slopes, finished | finish |
