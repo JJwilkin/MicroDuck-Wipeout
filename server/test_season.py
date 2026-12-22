@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from duck_rl.scoring import segment_bases
 from duck_rl.test_set import MIXED, SKILLS
 
 with patch.dict(os.environ, SEASON_SECRET="test"):
@@ -43,6 +44,13 @@ class SeasonTests(unittest.TestCase):
         layouts = [{json.dumps(r.course.to_dict()["segments"]) for r in s.hidden if r.skill == MIXED}
                    for s in (old, new)]
         self.assertFalse(layouts[0] & layouts[1])
+
+    def test_no_course_dips_below_the_deck_it_starts_on(self):
+        for secret in map(str, range(100)):
+            season = draw_season(secret)
+            for course in season.showcase + [r.course for r in season.hidden]:
+                heights, finish = segment_bases(course.to_dict())
+                self.assertGreaterEqual(min(*heights, finish), 0, course)
 
     def test_no_endpoint_describes_a_hidden_course_or_race(self):
         hidden = arena.HIDDEN[:3]

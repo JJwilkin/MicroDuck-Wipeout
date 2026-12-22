@@ -39,9 +39,10 @@ def _skill_segments(skill: str, difficulty: int, rng: random.Random) -> list[Seg
                 Segment("flat", 0.3)]
     if skill == "ice_slide":
         friction = round(rng.uniform(0.18, 0.22) - 0.035 * difficulty, 3)
-        return [Segment("slope", 0.8, size=_vary(0.1, rng)), Segment("flat", 0.2),
-                Segment("slope", _vary(0.8, rng), size=-_vary(0.04 + 0.03 * difficulty, rng),
-                        surface={"friction": friction}, walls=0.03)]
+        length, grade = _vary(0.8, rng), _vary(0.04 + 0.03 * difficulty, rng)
+        # Climb at least as far as the slide drops, or the deck after it ends up under water.
+        return [Segment("slope", 1.0, size=round(length * grade + 0.005, 3)), Segment("flat", 0.2),
+                Segment("slope", length, size=-grade, surface={"friction": friction}, walls=0.03)]
     if skill == "bend":
         turn = round(rng.choice((-1, 1)) * _vary(30.0 * difficulty, rng), 1)
         return [Segment("bend", _vary(1.0, rng), size=turn)]
