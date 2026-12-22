@@ -2,6 +2,7 @@
 // Messages in:
 //   { type: 'run', course, pilot: 'auto' | 'drive', speed }  start a run (course is a CourseSpec)
 //   { type: 'preview', course }                              the duck standing at the start, no run
+//   { type: 'test', id, course, speed }                      an autopilot run as fast as possible, not drawn
 //   { type: 'drive', vx, vy, wz, sprint, jump }               the driver's keys, in drive mode
 //   { type: 'stop' }                                          end the run
 // Messages out:
@@ -9,6 +10,7 @@
 //   { run }                          the Replay header of a new run or preview (first frame only)
 //   { frame }                        one new 50 Hz frame: t, ducks, obstacles, skill, events
 //   { result, replay }               the scored run once it ends, and its full Replay
+//   { tested: { id, result } }       a test run's score
 //   { error }
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
@@ -40,8 +42,10 @@ function autopilot(sim, speed, gaps) {
 }
 
 function start({ type, course: spec, pilot, speed = 0.5 }) {
-  active?.sim.dispose()
-  active = null
+  if (type !== 'test') {
+    active?.sim.dispose()
+    active = null
+  }
   const course = completeCourse(spec)
   const sim = new DuckSim(engine, duck, duck.policies, course, sceneXml(course))
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]
@@ -49,7 +53,7 @@ function start({ type, course: spec, pilot, speed = 0.5 }) {
   const recorder = new ReplayRecorder(sim, { seed })
   const header = recorder.replay({ id: 'playground', label: { drive: 'You', auto: 'Autopilot' }[pilot] ?? 'Duck', color: 'yellow' })
   delete header.results
-  postMessage({ run: header })
+  if (type !== 'test') postMessage({ run: header })
   if (type === 'preview') return sim.dispose()
   let x = 0.35
   const gaps = []
@@ -57,10 +61,18 @@ function start({ type, course: spec, pilot, speed = 0.5 }) {
     if (s.type === 'gap') gaps.push(x)
     x += s.length
   }
-  active = {
-    sim, recorder, course, pilot, speed, gaps, steps: 0, path: [], sealed: false, linger: 0,
-    jump: null, jumpHeld: false, sent: recorder.events.length, cmd: [0, 0, 0],
+  const run = {
+    sim, recorder, course, pilot: type === 'test' ? 'auto' : pilot, speed, gaps, steps: 0, path: [], sealed: false,
+    linger: 0, jump: null, jumpHeld: false, sent: recorder.events.length, cmd: [0, 0, 0], quiet: type === 'test',
   }
+  if (type !== 'test') return (active = run)
+  // A test runs to its verdict in one go; the streamed run, if any, waits.
+  try {
+    while (!run.sealed) step(run)
+  } finally {
+    sim.dispose()
+  }
+  return run.score
 }
 
 /** One 50 Hz step, with the same skill handover as the keyboard game (app.js drive). */
@@ -88,7 +100,7 @@ function step(run) {
       if (j.flown || pose.t - j.started >= 2) run.jump = null
     }
   }
-  postMessage({
+  if (!run.quiet) postMessage({
     frame: {
       t: recorder.t.at(-1), ducks: [recorder.ducks.at(-1)], obstacles: recorder.obstacleFrames.at(-1),
       skill: [recorder.skill.at(-1)], events: recorder.events.slice(run.sent),
@@ -135,6 +147,15 @@ self.onmessage = async ({ data }) => {
   try {
     if (!(await loading)) return
     if (data.type === 'run' || data.type === 'preview') start(data)
+    else if (data.type === 'test') {
+      let result, error
+      try {
+        result = start(data)
+      } catch (e) {
+        error = String(e)
+      }
+      postMessage({ tested: { id: data.id, result, error } })
+    }
     else if (data.type === 'drive') keys = data
     else if (data.type === 'stop' && active) {
       active.sim.dispose()

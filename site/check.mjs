@@ -338,17 +338,28 @@ try {
   for (const course of JSON.parse(await readFile('sim/web/courses.json', 'utf8')))
     assert.equal(sceneXml(course), scenes[course.name], course.name)
   await page.goto(url + 'playground.html')
-  await page
-    .getByText('Ready. Add obstacles, then race your duck.', { exact: true })
-    .waitFor({ timeout: 60000 })
+  await page.getByText('Ready.', { exact: false }).waitFor({ timeout: 60000 })
+  await page.getByRole('tab', { name: 'Coding agent' }).click()
   await page.fill(
     '#paste',
     '{"title": "Two planks", "segments": [{"type": "flat", "length": 0.2}, {"type": "gap", "length": 0.03}]}',
   )
   await page.click('#load')
-  assert.equal(await page.textContent('#length'), '2 pieces, 0.58 m to the finish, 29.7 s limit.')
+  assert.equal(await page.textContent('#length'), '2 pieces · 0.58 m · 29.7 s limit')
   await page.click('#auto')
   await page.locator('#result:not(:empty)').waitFor({ timeout: 90000 })
+  // A course set collects courses, tests each with the autopilot and downloads as one list.
+  await page.getByRole('tab', { name: 'Course set' }).click()
+  await page.click('#addToSet')
+  await page.click('#testSet')
+  await page.locator('#setSummary', { hasText: 'autopilot finished' }).waitFor({ timeout: 90000 })
+  const download = page.waitForEvent('download')
+  await page.click('#downloadSet')
+  const set = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  assert.deepEqual(
+    set.map((c) => [c.name, c.segments.length]),
+    [['playground-two-planks', 2]],
+  )
   // The Training page opens on the bundled sample run: a chart per course, and a checkpoint's replay.
   await page.goto(url + 'training.html')
   await page.waitForSelector('#view.ready')

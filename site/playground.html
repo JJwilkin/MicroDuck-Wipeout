@@ -7,45 +7,34 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./pool.css" />
     <style>
+      /* The page fills the window: the builder and the stage each scroll on their own. */
       .playground {
         display: grid;
-        grid-template-columns: minmax(330px, 390px) minmax(0, 1fr);
+        grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
         gap: 16px;
-        padding: 16px 0 40px;
+        padding: 16px 0;
+        height: calc(100dvh - 72px);
+        box-sizing: border-box;
       }
-      .builder {
+      .embedded .playground {
+        height: 100dvh;
+      }
+      .playground .builder {
         display: flex;
         flex-direction: column;
-        padding: 16px;
-        gap: 14px;
-        max-height: calc(100dvh - 104px);
-        overflow: auto;
+        min-height: 0;
+        overflow: hidden;
       }
-      @media (min-width: 901px) {
-        .embedded .builder {
-          max-height: calc(100dvh - 32px);
-        }
+      .bhead {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 14px 14px 10px;
+        border-bottom: 1px solid var(--line);
       }
-      .builder h2 {
+      .bhead h2 {
         font-size: 22px;
         margin: 0;
-      }
-      .builder label {
-        display: grid;
-        grid-template-columns: minmax(96px, 1fr) minmax(50px, 1.3fr) 3em;
-        align-items: center;
-        gap: 6px;
-        font-size: 13px;
-      }
-      .builder input[type='range'] {
-        width: 100%;
-        min-width: 0;
-        margin: 0;
-        height: 30px;
-      }
-      .builder output {
-        font-variant-numeric: tabular-nums;
-        text-align: right;
       }
       .row {
         display: flex;
@@ -53,23 +42,133 @@
         flex-wrap: wrap;
         align-items: center;
       }
-      .builder .row > * {
+      .bhead .row > * {
         flex: 1;
         min-width: 0;
       }
+      .bhead .row > #level {
+        flex: 0 0 auto;
+      }
+      #randomize::before {
+        content: '🎲';
+        margin-right: 4px;
+      }
+      #strip {
+        display: flex;
+        gap: 2px;
+        height: 22px;
+      }
+      #strip button {
+        flex: 1 1 0;
+        min-width: 6px;
+        min-height: 0;
+        padding: 0;
+        border-radius: 4px;
+        background: var(--seg);
+      }
+      #strip button[aria-current='true'] {
+        outline: 2px solid var(--navy, #103654);
+        outline-offset: 1px;
+      }
+      #length {
+        margin: 0;
+        font-size: 12px;
+        color: var(--quiet);
+      }
+      #segments {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        list-style: none;
+        margin: 0;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      #segments li {
+        border-radius: 12px;
+        padding: 4px 6px 4px 10px;
+        background: var(--foam);
+        border-left: 4px solid var(--seg);
+      }
+      #segments li[aria-current='true'] {
+        outline: 2px solid var(--teal);
+        padding-bottom: 8px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 0;
+      }
+      .head button {
+        min-height: 34px;
+        padding: 0 7px;
+        font-size: 16px;
+        background: none;
+        box-shadow: none;
+      }
+      .head .name,
+      #setList .name {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+        padding: 3px 0;
+        background: none;
+        box-shadow: none;
+      }
+      .name b {
+        font-size: 14px;
+      }
+      .name small {
+        font-weight: 500;
+        font-size: 12px;
+        color: var(--quiet);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+      #segments label {
+        display: grid;
+        grid-template-columns: minmax(96px, 1fr) minmax(50px, 1.3fr) 3em;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+      }
+      #segments input[type='range'] {
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        height: 28px;
+      }
+      #segments output {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .bfoot {
+        padding: 10px 14px 14px;
+        border-top: 1px solid var(--line);
+      }
       #pieces {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(102px, 1fr));
-        gap: 5px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+        margin-top: 4px;
       }
       #pieces button {
-        border-radius: 10px;
-        padding: 4px 6px;
+        min-height: 32px;
+        border-radius: 9px;
+        padding: 2px 6px;
         font-size: 12px;
-        white-space: normal;
+        white-space: nowrap;
+        overflow: hidden;
         gap: 5px;
         justify-content: flex-start;
-        text-align: left;
       }
       #pieces button::before {
         content: '';
@@ -79,70 +178,19 @@
         background: var(--seg);
         border-radius: 50%;
       }
-      .stage .card .row {
-        gap: 8px;
-      }
-      .stage textarea {
-        margin: 12px 0 6px;
-        display: block;
-      }
-      .stage > .row {
-        border-radius: 14px;
-        padding: 8px;
-        background: var(--paper);
-        box-shadow: var(--shade);
-        font-size: 13px;
-      }
-      .stage > .row label {
-        margin-left: auto;
-      }
-      #result:empty {
-        display: none;
-      }
-      #runStatus {
-        font-size: 13px;
-        color: var(--quiet);
-      }
-      #segments {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      #segments li {
-        border-radius: 12px;
-        padding: 8px 10px;
-        background: var(--foam);
-        border-left: 4px solid var(--seg);
-      }
-      #segments li[aria-current='true'] {
-        outline: 2px solid var(--teal);
-      }
-      #segments .head {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        font-size: 14px;
-        font-weight: 800;
-      }
-      #segments .head span {
-        flex: 1;
-      }
-      #segments .head button {
-        padding: 0;
-        font-size: 18px;
-      }
       .stage {
-        position: relative;
+        min-height: 0;
+        overflow-y: auto;
         display: flex;
         flex-direction: column;
         gap: 10px;
+        padding-bottom: 16px;
       }
       .view {
         position: relative;
+        flex: none;
         aspect-ratio: 16 / 9;
+        max-height: 58dvh;
         border-radius: 18px;
         overflow: hidden;
         background: #cdebf2;
@@ -152,15 +200,96 @@
         height: 100%;
         display: block;
       }
+      .runbar {
+        border-radius: 14px;
+        padding: 8px;
+        background: var(--paper);
+        box-shadow: var(--shade);
+        font-size: 13px;
+      }
+      .runbar label {
+        margin-left: auto;
+      }
+      #runStatus,
+      #result {
+        margin: 0;
+        font-size: 13px;
+      }
       #runStatus {
-        min-height: 1.4em;
+        color: var(--quiet);
+      }
+      #result:empty {
+        display: none;
       }
       #result[data-outcome='finished'] {
         color: var(--teal);
       }
+      .tabs {
+        display: flex;
+        gap: 4px;
+      }
+      .tabs button[aria-selected='true'] {
+        background: var(--navy, #103654);
+        color: white;
+      }
+      .panel {
+        padding: 16px;
+        flex: none;
+      }
+      .panel p {
+        margin: 6px 0 10px;
+      }
+      #setList {
+        list-style: none;
+        margin: 10px 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: 320px;
+        overflow-y: auto;
+      }
+      #setList li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 2px 4px 2px 10px;
+        border-radius: 10px;
+        background: var(--foam);
+      }
+      #setList li > button:last-child {
+        min-height: 32px;
+        padding: 0 8px;
+        background: none;
+        box-shadow: none;
+      }
+      .badge {
+        font-size: 12px;
+        font-weight: 750;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: white;
+        color: var(--quiet);
+      }
+      .badge[data-outcome='finished'] {
+        background: var(--teal);
+        color: white;
+      }
+      .badge[data-outcome='splashed'],
+      .badge[data-outcome='fell'],
+      .badge[data-outcome='timed_out'] {
+        background: #ffe1d8;
+        color: #b03417;
+      }
+      #setSummary {
+        font-size: 13px;
+        color: var(--quiet);
+      }
       textarea {
         width: 100%;
-        min-height: 110px;
+        min-height: 100px;
+        margin: 10px 0 6px;
+        display: block;
         font:
           12px ui-monospace,
           monospace;
@@ -168,35 +297,22 @@
       pre {
         white-space: pre-wrap;
         font-size: 12px;
-        max-height: 180px;
-        overflow: auto;
+        margin: 6px 0;
       }
       @media (max-width: 900px) {
-        .playground {
+        .playground,
+        .embedded .playground {
           grid-template-columns: minmax(0, 1fr);
-          gap: 10px;
+          height: auto;
+        }
+        .playground .builder {
+          order: 2;
+          max-height: 85dvh;
         }
         .stage {
-          display: contents;
+          overflow: visible;
         }
-        .stage .card {
-          order: 2;
-        }
-        .stage .row > * {
-          flex: auto;
-        }
-        .stage .row button {
-          padding: 0 8px;
-          font-size: 13px;
-        }
-        .builder {
-          order: 1;
-          max-height: none;
-        }
-        #pieces {
-          grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
-        }
-        .builder input[type='range'] {
+        #segments input[type='range'] {
           height: 44px;
         }
       }
@@ -205,24 +321,40 @@
   <body class="watch">
     <!-- mast -->
     <main class="wrap playground">
-      <section class="card pad builder" aria-label="Course builder">
-        <small class="eyebrow">Playground</small>
-        <h2>Build a course</h2>
-        <div class="row">
-          <input id="title" type="text" maxlength="40" aria-label="Course title" placeholder="My course" />
-          <select id="preset" aria-label="Start from a course"></select>
+      <section class="card builder" aria-label="Course builder">
+        <div class="bhead">
+          <h2>Build a course</h2>
+          <div class="row">
+            <input id="title" type="text" maxlength="40" aria-label="Course title" placeholder="My course" />
+            <select id="preset" aria-label="Remix a level"></select>
+          </div>
+          <div class="row">
+            <button id="randomize" class="gold" title="Make a random course at the chosen level">
+              Randomize
+            </button>
+            <select id="level" aria-label="Level for random courses">
+              <option value="1">Easy</option>
+              <option value="2" selected>Medium</option>
+              <option value="3">Hard</option>
+            </select>
+            <button id="clear" title="Start again from an empty deck">Clear</button>
+          </div>
+          <div id="strip" aria-label="The course from start to finish"></div>
+          <p id="length"></p>
         </div>
-        <div>
-          <small class="eyebrow">Add an obstacle</small>
+        <ol id="segments" aria-label="Pieces"></ol>
+        <div class="bfoot">
+          <small class="eyebrow">Add after the selected piece</small>
           <div id="pieces"></div>
         </div>
-        <ol id="segments"></ol>
-        <p class="note" id="length"></p>
       </section>
       <section class="stage">
         <div class="view"><canvas aria-label="The course"></canvas></div>
-        <div class="row">
+        <div class="row runbar">
           <button class="gold" id="auto">Race duck</button>
+          <button id="drive" hidden>Drive course</button>
+          <button id="stop" hidden>Stop</button>
+          <button class="soft" id="saveReplay" hidden>Download replay</button>
           <label class="row"
             >Speed
             <select id="pace">
@@ -231,44 +363,67 @@
               <option value="0.8">Sprint</option>
             </select></label
           >
-          <button id="drive" hidden>Drive course</button>
-          <button id="stop" hidden>Stop</button>
-          <button class="soft" id="saveReplay" hidden>Download replay</button>
         </div>
         <p id="runStatus" role="status">Loading physics…</p>
         <p id="result" role="status"></p>
         <p class="note" id="keys" hidden>
           W / S walk, A / D turn, Q / E sidestep, Shift + W sprint, Space jump.
         </p>
-        <div class="card pad">
-          <small class="eyebrow">Build it with your coding agent</small>
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true" aria-controls="setPanel">Course set</button>
+          <button role="tab" aria-selected="false" aria-controls="agentPanel">Coding agent</button>
+          <button role="tab" aria-selected="false" aria-controls="sharePanel">Share this course</button>
+        </div>
+        <div class="card panel" id="setPanel" role="tabpanel">
           <p>
-            Copy this prompt into Codex, Claude Code or another agent, describe the course you want, then
-            paste what it gives back below.
+            Collect courses into a set, test them with the autopilot, then train your duck on the whole set.
           </p>
           <div class="row">
-            <button class="gold" id="copyPrompt">Copy prompt</button>
-            <button id="copyJson">Copy course JSON</button>
-            <button id="copyLink">Copy link</button>
-            <button id="download">Download .course.json</button>
+            <select id="setPick" aria-label="Course set"></select>
+            <input id="setName" type="text" maxlength="40" aria-label="Set name" />
+            <button id="newSet">New set</button>
+            <button id="deleteSet">Delete set</button>
           </div>
+          <div class="row" style="margin-top: 8px">
+            <button class="gold" id="addToSet">Save course to set</button>
+            <button id="addRandom" title="Add ten random courses at the level chosen next to Randomize">
+              Add 10 random
+            </button>
+            <button id="testSet">Test set with autopilot</button>
+            <button id="downloadSet">Download set</button>
+            <button id="loadSet">Open set file</button>
+            <input id="setFile" type="file" accept=".json,application/json" hidden />
+          </div>
+          <ol id="setList" aria-label="Courses in the set"></ol>
+          <p id="setSummary" role="status"></p>
+          <small class="eyebrow">Train on the set</small>
+          <p>Download the set into your copy of the repository, then run:</p>
+          <pre id="trainSet"></pre>
+          <button id="copyTrainSet">Copy command</button>
+        </div>
+        <div class="card panel" id="agentPanel" role="tabpanel" hidden>
+          <p>
+            Copy this prompt into Codex, Claude Code or another agent and describe the course you want, or ask
+            for several to make a set. Paste what it gives back below: a list of courses becomes a new set.
+          </p>
+          <button class="gold" id="copyPrompt">Copy prompt</button>
           <textarea
             id="paste"
-            aria-label="Paste a course"
+            aria-label="Paste a course or a list of courses"
             placeholder='Paste a course here: {"title": …, "segments": [ … ]}'
           ></textarea>
           <div class="row">
             <button id="load">Load pasted course</button><span id="pasteStatus" role="status"></span>
           </div>
         </div>
-        <div class="card pad">
-          <small class="eyebrow">Train on it</small>
-          <p>
-            Download the course, then train a duck on it with the starter kit. Mix it with other courses so
-            the duck does not only learn this one. With <code>--hub</code>, the run's progress shows on the
-            Training page; without it, <code>python starter/wipeout.py runs</code> lists it.
-          </p>
-          <pre id="trainCommand"></pre>
+        <div class="card panel" id="sharePanel" role="tabpanel" hidden>
+          <div class="row">
+            <button id="copyLink">Copy link</button>
+            <button id="copyJson">Copy course JSON</button>
+            <button id="download">Download .course.json</button>
+          </div>
+          <p>Train on just this course, mixed with the island levels:</p>
+          <pre id="trainOne"></pre>
           <button id="copyTrain">Copy command</button>
         </div>
       </section>
