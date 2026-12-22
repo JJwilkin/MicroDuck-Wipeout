@@ -1,6 +1,6 @@
 // Unranked island pilots. Match the inputs in duck_rl/perception.py and entry.py.
 import { layout, surface } from './scoring.js'
-import { DECK_TOP } from './ducksim.js'
+import { DECK_TOP, snowballY } from './ducksim.js'
 import { params } from '../python/policies/dodge-v2.json'
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
@@ -18,6 +18,7 @@ const types = [
   'pusher',
   'slope',
   'gap',
+  'snowball',
 ]
 
 function perception(course) {
@@ -26,7 +27,7 @@ function perception(course) {
   const half = (s) => (s?.type === 'beam' ? s.size : 0.22)
   const hazards = []
   for (const s of segments) {
-    const radius = { sweeper: 0.39, swing_ball: 0.19, pusher: 0.17 }[s.type]
+    const radius = { sweeper: 0.39, swing_ball: 0.19, pusher: 0.17, snowball: s.size + 0.12 }[s.type]
     if (!radius) continue
     const count = s.type === 'sweeper' ? 1 : s.count
     for (let i = 0; i < count; i++) {
@@ -63,6 +64,8 @@ function perception(course) {
         const rate = 2 * Math.PI * s.rate,
           a = rate * t + i * Math.PI * 0.7
         v.set([s.size * Math.sin(a) - y, rate * s.size * Math.cos(a)], offset + 2)
+      } else if (s.type === 'snowball') {
+        v.set([snowballY(s, i, t) - y, -s.rate], offset + 2)
       } else {
         const cycle = (s.rate * t + i * 0.37) % 1,
           reach = paddle(s, cycle)
@@ -101,6 +104,7 @@ function dodger({ at, half, hazards }) {
     }
     if (s.type === 'swing_ball')
       return Math.hypot(dx, y - s.size * Math.sin(2 * Math.PI * s.rate * t + i * Math.PI * 0.7)) < 0.07 + r
+    if (s.type === 'snowball') return Math.hypot(dx, y - snowballY(s, i, t)) < s.size + r
     const phase = s.rate * t + i * 0.37,
       cycle = phase - Math.floor(phase)
     return Math.abs(dx) < 0.05 + r && Math.abs(y - side * (0.25 - paddle(s, cycle))) < 0.02 + r

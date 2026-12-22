@@ -50,6 +50,7 @@ Each segment has `type`, `length`, and three numbers whose meaning depends on th
 | `pusher` | `count` paddles on alternating sides punch across the deck | reach (m) | paddles | cycles per second |
 | `slope` | The deck climbs (or drops) at a steady grade; later segments start at the new height | signed grade (rise over run) | unused | unused |
 | `gap` | Open water across the full width: no deck at all | signed landing height change (m) | unused | unused |
+| `snowball` | `count` snowballs roll across the deck from left (+y) to right, spaced along the segment, each starting off the deck and wrapping round once it has rolled off the other side | snowball radius (m) | snowballs | rolling speed (m/s) |
 | `bend` | The deck turns along a circular arc; `length` is the arc length on the centre line, and every later segment follows the new heading | turn (degrees, positive is to the left) | unused | grade while turning (rise over run, signed) |
 
 ### Height

@@ -17,12 +17,12 @@ const SAMPLE_EVERY = 5, STEP = 1 / CONTROL_HZ
 const TRACK_COLORS = {
   flat: '#f7c531', steps: '#e2553f', ramp: '#e2553f', rubble: '#8c8377', slick: '#bfeaff',
   bouncy: '#ff6fb1', beam: '#b9824a', sweeper: '#e8402a', swing_ball: '#b3261a',
-  turntable: '#3fbf6a', pusher: '#2a62e8', bend: '#f7c531', slope: '#e2553f', gap: '#1b8fd8',
+  turntable: '#3fbf6a', pusher: '#2a62e8', snowball: '#dfe9f5', bend: '#f7c531', slope: '#e2553f', gap: '#1b8fd8',
 }
 const NAMES = {
   steps: 'steps', ramp: 'ramp', rubble: 'rubble', slick: 'slick pad', bouncy: 'bouncy pads',
   beam: 'beam', sweeper: 'sweeper', swing_ball: 'swinging balls', turntable: 'turntable',
-  pusher: 'punch paddles', bend: 'turns', slope: 'hill', gap: 'gap',
+  pusher: 'punch paddles', snowball: 'snowballs', bend: 'turns', slope: 'hill', gap: 'gap',
 }
 // The island reads the same poses and events that Watch will receive on finish.
 let preview, frame, route = []

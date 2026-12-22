@@ -340,6 +340,14 @@ export function course(root: T.Group, c: Course, world: World, islandGate?: stri
         }
         break
       }
+      case 'snowball':
+        // Balls roll across from the left edge; a drift on each edge marks where they cross.
+        for (let j = 0; j < count; j++) {
+          const bx = start + (l * (j + 1)) / (count + 1)
+          part(new T.SphereGeometry(size, 32, 24), color, 0, 0, 0, moving(p + 'snow' + j))
+          for (const d of [-1, 1]) box(bx, d * (w - 0.015), z + 0.006, 2 * size + 0.04, 0.03, 0.012, color)
+        }
+        break
       case 'swing_ball':
       case 'pusher':
         for (let j = 0; j < count; j++) {
