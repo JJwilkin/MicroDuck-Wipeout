@@ -26,7 +26,9 @@
       <dialog id="drawer" class="card" aria-labelledby="runsTitle">
         <div class="line">
           <h2 id="runsTitle">Training runs</h2>
-          <form method="dialog"><button aria-label="Close training runs" title="Close">×</button></form>
+          <form method="dialog">
+            <button aria-label="Close training runs" title="Close">×</button>
+          </form>
         </div>
         <ol id="runs"></ol>
         <h3>Start a run</h3>
@@ -47,6 +49,8 @@
             </div>
             <p id="facts"></p>
             <p id="summary"></p>
+            <div class="actions" id="owner" hidden></div>
+            <p id="ownerNote" role="status"></p>
           </div>
           <dl id="totals">
             <div>

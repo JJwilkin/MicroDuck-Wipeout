@@ -95,6 +95,17 @@ figcaption,
   font-size: 13px;
   margin: 4px 0;
 }
+#owner {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+#ownerNote {
+  color: #b8e9f1;
+  font-size: 13px;
+}
+#ownerNote:empty {
+  display: none;
+}
 #runState {
   display: inline-flex;
   align-items: center;

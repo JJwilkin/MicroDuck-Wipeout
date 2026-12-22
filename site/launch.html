@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Start training · MicroDuck Wipeout</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./pool.css" />
+    <style>
+      #launch {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px;
+        padding: 16px 0 28px;
+        align-items: start;
+      }
+      #launch > header {
+        grid-column: 1 / -1;
+      }
+      #launch .card {
+        padding: 18px;
+        display: grid;
+        gap: 12px;
+      }
+      #courses {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 6px;
+        max-height: 50vh;
+        overflow: auto;
+      }
+      #courses li {
+        background: var(--foam);
+        border-radius: 12px;
+        padding: 8px 12px;
+      }
+      #courses small {
+        display: block;
+        color: var(--quiet);
+      }
+      #plan label {
+        display: grid;
+        gap: 4px;
+        font-weight: 700;
+      }
+      #plan :is(input, select) {
+        font: inherit;
+        font-weight: 550;
+        color: var(--ink);
+        height: 44px;
+        padding: 0 12px;
+        border-radius: 12px;
+        border: 1px solid #96c6ce;
+        width: 100%;
+        background: var(--paper);
+        justify-content: start;
+      }
+      #cost {
+        font: 30px/1.1 var(--display);
+      }
+      #plan ul {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--quiet);
+      }
+      #status:empty {
+        display: none;
+      }
+      #status {
+        background: #fff6d4;
+        padding: 12px 16px;
+        border-radius: 14px;
+      }
+      @media (max-width: 760px) {
+        #launch {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body class="watch">
+    <!-- mast -->
+    <main class="wrap" id="launch">
+      <header>
+        <h1>Train a duck on <span id="setName">your courses</span></h1>
+        <p id="status" role="status"></p>
+      </header>
+      <section class="card" aria-labelledby="coursesTitle">
+        <h2 id="coursesTitle">Courses</h2>
+        <ol id="courses"></ol>
+      </section>
+      <form class="card" id="plan" hidden>
+        <h2>The run</h2>
+        <label>Duck name <input id="duck" value="My Duck" maxlength="40" required /></label>
+        <label
+          >Training length
+          <select id="iterations">
+            <option value="50">Short · 50 rounds</option>
+            <option value="150" selected>Standard · 150 rounds</option>
+            <option value="300">Long · 300 rounds</option>
+          </select></label
+        >
+        <label
+          >Hugging Face hardware
+          <select id="hardware" required></select
+        ></label>
+        <label
+          >Time limit
+          <select id="minutes">
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+            <option value="120" selected>2 hours</option>
+            <option value="240">4 hours</option>
+          </select></label
+        >
+        <div>
+          <small class="eyebrow">Cost if it runs to the time limit</small>
+          <p id="cost">…</p>
+          <p id="costNote"></p>
+        </div>
+        <ul>
+          <li>
+            Paid from your own Hugging Face credits, by the minute. A run that finishes early costs less.
+          </li>
+          <li>Trains the pilot that steers and picks skills. It does not teach new movements.</li>
+          <li>Courses, results and checkpoints are saved to a public dataset on your account.</li>
+          <li>
+            The job gets this sign-in’s access, which covers running jobs and repositories this site created.
+            It expires within 8 hours.
+          </li>
+        </ul>
+        <button id="start" class="gold"></button>
+      </form>
+    </main>
+    <script type="module" src="./launch.ts"></script>
+  </body>
+</html>

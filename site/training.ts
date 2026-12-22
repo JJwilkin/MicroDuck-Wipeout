@@ -2,6 +2,18 @@
 // Reads the files of contracts/training-run.md from a Hugging Face dataset (`?hub=user/name`),
 // any base URL (`?runs=https://.../`) or the bundled sample, and computes nothing but layout.
 import { $, copy } from './shared'
+import { enterDuck } from './arena'
+import {
+  datasetOf,
+  explain,
+  finishSignIn,
+  framed,
+  jobIsLive,
+  publishBest,
+  session,
+  signIn,
+  stopTraining,
+} from './hub'
 import type { Replay, World } from '../render/types'
 
 type Level = {
@@ -40,6 +52,11 @@ type Run = Omit<Summary, 'levels'> & {
   levels: { id: string; title: string; obstacles: string[]; reference_points: number | null }[]
 }
 
+// Returning from Hugging Face restores this page's query, so it comes before anything reads it.
+const signInProblem = await finishSignIn().then(
+  () => '',
+  (error) => explain(error),
+)
 const params = new URLSearchParams(location.search)
 const hub = params.get('hub')
 const base = new URL(
@@ -302,6 +319,76 @@ function commands(run: Run) {
     )
 }
 
+/** Stop and race buttons on runs started from the site, for the person whose account they run on. */
+async function ownerControls(run: Run) {
+  const box = $('owner')
+  const note = (text: string) => ($('ownerNote').textContent = text)
+  const [user] = (hub ?? '').split('/')
+  const s = session()
+  // A job cut off by its time limit never gets to write its last status.
+  const ended =
+    live(run) && run.job && s?.user === user && !(await jobIsLive(s, run.job.id).catch(() => true))
+  if (selected !== run.id) return
+  box.replaceChildren()
+  box.hidden = !hub || hub !== datasetOf(user) || !(live(run) ? run.job : run.best)
+  if (box.hidden) return
+  function add(label: string, act: () => Promise<void>) {
+    const button = el('button', label) as HTMLButtonElement
+    button.onclick = async () => {
+      button.disabled = true
+      try {
+        await act()
+      } catch (error) {
+        note(explain(error))
+      }
+      button.disabled = false
+    }
+    box.append(button)
+    return button
+  }
+  if (framed || !s) {
+    // Hugging Face's sign-in page does not open inside a frame.
+    add(live(run) ? 'Your run? Sign in to stop it' : 'Your run? Sign in to race this duck', async () => {
+      if (framed)
+        window.open(location.pathname + '?' + new URLSearchParams({ hub: hub!, run: run.id }), '_blank')
+      else await signIn()
+    })
+    return
+  }
+  if (s.user !== user) {
+    box.hidden = true
+    return
+  }
+  const race = () => {
+    if (!run.best) return
+    add('Race this duck', async () => {
+      const repo = s.user + '/' + run.id
+      if (
+        !confirm(`Publish the best checkpoint as the public model ${repo} and race it on the hidden courses?`)
+      )
+        return
+      note('Publishing the duck…')
+      await publishBest(s, run.id)
+      note('Entering the race…')
+      location.href = 'duck.html?id=' + encodeURIComponent(await enterDuck(repo))
+    }).className = 'gold'
+  }
+  if (ended) {
+    $('runState').textContent = 'ended'
+    $('runState').dataset.state = 'stopped'
+    note('The Hugging Face job has ended, at its time limit or on an error. Every checkpoint so far is kept.')
+  }
+  if (ended || !live(run)) return race()
+  add('Stop this run', async () => {
+    if (!confirm('Stop this run? Its checkpoints are kept, and Hugging Face stops charging for it.')) return
+    note('Stopping…')
+    await stopTraining(s, run.id)
+    note('Stopped.')
+    shown = ''
+    refresh()
+  })
+}
+
 async function show(id: string) {
   const run: Run = JSON.parse(await read(id + '/run.json'))
   const rows: Row[] = run.checkpoints
@@ -312,7 +399,10 @@ async function show(id: string) {
     : []
   if (selected !== id) return
   const stamp = JSON.stringify([id, run.status, run.updated_at, rows.length])
-  if (stamp === shown) return
+  if (stamp === shown) {
+    if (live(run) && session()) void ownerControls(run) // the job may have ended without a word
+    return
+  }
   shown = stamp
   $('run').hidden = false
   $('name').textContent = run.name
@@ -331,6 +421,8 @@ async function show(id: string) {
   $('runState').textContent = run.status
   $('runState').dataset.state = run.status
   commands(run)
+  $('ownerNote').textContent = signInProblem
+  void ownerControls(run)
   const last = rows.at(-1)
   $('count').textContent = String(run.checkpoints)
   $('mean').textContent = last ? String(last.mean_points) : '—'

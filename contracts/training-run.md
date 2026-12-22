@@ -63,6 +63,11 @@ The index entry plus:
 `status` is what the trainer last wrote. A run that died without saying so still reads
 `running`; `wipeout runs` checks the process or the job and says so.
 
+A run started on the site (`site/hub.ts`) is written by the browser before its job exists: `status`
+is `queued`, `host` and `pid` are null, `progress.jsonl` is empty, and `config` holds only the
+settings that differ from the trainer's defaults. The job then opens it with `--resume`. Its course
+set is also kept at `sets/<set>.courses.json` in the dataset root.
+
 ## `progress.jsonl`
 
 One JSON object per line, in checkpoint order. Checkpoint 0 is the duck before any training.
