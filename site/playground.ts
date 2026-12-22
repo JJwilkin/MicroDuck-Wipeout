@@ -493,10 +493,39 @@ function fillSegments() {
       about.textContent = summary(s)
       name.append(label, about)
       name.onclick = () => select(open ? -1 : i)
+      // Drag the grip to reorder. With the keyboard, focus it and use the arrow keys.
+      const grip = document.createElement('button')
+      grip.className = 'grip'
+      grip.textContent = '⠿'
+      grip.title = 'Drag to reorder'
+      grip.setAttribute(
+        'aria-label',
+        `Reorder ${piece.label} ${i + 1}: drag, or use the up and down arrow keys`,
+      )
+      grip.onpointerdown = () => (li.draggable = true)
+      grip.onpointerup = () => (li.draggable = false)
+      grip.onkeydown = (e) => {
+        const to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0)
+        if (to === i || to < 0 || to >= draft.segments.length) return
+        e.preventDefault()
+        move(i, to)
+        changed()
+        ;($('segments').children[to]?.querySelector('.grip') as HTMLElement | null)?.focus()
+      }
+      li.ondragstart = (e) => {
+        dragging = i
+        e.dataTransfer?.setData('text/plain', String(i))
+        li.classList.add('dragging')
+      }
+      li.ondragend = () => {
+        li.draggable = false
+        dragging = -1
+        clearDrop()
+        li.classList.remove('dragging')
+      }
       const tools = (
         [
-          ['↑', 'Move up', () => i > 0 && move(i, i - 1)],
-          ['↓', 'Move down', () => i < draft.segments.length - 1 && move(i, i + 1)],
+          ['✎', open ? 'Close settings' : 'Edit settings', () => (selected = open ? -1 : i)],
           ['⧉', 'Duplicate', () => draft.segments.splice(i + 1, 0, structuredClone(s))],
           ['✕', 'Remove', () => draft.segments.length > 1 && draft.segments.splice(i, 1)],
         ] as const
@@ -505,14 +534,19 @@ function fillSegments() {
         b.textContent = text
         b.title = title
         b.setAttribute('aria-label', `${title}: ${piece.label} ${i + 1}`)
+        if (text === '✎') {
+          b.className = 'edit'
+          b.setAttribute('aria-pressed', String(open))
+        }
         b.onclick = () => {
           act()
           selected = Math.min(selected, draft.segments.length - 1)
           changed()
+          if (selected >= 0) reveal()
         }
         return b
       })
-      head.append(name, ...tools)
+      head.append(grip, name, ...tools)
       li.append(head)
       if (open)
         for (const field of piece.fields) {
@@ -535,9 +569,38 @@ function fillSegments() {
     }),
   )
 }
+// Dropping a dragged piece: the insertion point is above or below the row under the pointer.
+let dragging = -1,
+  dropAt = -1
+function clearDrop() {
+  for (const el of $('segments').querySelectorAll('.drop-before, .drop-after'))
+    el.classList.remove('drop-before', 'drop-after')
+}
+$('segments').ondragover = (e) => {
+  if (dragging < 0) return
+  e.preventDefault()
+  const rows = [...$('segments').children] as HTMLElement[]
+  const below = rows.findIndex((row) => e.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2)
+  dropAt = below < 0 ? rows.length : below
+  clearDrop()
+  if (below < 0) rows.at(-1)?.classList.add('drop-after')
+  else rows[below].classList.add('drop-before')
+}
+$('segments').ondrop = (e) => {
+  e.preventDefault()
+  if (dragging < 0 || dropAt < 0) return
+  const to = dropAt > dragging ? dropAt - 1 : dropAt
+  if (to !== dragging) {
+    move(dragging, to)
+    changed()
+  }
+}
+
 function move(from: number, to: number) {
+  const open = draft.segments[selected]
   draft.segments.splice(to, 0, ...draft.segments.splice(from, 1))
-  selected = to
+  // The open piece stays open wherever it lands.
+  selected = open ? draft.segments.indexOf(open) : -1
 }
 
 let previewTimer = 0

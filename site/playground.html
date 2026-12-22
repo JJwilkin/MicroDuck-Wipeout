@@ -109,6 +109,25 @@
         background: none;
         box-shadow: none;
       }
+      .head .grip {
+        cursor: grab;
+        padding: 0 6px 0 0;
+        font-size: 18px;
+        color: var(--quiet);
+        touch-action: none;
+      }
+      .head .edit[aria-pressed='true'] {
+        color: var(--teal);
+      }
+      #segments li.dragging {
+        opacity: 0.4;
+      }
+      #segments li.drop-before {
+        box-shadow: 0 -3px 0 var(--teal);
+      }
+      #segments li.drop-after {
+        box-shadow: 0 3px 0 var(--teal);
+      }
       .head .name,
       #setList .name {
         flex: 1;
