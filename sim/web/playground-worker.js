@@ -17,7 +17,7 @@
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
 import { ReplayRecorder } from './replay.js'
-import { scoreRun } from './scoring.js'
+import { pathSample, scoreRun } from './scoring.js'
 import { sceneXml, completeCourse } from './scene.js'
 import { pilot as duckPilot } from './island-pilot.js'
 import { equipped } from './skills.js'
@@ -121,6 +121,7 @@ async function step(run) {
     sim.setCommand(vx, vy, wz)
   }
   sim.step()
+  const before = recorder.fall
   recorder.step(run.sealed ? [0, 0, 0] : run.cmd, run.sealed)
   const pose = sim.pose()
   if (run.jump) {
@@ -147,11 +148,11 @@ async function step(run) {
     }
     return
   }
-  if (run.steps % SAMPLE_EVERY === 0 || recorder.decided || recorder.splashed)
-    run.path.push([pose.t, pose.x, pose.y, pose.z, pose.yaw])
+  if (run.steps % SAMPLE_EVERY === 0 || recorder.decided || recorder.splashed || recorder.fall !== before)
+    run.path.push(pathSample(pose))
   run.steps++
   if (recorder.decided || recorder.splashed || Math.abs(pose.y) > 0.4 || run.steps >= course.time_limit_s * CONTROL_HZ) {
-    run.path.push([pose.t, pose.x, pose.y, pose.z, pose.yaw])
+    run.path.push(pathSample(pose))
     run.sealed = true
     run.score = scoreRun(course, run.path)
     run.linger = LINGER_S

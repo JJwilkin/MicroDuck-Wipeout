@@ -13,7 +13,7 @@
 },
 "drill-slick-d1": {
 "outcome": "finished",
-"points": 133.2
+"points": 133.3
 },
 "drill-bouncy-d1": {
 "outcome": "finished",
@@ -40,7 +40,7 @@
 "points": 135.5
 },
 "drill-steps-d2": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 36.0
 },
 "drill-ramp-d2": {
@@ -52,8 +52,8 @@
 "points": 131.8
 },
 "drill-slick-d2": {
-"outcome": "finished",
-"points": 133.2
+"outcome": "splashed",
+"points": 62.9
 },
 "drill-bouncy-d2": {
 "outcome": "finished",
@@ -80,7 +80,7 @@
 "points": 135.4
 },
 "drill-steps-d3": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 36.3
 },
 "drill-ramp-d3": {
@@ -92,8 +92,8 @@
 "points": 132.7
 },
 "drill-slick-d3": {
-"outcome": "finished",
-"points": 133.2
+"outcome": "splashed",
+"points": 50.7
 },
 "drill-bouncy-d3": {
 "outcome": "finished",
@@ -108,8 +108,8 @@
 "points": 134.5
 },
 "drill-swing_ball-d3": {
-"outcome": "fell",
-"points": 53.4
+"outcome": "splashed",
+"points": 78.9
 },
 "drill-turntable-d3": {
 "outcome": "splashed",
@@ -121,19 +121,19 @@
 },
 "course-d1-s100": {
 "outcome": "finished",
-"points": 164.8
+"points": 164.7
 },
 "course-d2-s101": {
 "outcome": "finished",
 "points": 164.9
 },
 "course-d3-s102": {
-"outcome": "fell",
-"points": 14.7
+"outcome": "splashed",
+"points": 37.9
 },
 "course-d1-s103": {
 "outcome": "finished",
-"points": 161.8
+"points": 161.6
 },
 "course-d2-s104": {
 "outcome": "splashed",
@@ -145,7 +145,7 @@
 },
 "course-d1-s106": {
 "outcome": "finished",
-"points": 160.6
+"points": 158.5
 },
 "course-d2-s107": {
 "outcome": "splashed",
@@ -156,23 +156,23 @@
 "points": 14.4
 },
 "course-d1-s109": {
-"outcome": "fell",
-"points": 57.7
+"outcome": "finished",
+"points": 155.2
 },
 "course-d2-s110": {
-"outcome": "fell",
-"points": 66.3
+"outcome": "splashed",
+"points": 43.4
 },
 "course-d3-s111": {
-"outcome": "fell",
-"points": 16.9
+"outcome": "splashed",
+"points": 25.0
 },
 "course-d1-s112": {
 "outcome": "splashed",
 "points": 80.2
 },
 "course-d2-s113": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 79.8
 },
 "course-d3-s114": {
@@ -193,15 +193,15 @@
 },
 "course-d1-s118": {
 "outcome": "finished",
-"points": 164.7
+"points": 164.9
 },
 "course-d2-s119": {
 "outcome": "splashed",
 "points": 92.3
 },
 "course-d3-s120": {
-"outcome": "fell",
-"points": 15.3
+"outcome": "splashed",
+"points": 22.7
 },
 "course-d1-s121": {
 "outcome": "finished",
@@ -220,19 +220,19 @@
 "points": 169.8
 },
 "course-d2-s125": {
-"outcome": "fell",
-"points": 61.4
+"outcome": "splashed",
+"points": 61.5
 },
 "course-d3-s126": {
 "outcome": "fell",
 "points": 10.9
 },
 "course-d1-s127": {
-"outcome": "fell",
-"points": 71.3
+"outcome": "splashed",
+"points": 71.8
 },
 "course-d2-s128": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 66.9
 },
 "course-d3-s129": {
@@ -244,12 +244,12 @@
 "points": 164.3
 },
 "course-d2-s131": {
-"outcome": "fell",
-"points": 43.4
+"outcome": "splashed",
+"points": 43.9
 },
 "course-d3-s132": {
-"outcome": "fell",
-"points": 17.3
+"outcome": "splashed",
+"points": 25.6
 },
 "course-d1-s133": {
 "outcome": "finished",
@@ -260,44 +260,44 @@
 "points": 167.5
 },
 "course-d3-s135": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 10.9
 },
 "course-d1-s136": {
-"outcome": "fell",
-"points": 92.7
+"outcome": "finished",
+"points": 170.2
 },
 "course-d2-s137": {
-"outcome": "fell",
-"points": 43.7
+"outcome": "finished",
+"points": 161.4
 },
 "course-d3-s138": {
 "outcome": "splashed",
-"points": 63.5
+"points": 14.0
 },
 "course-d1-s139": {
 "outcome": "splashed",
 "points": 59.1
 },
 "course-d2-s140": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 67.6
 },
 "course-d3-s141": {
-"outcome": "fell",
-"points": 17.3
+"outcome": "splashed",
+"points": 25.6
 },
 "course-d1-s142": {
 "outcome": "finished",
 "points": 164.7
 },
 "course-d2-s143": {
-"outcome": "finished",
-"points": 162.2
+"outcome": "splashed",
+"points": 86.5
 },
 "course-d3-s144": {
-"outcome": "fell",
-"points": 15.7
+"outcome": "splashed",
+"points": 23.2
 },
 "course-d1-s145": {
 "outcome": "finished",
@@ -308,20 +308,20 @@
 "points": 79.5
 },
 "course-d3-s147": {
-"outcome": "fell",
-"points": 17.8
+"outcome": "splashed",
+"points": 26.3
 },
 "course-d1-s148": {
 "outcome": "finished",
 "points": 157.3
 },
 "course-d2-s149": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 37.3
 },
 "course-d3-s150": {
-"outcome": "fell",
-"points": 36.5
+"outcome": "splashed",
+"points": 14.3
 },
 "course-d1-s151": {
 "outcome": "splashed",
@@ -340,31 +340,31 @@
 "points": 167.3
 },
 "course-d2-s155": {
-"outcome": "fell",
-"points": 82.3
+"outcome": "splashed",
+"points": 82.4
 },
 "course-d3-s156": {
-"outcome": "fell",
-"points": 16.1
+"outcome": "splashed",
+"points": 23.8
 },
 "course-d1-s157": {
 "outcome": "finished",
-"points": 167.0
+"points": 166.8
 },
 "course-d2-s158": {
 "outcome": "splashed",
-"points": 56.9
+"points": 40.1
 },
 "course-d3-s159": {
-"outcome": "fell",
-"points": 42.7
+"outcome": "splashed",
+"points": 16.0
 },
 "gauntlet-d1-s200": {
-"outcome": "fell",
-"points": 73.4
+"outcome": "splashed",
+"points": 71.9
 },
 "gauntlet-d2-s201": {
-"outcome": "fell",
+"outcome": "splashed",
 "points": 16.7
 },
 "gauntlet-d3-s202": {
@@ -372,24 +372,24 @@
 "points": 32.6
 },
 "gauntlet-d1-s203": {
-"outcome": "finished",
-"points": 173.5
+"outcome": "splashed",
+"points": 89.2
 },
 "gauntlet-d2-s204": {
-"outcome": "finished",
-"points": 171.4
+"outcome": "splashed",
+"points": 90.0
 },
 "gauntlet-d3-s205": {
-"outcome": "fell",
-"points": 78.3
+"outcome": "splashed",
+"points": 84.2
 },
 "gauntlet-d1-s206": {
-"outcome": "finished",
-"points": 172.9
+"outcome": "splashed",
+"points": 90.8
 },
 "gauntlet-d2-s207": {
 "outcome": "splashed",
-"points": 82.9
+"points": 46.1
 },
 "gauntlet-d3-s208": {
 "outcome": "splashed",

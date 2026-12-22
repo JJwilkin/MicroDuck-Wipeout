@@ -3,7 +3,7 @@
 // This file is the island's driving controls, HUD and run recording.
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
-import { layout, scoreRun, verdict } from './scoring.js'
+import { crashed, layout, pathSample, scoreRun, trackFall, verdict } from './scoring.js'
 import { defaultSkates, equipped, motors } from './skills.js'
 import { ReplayRecorder } from './replay.js'
 import { sceneXml } from './scene.js'
@@ -152,7 +152,7 @@ function fillPicker() {
 
 function newRun() {
   run = {
-    steps: 0, path: [], commands: [], skills: [], jumps: [], sprinted: false, sealed: false, score: null, linger: 0,
+    steps: 0, path: [], commands: [], skills: [], jumps: [], sprinted: false, sealed: false, fall: null, score: null, linger: 0,
     cmd: [0, 0, 0], jump: null, jumpHeld: false, bladesHeld: false, skates: !!sim?.blades,
   }
 }
@@ -214,7 +214,7 @@ function start() {
 }
 
 function sample(pose) {
-  run.path.push([+pose.t.toFixed(2), +pose.x.toFixed(4), +pose.y.toFixed(4), +pose.z.toFixed(4), +pose.yaw.toFixed(3)])
+  run.path.push(pathSample(pose))
   run.commands.push(run.cmd)
   run.skills.push(sim.skill.name)
 }
@@ -308,9 +308,13 @@ function controlStep() {
     if ((run.linger -= STEP) <= 0) finish()
     return
   }
-  const down = verdict(sim.course, layout(sim.course), pose.x, 0, pose.z) !== null
-  const over = pose.x >= sim.course.finish_x || down || Math.abs(pose.y) > 0.4
-  if (run.steps % SAMPLE_EVERY === 0 || over) sample(pose)
+  const segs = layout(sim.course), at = pathSample(pose), down = verdict(sim.course, segs, ...at.slice(1, 4))
+  const before = run.fall
+  run.fall = trackFall(before, down, at)
+  const over = pose.x >= sim.course.finish_x || Math.abs(pose.y) > 0.4 ||
+    (down === 'splashed' && verdict(sim.course, segs, pose.x, 0, pose.z) !== null) ||
+    crashed(run.fall, at[0])
+  if (run.steps % SAMPLE_EVERY === 0 || over || run.fall !== before) sample(pose)
   run.steps++
   if (over || run.steps >= sim.course.time_limit_s * CONTROL_HZ) {
     run.sealed = true

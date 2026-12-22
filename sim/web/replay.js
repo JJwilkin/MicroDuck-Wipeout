@@ -2,7 +2,7 @@
 // every duck body and moving obstacle at the control rate, plus the events a renderer reacts to.
 // A port of duck_rl/replay.py, so browser runs and server runs are the same kind of file.
 import { CONTROL_HZ, DECK_TOP } from './ducksim.js'
-import { layout, verdict } from './scoring.js'
+import { crashed, layout, pathSample, trackFall, verdict } from './scoring.js'
 
 const HALF = 0.22, RUNUP = 0.35, RUNOUT = 0.3, WATER_Z = 0
 const HIT_COOLDOWN_S = 0.4, MIN_JUMP_FLIGHT_S = 0.06
@@ -57,6 +57,8 @@ export class ReplayRecorder {
     this.takeoff = null
     this.splashed = false
     this.decided = false
+    /** The fall the duck is in (scoring.js trackFall), or null. */
+    this.fall = null
     this.bladesDown = false
   }
 
@@ -153,12 +155,13 @@ export class ReplayRecorder {
     }
     if (decided || this.decided) return
     const course = sim.course
-    // Down on the deck is a fall; dropping past its edge or into a gap is only a splash.
-    const down = verdict(course, this.segments, pose.x, pose.y, pose.z)
-    const stillUp = verdict(course, this.segments, pose.x, 0, pose.z) === null
+    // A crash on the deck is a fall; dropping past its edge or into a gap is only a splash.
+    const sample = pathSample(pose), down = verdict(course, this.segments, ...sample.slice(1, 4))
+    this.fall = trackFall(this.fall, down, sample)
+    const inPlay = down !== 'splashed' || verdict(course, this.segments, pose.x, 0, pose.z) === null
     if (pose.x >= course.finish_x) this.events.push({ t, type: 'finish', duck: 0, pos: where })
-    else if (down === 'fell') this.events.push({ t, type: 'fall', duck: 0, pos: where })
-    else if (stillUp && Math.abs(pose.y) <= 0.4 && this.t.length - 1 >= course.time_limit_s * CONTROL_HZ) {
+    else if (crashed(this.fall, sample[0])) this.events.push({ t, type: 'fall', duck: 0, pos: where })
+    else if (inPlay && Math.abs(pose.y) <= 0.4 && this.t.length - 1 >= course.time_limit_s * CONTROL_HZ) {
       this.events.push({ t, type: 'timeout', duck: 0 })
     } else return
     this.decided = true
