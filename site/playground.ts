@@ -260,7 +260,12 @@ type Result = {
   finish_time_s: number | null
   stuck_on?: string
 }
-type Entry = { draft: Draft; result?: Result; by?: string }
+/** A course in a training set. `of` names the course a variation was made from; `random` marks random ones. */
+type Entry = { draft: Draft; result?: Result; results?: Result[]; by?: string; of?: string; random?: true }
+/** A course's test races. Older saves kept only one race, in `result`. */
+const runsOf = (e: Entry) => e.results ?? (e.result ? [e.result] : [])
+const finishes = (runs: Result[]) => runs.filter((r) => r.outcome === 'finished').length
+const meanPoints = (runs: Result[]) => runs.reduce((sum, r) => sum + r.points, 0) / runs.length
 type CourseSet = { name: string; courses: Entry[] }
 
 const STORE = 'playground-course',
@@ -409,6 +414,30 @@ const RANDOM: Record<string, (d: number) => Segment[]> = {
   },
   gap: (d) => [{ type: 'gap', length: round(jitter(0.02 + 0.02 * d), 2), size: 0 }],
 }
+/**
+ * A copy of a course with every piece resized by up to `spread` (a fraction) either way, within the
+ * builder's limits. The pieces and their order stay, so it is still recognisably the same course.
+ */
+function variation(base: Draft, n: number, spread: number): Draft {
+  const segments = base.segments.map((s) => {
+    const copy = structuredClone(s)
+    for (const f of PIECES[s.type].fields) {
+      const v = value(s, f.key)
+      // Walls, plain decks' friction and zero-sized settings stay as built.
+      if (f.key === 'walls' || (f.key === 'friction' && v >= 1) || v === 0) continue
+      const next = Math.round((v * (1 + (Math.random() * 2 - 1) * spread)) / f.step) * f.step
+      set(copy, f.key, +Math.min(f.max, Math.max(f.min, next)).toFixed(4))
+    }
+    return copy
+  })
+  const tag = ` v${n}`
+  return {
+    title: base.title.slice(0, 40 - tag.length) + tag,
+    seed: Math.floor(Math.random() * 100000),
+    segments,
+  }
+}
+
 function randomCourse(level: number): Draft {
   const seed = Math.floor(Math.random() * 100000)
   const segments: Segment[] = [{ type: 'flat', length: 0.3 }]
@@ -848,7 +877,7 @@ async function chooseDuck(choice: Choice, fromIsland = false) {
   $('duckMenu').hidePopover()
   choice.fromIsland = fromIsland
   if (testing)
-    return void (fromIsland || (status.textContent = 'Wait for the set test to finish, then change ducks.'))
+    return void (fromIsland || (status.textContent = 'Wait for the test to finish, then change ducks.'))
   if (running) $('stop').click()
   choosing?.request.abort()
   if (!choice.load) {
@@ -993,7 +1022,7 @@ let sets: { active: number; sets: CourseSet[] } = (() => {
     const saved = JSON.parse(localStorage.getItem(SETS) ?? '')
     if (Array.isArray(saved?.sets) && saved.sets.length) return saved
   } catch {}
-  return { active: 0, sets: [{ name: 'My set', courses: [] }] }
+  return { active: 0, sets: [{ name: 'My training set', courses: [] }] }
 })()
 const current = () => sets.sets[sets.active]
 function storeSets() {
@@ -1027,12 +1056,16 @@ function fillSaveButton() {
   const button = $('addToSet'),
     saved = savedCourse()
   const edited = saved !== null && JSON.stringify(saved.draft) !== JSON.stringify(draft)
-  button.querySelector('span')!.textContent = !saved ? 'Save course' : edited ? 'Save changes…' : 'Saved'
+  button.querySelector('span')!.textContent = !saved
+    ? 'Add to training set'
+    : edited
+      ? 'Save changes…'
+      : 'In training set'
   button.title = !saved
-    ? 'Add this course to the set'
+    ? 'Add this course to the training set'
     : edited
       ? `Update “${saved.draft.title}” or save this as a new course`
-      : 'This course is in the set'
+      : 'This course is in the training set'
   button.classList.toggle('gold', !saved || edited)
   // An edited course asks first, from the menu the button opens.
   if (edited) button.setAttribute('popovertarget', 'saveMenu')
@@ -1060,7 +1093,9 @@ function fillSets() {
       const b = document.createElement('b'),
         small = document.createElement('small')
       b.textContent = entry.draft.title
-      small.textContent = `${entry.draft.segments.length} pieces · ${course.finish_x.toFixed(2)} m`
+      small.textContent =
+        (entry.of ? `Variation of ${entry.of} · ` : '') +
+        `${entry.draft.segments.length} pieces · ${course.finish_x.toFixed(2)} m`
       open.append(b, small)
       open.onclick = () => {
         draft = structuredClone(entry.draft)
@@ -1070,16 +1105,28 @@ function fillSets() {
         changed()
       }
       badge.className = 'badge'
-      badge.dataset.outcome = entry.result?.outcome ?? ''
-      badge.textContent = !entry.result
+      const runs = runsOf(entry),
+        finished = finishes(runs)
+      badge.dataset.outcome = !runs.length
+        ? ''
+        : finished === runs.length
+          ? 'finished'
+          : finished
+            ? 'partial'
+            : runs[0].outcome
+      badge.textContent = !runs.length
         ? 'Untested'
-        : entry.result.outcome === 'finished'
-          ? 'Finished'
-          : `${Math.round(entry.result.progress * 100)}%`
-      badge.title = entry.result ? `${entry.by ?? 'Autopilot'}: ${describe(entry.result)}` : 'Not tested yet'
+        : runs.length > 1
+          ? `${finished}/${runs.length} · ${Math.round(meanPoints(runs))} pts`
+          : runs[0].outcome === 'finished'
+            ? 'Finished'
+            : `${Math.round(runs[0].progress * 100)}%`
+      badge.title = runs.length
+        ? `${entry.by ?? 'Autopilot'}, ${plural(runs.length, 'race')}:\n` + runs.map(describe).join('\n')
+        : 'Not tested yet'
       remove.append(icon('x'))
-      remove.title = 'Remove from set'
-      remove.setAttribute('aria-label', 'Remove ' + entry.draft.title + ' from the set')
+      remove.title = 'Remove from the training set'
+      remove.setAttribute('aria-label', 'Remove ' + entry.draft.title + ' from the training set')
       remove.onclick = () => {
         entries.splice(i, 1)
         storeSets()
@@ -1089,18 +1136,51 @@ function fillSets() {
       return li
     }),
   )
-  const done = entries.filter((e) => e.result)
-  const finished = done.filter((e) => e.result!.outcome === 'finished').length
-  $('setSummary').textContent = !entries.length
-    ? 'This set is empty. Save the course above, or add random ones.'
-    : (entries.length === 1 ? '1 course' : `${entries.length} courses`) +
-      (done.length ? ` · ${done[0].by ?? 'Autopilot'} finished ${finished} of ${done.length} tested` : '')
+  fillSummary(entries)
   $('trainSet').textContent =
     `python starter/wipeout.py train --courses ${setFile()} --name my-duck --hub <your-hf-user>/wipeout-training`
   for (const id of ['downloadSet', 'testSet', 'trainButton', 'copyTrainSet'])
     $<HTMLButtonElement>(id).disabled = !entries.length || testing
+  for (const id of ['addVariations', 'addRandom']) $<HTMLButtonElement>(id).disabled = testing
+  $<HTMLSelectElement>('variationOf').options[1].textContent =
+    `Every course you built in this training set (${designed().length})`
+  for (const el of document.querySelectorAll('.raceWith'))
+    el.textContent = `Race them with ${racer.name} as they are added`
+  $('testWith').textContent =
+    `Races ${racer.name} over every course in the training set and scores each race.`
   fillSaveButton()
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+/** The course count, then how the duck did overall and on each built course's variations. */
+function fillSummary(entries: Entry[]) {
+  const lines: string[] = []
+  const score = (list: Entry[]) => {
+    const runs = list.flatMap(runsOf)
+    return runs.length
+      ? `finished ${finishes(runs)} of ${plural(runs.length, 'race')} (${Math.round((100 * finishes(runs)) / runs.length)}%), ${Math.round(meanPoints(runs))} points on average`
+      : ''
+  }
+  if (!entries.length)
+    lines.push('This training set is empty. Add the course you built, its variations, or random courses.')
+  else {
+    const all = score(entries),
+      tester = entries.find((e) => runsOf(e).length)?.by ?? 'Autopilot'
+    lines.push(plural(entries.length, 'course') + (all ? ` · ${tester} ${all}` : ''))
+    for (const title of new Set(entries.flatMap((e) => (e.of ? [e.of] : [])))) {
+      const own = score(entries.filter((e) => e.of === title))
+      if (own) lines.push(`Variations of ${title}: ${own}`)
+    }
+  }
+  $('setSummary').replaceChildren(
+    ...lines.map((text) => {
+      const p = document.createElement('p')
+      p.textContent = text
+      return p
+    }),
+  )
+}
+const designed = () => current().courses.filter((e) => !e.of && !e.random)
 
 function saveCourse(as: 'new' | 'update') {
   const entries = current().courses,
@@ -1124,10 +1204,48 @@ $('addToSet').onclick = () => {
 }
 $('updateCourse').onclick = () => saveCourse('update')
 $('saveAsNew').onclick = () => saveCourse('new')
-$('addRandom').onclick = () => {
-  for (let i = 0; i < 10; i++) current().courses.push({ draft: randomCourse(level) })
+/** Adds courses to the training set and, if asked, races the chosen duck over just those. */
+function addCourses(added: Entry[], race: boolean, alsoRace: Entry[] = []) {
+  current().courses.push(...added)
   storeSets()
   fillSets()
+  if (race) testCourses([...alsoRace, ...added])
+}
+$('addVariations').onclick = () => {
+  $('variationSheet').hidePopover()
+  const count = +$<HTMLSelectElement>('variationCount').value,
+    spread = +$<HTMLSelectElement>('variationSpread').value
+  let bases: Draft[]
+  if ($<HTMLSelectElement>('variationOf').value === 'designed') bases = designed().map((e) => e.draft)
+  else {
+    // Variations of this course come with the course itself.
+    if (!savedCourse()) saveCourse('new')
+    bases = [savedCourse()!.draft]
+  }
+  if (!bases.length) return void (status.textContent = 'Add a course you built to the training set first.')
+  const taken = new Set(current().courses.map((e) => e.draft.title))
+  const added: Entry[] = []
+  for (const base of bases)
+    for (let n = 1, made = 0; made < count; n++) {
+      const copy = variation(base, n, spread)
+      if (taken.has(copy.title)) continue
+      taken.add(copy.title)
+      added.push({ draft: copy, of: base.title })
+      made++
+    }
+  // An untested original races too, to compare with its variations.
+  const originals = current().courses.filter((e) => bases.includes(e.draft) && !runsOf(e).length)
+  addCourses(added, $<HTMLInputElement>('variationTest').checked, originals)
+}
+$('addRandom').onclick = () => {
+  $('randomSheet').hidePopover()
+  const count = +$<HTMLSelectElement>('randomCount').value,
+    chosen = +$<HTMLSelectElement>('randomLevel').value
+  const added: Entry[] = Array.from({ length: count }, () => ({
+    draft: randomCourse(chosen || 1 + Math.floor(Math.random() * 3)),
+    random: true as const,
+  }))
+  addCourses(added, $<HTMLInputElement>('randomTest').checked)
 }
 $('setPick').onchange = (e) => {
   sets.active = +(e.target as HTMLSelectElement).value
@@ -1135,12 +1253,12 @@ $('setPick').onchange = (e) => {
   fillSets()
 }
 $('setName').oninput = (e) => {
-  current().name = (e.target as HTMLInputElement).value.slice(0, 40) || 'My set'
+  current().name = (e.target as HTMLInputElement).value.slice(0, 40) || 'My training set'
   storeSets()
   fillSets()
 }
 $('newSet').onclick = () => {
-  sets.sets.push({ name: `Set ${sets.sets.length + 1}`, courses: [] })
+  sets.sets.push({ name: `Training set ${sets.sets.length + 1}`, courses: [] })
   sets.active = sets.sets.length - 1
   storeSets()
   fillSets()
@@ -1153,7 +1271,7 @@ $('deleteSet').onclick = () => {
   )
     return
   sets.sets.splice(sets.active, 1)
-  if (!sets.sets.length) sets.sets.push({ name: 'My set', courses: [] })
+  if (!sets.sets.length) sets.sets.push({ name: 'My training set', courses: [] })
   sets.active = Math.min(sets.active, sets.sets.length - 1)
   storeSets()
   fillSets()
@@ -1178,7 +1296,7 @@ $<HTMLInputElement>('setFile').onchange = async (e) => {
     const data = JSON.parse(await file.text())
     const courses = (Array.isArray(data) ? data : [data]).map((c) => ({ draft: toDraft(c) }))
     sets.sets.push({
-      name: file.name.replace(/\.(courses|course)?\.?json$/, '').slice(0, 40) || 'Loaded set',
+      name: file.name.replace(/\.(courses|course)?\.?json$/, '').slice(0, 40) || 'Loaded training set',
       courses,
     })
     sets.active = sets.sets.length - 1
@@ -1212,20 +1330,43 @@ function nextTest() {
 }
 function tested({ id, result: r }: { id: string; result?: Result; error?: string }) {
   const entry = testEntries[+id]
-  if (entry && r) Object.assign(entry, { result: r, by: racer.name })
+  if (entry && r) {
+    entry.results = [...(entry.results ?? []), r]
+    entry.by = racer.name
+    delete entry.result
+  }
   storeSets()
   fillSets()
   testAt++
   nextTest()
 }
-$('testSet').onclick = () => {
-  if (testing) return
+/**
+ * Races the chosen duck over each course `repeats` times. Every race draws a new servo-lag seed in the
+ * worker, so repeats differ the way real races do.
+ */
+function testCourses(entries: Entry[], repeats = +$<HTMLSelectElement>('testRepeats').value) {
+  if (testing || !entries.length) return
   testing = true
-  testEntries = [...current().courses]
-  testSpecs = setSpecs(testEntries)
+  for (const e of entries) {
+    e.results = []
+    delete e.result
+  }
+  testEntries = entries.flatMap((e) => Array<Entry>(repeats).fill(e))
+  // Specs keep the names they have in the whole training set.
+  const all = current().courses,
+    specs = setSpecs(all)
+  testSpecs = testEntries.map((e) => specs[all.indexOf(e)])
   testAt = 0
   fillSets()
   nextTest()
+}
+$('runTests').onclick = () => {
+  $('testSheet').hidePopover()
+  testCourses([...current().courses])
+}
+$('testRepeats').onchange = () => {
+  const n = +$<HTMLSelectElement>('testRepeats').value
+  $('runTests').querySelector('span')!.textContent = `Race every course ${n === 1 ? 'once' : n + ' times'}`
 }
 
 // ---------- menus, sharing and agents ----------
@@ -1325,7 +1466,7 @@ $('load').onclick = () => {
     if (Array.isArray(data)) {
       // A list becomes a new set, so an agent can write a whole training collection at once.
       const courses = data.map((c) => ({ draft: toDraft(c) }))
-      sets.sets.push({ name: `Pasted set ${sets.sets.length + 1}`, courses })
+      sets.sets.push({ name: `Pasted training set ${sets.sets.length + 1}`, courses })
       sets.active = sets.sets.length - 1
       storeSets()
       fillSets()

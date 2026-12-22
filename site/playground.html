@@ -392,6 +392,30 @@
       .actions > * {
         flex: 1;
       }
+      #setPanel > .eyebrow {
+        display: block;
+        margin-bottom: 6px;
+      }
+      .sheet.form label {
+        display: grid;
+        grid-template-columns: 7em 1fr;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+        font-weight: 650;
+        font-size: 14px;
+      }
+      .sheet.form label.check {
+        display: flex;
+        font-weight: 500;
+      }
+      .sheet.form > button {
+        width: 100%;
+        margin-top: 8px;
+      }
+      #setSummary p {
+        margin: 2px 0;
+      }
       #setList {
         list-style: none;
         margin: 10px 0;
@@ -427,6 +451,10 @@
       .badge[data-outcome='finished'] {
         background: var(--teal);
         color: white;
+      }
+      .badge[data-outcome='partial'] {
+        background: #fff0c2;
+        color: #7a5200;
       }
       .badge[data-outcome='splashed'],
       .badge[data-outcome='fell'],
@@ -545,6 +573,9 @@
         />
         <circle cx="10.5" cy="8.5" r="0.8" fill="currentColor" />
       </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24">
+        <path d="m12 3 9 5-9 5-9-5ZM3 13l9 5 9-5M3 17.5l9 5 9-5" />
+      </symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
     </svg>
     <main class="wrap playground">
@@ -617,26 +648,44 @@
         <p class="note" id="keys" hidden>
           W / S walk, A / D turn, Q / E sidestep, Shift + W sprint, Space jump.
         </p>
-        <section class="card panel" id="setPanel" aria-label="Course set">
+        <section class="card panel" id="setPanel" aria-label="Training set">
+          <small class="eyebrow">Training set</small>
           <div class="row">
-            <select id="setPick" aria-label="Course set"></select>
-            <button class="icon" popovertarget="setMenu" title="Set options" aria-label="Set menu">
+            <select id="setPick" aria-label="Training set"></select>
+            <button
+              class="icon"
+              popovertarget="setMenu"
+              title="Training set options"
+              aria-label="Training set menu"
+            >
               <svg class="i"><use href="#i-more" /></svg>
             </button>
           </div>
           <div class="row actions">
             <button class="gold" id="addToSet">
-              <svg class="i"><use href="#i-save" /></svg><span>Save course</span>
+              <svg class="i"><use href="#i-save" /></svg><span>Add to training set</span>
             </button>
-            <button id="testSet" title="Race every course with the autopilot">
+            <button
+              id="variationButton"
+              popovertarget="variationSheet"
+              title="Add resized copies of your courses"
+            >
+              <svg class="i"><use href="#i-layers" /></svg>Variations
+            </button>
+            <button id="randomButton" popovertarget="randomSheet" title="Add random courses">
+              <svg class="i"><use href="#i-dice" /></svg>Random
+            </button>
+          </div>
+          <div class="row actions">
+            <button id="testSet" popovertarget="testSheet" title="Race the chosen duck over the training set">
               <svg class="i"><use href="#i-test" /></svg><span>Test</span>
             </button>
-            <button id="trainButton" popovertarget="trainSheet" title="Train a duck on this set">
+            <button id="trainButton" popovertarget="trainSheet" title="Train a duck on this training set">
               <svg class="i"><use href="#i-train" /></svg>Train
             </button>
           </div>
-          <ol id="setList" aria-label="Courses in the set"></ol>
-          <p id="setSummary" role="status"></p>
+          <div id="setSummary" role="status"></div>
+          <ol id="setList" aria-label="Courses in the training set"></ol>
         </section>
       </section>
     </main>
@@ -673,24 +722,21 @@
     <div class="menu" id="setMenu" popover>
       <label
         ><svg class="i"><use href="#i-edit" /></svg
-        ><input id="setName" type="text" maxlength="40" aria-label="Set name"
+        ><input id="setName" type="text" maxlength="40" aria-label="Training set name"
       /></label>
       <button id="newSet">
-        <svg class="i"><use href="#i-plus" /></svg>New set
-      </button>
-      <button id="addRandom">
-        <svg class="i"><use href="#i-dice" /></svg>Add 10 random courses
+        <svg class="i"><use href="#i-plus" /></svg>New training set
       </button>
       <hr />
       <button id="loadSet">
-        <svg class="i"><use href="#i-open" /></svg>Open set file
+        <svg class="i"><use href="#i-open" /></svg>Open a training set file
       </button>
       <button id="downloadSet">
-        <svg class="i"><use href="#i-download" /></svg>Download set
+        <svg class="i"><use href="#i-download" /></svg>Download training set
       </button>
       <hr />
       <button id="deleteSet" class="danger">
-        <svg class="i"><use href="#i-trash" /></svg>Delete set
+        <svg class="i"><use href="#i-trash" /></svg>Delete training set
       </button>
     </div>
     <p id="toast" role="status" hidden></p>
@@ -701,13 +747,87 @@
         <svg class="i"><use href="#i-plus" /></svg>Save as a new course
       </button>
     </div>
+    <div class="sheet form" id="variationSheet" popover>
+      <p>Copies of a course with every piece resized a little: the same pieces in the same order.</p>
+      <label
+        >Of
+        <select id="variationOf">
+          <option value="this">This course</option>
+          <option value="designed">Every course you built in this training set</option>
+        </select></label
+      >
+      <label
+        >How many
+        <select id="variationCount">
+          <option>5</option>
+          <option selected>10</option>
+          <option>20</option>
+          <option>50</option>
+        </select></label
+      >
+      <label
+        >How different
+        <select id="variationSpread">
+          <option value="0.1">A little</option>
+          <option value="0.25" selected>Some</option>
+          <option value="0.45">A lot</option>
+        </select></label
+      >
+      <label class="check"
+        ><input type="checkbox" id="variationTest" checked /><span class="raceWith"></span
+      ></label>
+      <button class="gold" id="addVariations">
+        <svg class="i"><use href="#i-layers" /></svg>Add variations
+      </button>
+    </div>
+    <div class="sheet form" id="randomSheet" popover>
+      <p>New courses from random pieces, with flat decks between them.</p>
+      <label
+        >How many
+        <select id="randomCount">
+          <option>5</option>
+          <option selected>10</option>
+          <option>25</option>
+          <option>50</option>
+        </select></label
+      >
+      <label
+        >Difficulty
+        <select id="randomLevel">
+          <option value="1">Easy</option>
+          <option value="2" selected>Medium</option>
+          <option value="3">Hard</option>
+          <option value="0">Mixed</option>
+        </select></label
+      >
+      <label class="check"><input type="checkbox" id="randomTest" /><span class="raceWith"></span></label>
+      <button class="gold" id="addRandom">
+        <svg class="i"><use href="#i-dice" /></svg>Add random courses
+      </button>
+    </div>
+    <div class="sheet form" id="testSheet" popover>
+      <p id="testWith"></p>
+      <label
+        >Races per course
+        <select id="testRepeats">
+          <option>1</option>
+          <option selected>3</option>
+          <option>5</option>
+          <option>10</option>
+        </select></label
+      >
+      <p class="note">Each race draws new servo lag, so repeats show how reliable the duck is.</p>
+      <button class="gold" id="runTests">
+        <svg class="i"><use href="#i-test" /></svg><span>Race every course 3 times</span>
+      </button>
+    </div>
     <div class="sheet" id="trainSheet" popover>
       <p>Trains on your own Hugging Face account. You see the price before it starts.</p>
       <button class="gold" id="trainHere">
-        <svg class="i"><use href="#i-train" /></svg>Train on this set
+        <svg class="i"><use href="#i-train" /></svg>Train on this training set
       </button>
       <button id="remixHere" hidden></button>
-      <p>Or download the set into your copy of the repository, then run:</p>
+      <p>Or download the training set into your copy of the repository, then run:</p>
       <pre id="trainSet"></pre>
       <button id="copyTrainSet">
         <svg class="i"><use href="#i-copy" /></svg>Copy command
@@ -716,7 +836,7 @@
     <div class="sheet" id="agentSheet" popover>
       <p>
         Copy the prompt into Codex, Claude Code or another agent and describe the course you want, or ask for
-        several. Paste what it gives back here. A list of courses becomes a new set.
+        several. Paste what it gives back here. A list of courses becomes a new training set.
       </p>
       <button class="gold" id="copyPrompt">
         <svg class="i"><use href="#i-copy" /></svg>Copy prompt
