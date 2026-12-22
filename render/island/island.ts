@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { appendFrame, bracket, clear, pose, trackingPoint } from '../renderer'
 import { course } from '../course'
+import { track } from '../track'
 import { effects } from '../effects'
 import { duckModel, loadDuck } from '../duck'
 import { soundtrack } from '../sound'
@@ -12,7 +13,8 @@ import type { Replay, Frame } from '../types'
 import world from '../../worlds/pool-party/world.json'
 import winter from '../../worlds/snow-peak/world.json'
 import { snowPeak, peakX, peakY, trails } from './peak'
-import { resort } from './resort'
+import { floats, resort } from './resort'
+import { layoutCourse, parseLayout, randomLayout, waiting } from './layouts'
 export { runtimeUrl } from './runtime'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
@@ -24,7 +26,7 @@ const picker = document.querySelector<HTMLDialogElement>('#picker')
 const workspace = document.querySelector<HTMLDialogElement>('#workspace')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const config = [
-  ['turntable-ride', 'Spin Pier', -3.83, -1.87, 0.12],
+  ['turntable-ride', 'Spin Pier', -4.06, -1.87, 0.12],
   ['steps-trip', 'Coral Steps', -1.6, -1.7, -0.08],
   ['sweeper-splash', 'The Sweeper', 0.82, -1.88, 0.12],
   ['ball-knockoff', 'Pendulum Point', 3.56, -1.68, Math.PI / 2],
@@ -37,6 +39,12 @@ const paths = import.meta.glob<Replay>('../../astra/fixtures/*.replay.json', { i
 const mobile = matchMedia('(pointer: coarse) and (max-width: 1024px)').matches
 const renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: location.search.includes('gl') })
 const params = new URLSearchParams(location.search)
+// Every visit gets a new layout of each level. `?layout=4821` opens that one and `?layout=classic`
+// the original courses, which the recorded demos, the race challenge and practice links also use.
+let layout =
+  document.body.dataset.challenge || params.has('drive') || params.get('layout') === 'classic'
+    ? undefined
+    : (parseLayout(params.get('layout')) ?? randomLayout())
 const loadTrails = () =>
   Promise.all(trails.map(([file]) => paths['../../astra/fixtures/' + file + '.replay.json']()))
 const initialSnow =
@@ -104,6 +112,7 @@ const pilot = (r: Replay) =>
 const number = (i: number) => String(i + 1).padStart(2, '0')
 // Merge only immutable deck pieces. Moving supports keep the transforms driven by Replay.
 function batch(group: T.Group) {
+  for (const child of group.children) if (child instanceof T.Group && child.name === 'segment') batch(child)
   const groups = new Map<T.Material, T.BufferGeometry[]>()
   for (const child of [...group.children]) {
     if (!(child instanceof T.Mesh) || !(child.material instanceof T.MeshStandardMaterial)) continue
@@ -165,21 +174,34 @@ function drawLane(
   lane.fx([run], time, 1, opacity)
 }
 
-function makeTracks(runs: Replay[]) {
+type Entry = { run: Replay; label: string }
+/** A world's lanes in the current layout. `before` keeps the pins and the runs people opened. */
+function makeTracks(runs: Replay[], before?: { pin: HTMLButtonElement; entries: Entry[] }[]) {
   return runs.map((original, i) => {
     const [, name, , , rotation] = original.course.world === 'snow-peak' ? trails[i] : config[i]
-    const entries = original.ducks.flatMap((d, j) => {
-      if (d.ghost) return []
-      const run = lane(original, j)
-      return [{ run, label: pilot(run) }]
-    })
-    const { run, label } = entries[0]
+    const entries: Entry[] =
+      before?.[i].entries ??
+      original.ducks.flatMap((d, j) => {
+        if (d.ghost) return []
+        const run = lane(original, j)
+        return [{ run, label: pilot(run) }]
+      })
+    const { run: recorded, label } = entries[0]
+    const laid = layout ? layoutCourse(recorded.course, layout, name) : recorded.course
+    const run = laid === recorded.course ? recorded : waiting(recorded, laid)
+    const line = track(laid)
     const laneView = buildLane(run, i, number(i) + ' · ' + name.toUpperCase())
     const { x, y, z } = laneView.group.position
+    /** Map coordinates of the point `distance` metres along the course. */
     function point(distance: number) {
-      return new T.Vector3(x + distance * Math.cos(rotation), y + distance * Math.sin(rotation), z)
+      const p = line.at(distance)
+      return new T.Vector3(
+        x + p.x * Math.cos(rotation) - p.y * Math.sin(rotation),
+        y + p.x * Math.sin(rotation) + p.y * Math.cos(rotation),
+        z,
+      )
     }
-    const pin = document.createElement('button')
+    const pin = before?.[i].pin ?? document.createElement('button')
     pin.className = 'pin'
     pin.textContent = String(i + 1)
     pin.setAttribute('aria-label', 'Course ' + (i + 1) + ' · ' + name)
@@ -191,7 +213,9 @@ function makeTracks(runs: Replay[]) {
     const end = run.frames.t.at(-1)!
     return {
       entries,
-      surface: laneView.group.children.filter((c) => c instanceof T.Mesh && !(c instanceof T.InstancedMesh)),
+      surface: laneView.group.children
+        .flatMap((c) => (c.name === 'segment' ? c.children : c))
+        .filter((c) => c instanceof T.Mesh && !(c instanceof T.InstancedMesh)),
       ...laneView,
       run,
       name,
@@ -199,6 +223,7 @@ function makeTracks(runs: Replay[]) {
       location,
       offset,
       rotation,
+      line,
       pin,
       end,
       label,
@@ -210,12 +235,14 @@ function makeTracks(runs: Replay[]) {
     }
   })
 }
-const poolTracks = makeTracks(poolRuns)
-let snowTracks = initialRuns && makeTracks(initialRuns)
+let poolTracks = makeTracks(poolRuns)
+let snowRuns = initialRuns
+let snowTracks = snowRuns && makeTracks(snowRuns)
 export async function prepareTrails() {
   if (!snowTracks) {
     const loaded = await loadTrails()
     if (!snowTracks) {
+      snowRuns = loaded
       snowTracks = makeTracks(loaded)
       snowTracks.forEach((t) => (t.group.visible = false))
     }
@@ -310,6 +337,8 @@ export function localRaces(model = liveDuck) {
     liveEvents.dispatchEvent(new CustomEvent('failed', { detail: reason }))
     demo = true
     for (const t of tracks) t.feed = undefined
+    // The recorded demos ran on the original courses.
+    if (layout) relay(undefined, false)
     $('world').textContent = worldLabel() + ' · Recorded demo'
     $('detail').textContent = 'Recorded demo · ' + active.label
   }
@@ -325,7 +354,7 @@ export function localRaces(model = liveDuck) {
     const { index: i, run, frame } = data,
       t = tracks[i]
     if (run) {
-      const original = tracks[i].entries[0].run
+      const original = tracks[i].run
       if (
         courseKey(run.course) !== courseKey(original.course) ||
         stockBodies(run.ducks[0]) !== stockBodies(original.ducks[0]) ||
@@ -334,6 +363,7 @@ export function localRaces(model = liveDuck) {
         return fallback('Incompatible course ' + run.course.name)
       if (t === active && mode === 'follow' && !reduced.matches) {
         resetFocus.copy(orbit.target)
+        resetBearing = turnedTo
         resetAt = performance.now()
       }
       t.feed = run
@@ -361,26 +391,41 @@ export function localRaces(model = liveDuck) {
     }
   }
   startup = window.setTimeout(() => fallback('The model took too long to start.'), 30000)
-  worker.postMessage({ names: tracks.map((t) => t.run.course.name), model, race })
+  worker.postMessage({
+    lanes: tracks.map((t) => (t.run === t.entries[0].run ? t.run.course.name : t.run.course)),
+    model,
+    race,
+  })
 }
-const route = poolTracks.slice(1).map((next, i) => {
-  const a = poolTracks[i].point(poolTracks[i].run.course.finish_x + 0.39),
-    b = next.point(-0.31)
-  const via = [
-    [],
-    [],
-    [[2.96, -1.77]],
-    [[3.51, 0.04]],
-    [],
-    [
-      [-4.85, 0.43],
-      [-4.81, 1.65],
-    ],
-    [],
-  ][i]
-  return [a, ...via.map(([x, y]) => new T.Vector3(x, y, 0)), b]
-})
-const water = resort(root, route, !software && !mobile)
+/** Floating bridges from each pool course's exit to the next start gate. */
+function bridges() {
+  const routes = poolTracks.slice(1).map((next, i) => {
+    const { run, line, point } = poolTracks[i]
+    const exit = run.course.finish_x + 0.39
+    const via = [
+      [],
+      [],
+      line.curved ? [] : [[2.96, -1.77]],
+      line.curved ? [] : [[3.51, 0.04]],
+      [],
+      [
+        [-4.85, 0.43],
+        [-4.81, 1.65],
+      ],
+      [],
+    ][i]
+    return [
+      point(exit),
+      ...(line.curved ? [point(exit + 0.2)] : []),
+      ...via.map(([x, y]) => new T.Vector3(x, y, 0)),
+      next.point(-0.31),
+    ]
+  })
+  return floats(routes)
+}
+let crossing = bridges()
+root.add(crossing)
+const water = resort(root, !software && !mobile)
 const peak = snowPeak(root)
 peak.mountain.position.set(peakX, peakY, 0)
 // Keep the passenger in the stock duck's recorded start pose throughout the crossing.
@@ -422,6 +467,7 @@ let index = 0,
   muted = true,
   tour = false
 let mode = 'map'
+let layoutLink = ''
 let resetAt = -Infinity
 const resetFocus = new T.Vector3()
 const free = matchMedia('(pointer: coarse)').matches
@@ -484,7 +530,8 @@ function compactCard() {
 function mapFocus() {
   if (snow) {
     const center = summit.clone()
-    if (compactCard()) center.z += 1.6
+    // Keep the courses on the near side above the course card.
+    center.z += compactCard() ? 1.6 : 1.3
     return center
   }
   if (compactCard()) return new T.Vector3(0, -1, 0)
@@ -497,7 +544,7 @@ function overview() {
   const portrait = camera.aspect < 0.95
   const card = compactCard()
   const direction = snow
-    ? new T.Vector3(-0.12, 1.38, 1)
+    ? new T.Vector3(-0.3, 1.38, 1)
     : new T.Vector3(portrait ? -0.32 : -0.07, card ? 0.73 : portrait ? 0.31 : 0.205, 1)
   const distance = snow
     ? Math.max(24.3, 28.4 / camera.aspect) * (card ? 1.22 : 1)
@@ -541,11 +588,17 @@ function choose(i: number) {
   index = (i + tracks.length) % tracks.length
   active = tracks[index]
   const r = active.run
-  const count = r.course.segments.filter((s) => s.type !== 'flat').length
+  const count = r.course.segments.filter((s) => s.type !== 'flat' && s.type !== 'bend').length
+  const turns = r.course.segments.filter((s) => s.type === 'bend').length
   $('name').textContent = active.name
   $('number').textContent = 'Course ' + number(index) + ' / ' + number(tracks.length - 1)
   $('detail').textContent =
-    count + (count === 1 ? ' obstacle' : ' obstacles') + ' · ' + r.course.time_limit_s + ' s limit'
+    count +
+    (count === 1 ? ' obstacle' : ' obstacles') +
+    (turns ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns') : '') +
+    ' · ' +
+    Math.round(r.course.time_limit_s * 10) / 10 +
+    ' s limit'
   $('current').textContent = number(index) + ' · ' + active.name
   $('pilot').textContent = 'Replay · ' + active.label
   $('watching').textContent = number(index) + ' · ' + active.name
@@ -553,6 +606,7 @@ function choose(i: number) {
   tracks.forEach((t, j) => t.pin.setAttribute('aria-current', String(index === j)))
   params.set('course', String(index + 1))
   history.replaceState(null, '', '?' + params + location.hash)
+  describeLayout()
   if (mode === 'map') {
     const target = active.point(r.course.finish_x / 2)
     const center = mapFocus()
@@ -563,6 +617,8 @@ function choose(i: number) {
 }
 // Gameplay is hosted by the site. Only the read-only Replay crosses into this scene.
 export let gates: { id: string; name: string }[] = []
+/** The CourseSpec at each gate. */
+export let layouts: Replay['course'][] = []
 export const selectedGate = () => index
 let driver: (() => Replay) | undefined
 let player: ReturnType<typeof buildLane> | undefined
@@ -631,6 +687,7 @@ function setMode(next: string) {
   if (watching) {
     follow()
     resetAt = -Infinity
+    turnedTo = bearing
     camera.position.copy(eye)
     orbit.target.copy(look)
     orbit.update()
@@ -646,6 +703,10 @@ function play(on: boolean) {
 const eye = new T.Vector3(),
   look = new T.Vector3()
 let progress = 0
+// Which way the course runs where the followed duck is, and the bearing the camera has turned to.
+let bearing = 0,
+  turnedTo = 0,
+  resetBearing = 0
 function follow() {
   const spectator = mode === 'follow' || flight?.to === 'follow'
   const chase = currentRun ?? (spectator ? (active.feed ?? active.run) : undefined)
@@ -655,11 +716,24 @@ function follow() {
     const local = trackingPoint(chase, time - 0.32, 0)
     const phone = camera.aspect < 0.9
     const rise = local.y - chase.course.deck.top_z - 0.12
-    // Keep the course straight ahead even when the duck sways or turns.
-    const center = local.z * 0.65
-    eye.set(local.x - (phone ? 1.16 : 0.92), rise + (phone ? 0.75 : 0.57), center)
-    if (spectator) look.set(local.x + 0.075, rise + 0.17, local.z)
-    else look.set(local.x + (phone ? 0.19 : 0.36), rise + (phone ? 0.12 : 0.165), center)
+    // Aim along the course where the duck is, even when the duck sways or turns.
+    const line = track(chase.course),
+      centre = line.at(local.along),
+      behind = line.at(local.along - 0.92)
+    // Look from the stretch the duck has just walked, so a tight bend can't swing the camera
+    // out past the edge of the deck.
+    bearing = line.curved ? Math.atan2(centre.y - behind.y, centre.x - behind.x) : local.heading
+    // Turn the short way, whole circles included: a course can wind past 180 degrees.
+    bearing += 2 * Math.PI * Math.round((turnedTo - bearing) / (2 * Math.PI))
+    const middle = -local.side * 0.65
+    eye.set(phone ? -1.16 : -0.92, rise + (phone ? 0.75 : 0.57), middle)
+    if (spectator) look.set(0.075, rise + 0.17, -local.side)
+    else look.set(phone ? 0.19 : 0.36, rise + (phone ? 0.12 : 0.165), middle)
+    for (const p of [eye, look]) {
+      p.applyAxisAngle(axis, bearing)
+      p.x += centre.x
+      p.z -= centre.y
+    }
     for (const p of [eye, look]) p.applyAxisAngle(axis, active.rotation).add(active.offset)
     return
   }
@@ -775,6 +849,7 @@ function move(now: number) {
   }
 }
 function start(i = index) {
+  if (layout) relay(undefined)
   const transfer = mode !== 'map'
   if (!transfer) rememberMap()
   choose(i)
@@ -785,18 +860,12 @@ function start(i = index) {
 function activate(toSnow: boolean, course: number) {
   snow = toSnow
   tracks = snow ? snowTracks! : poolTracks
-  if (snow) {
-    peak.dress(tracks.map((t) => t.run.course))
-    params.set('world', 'snow-peak')
-  } else params.delete('world')
+  if (snow) params.set('world', 'snow-peak')
+  else params.delete('world')
   peak.ride(snow ? 1 : 0)
   peak.detail.visible = snow
-  poolTracks.forEach((t) => (t.group.visible = !snow))
-  snowTracks?.forEach((t) => (t.group.visible = snow))
   sun.target.position.copy(snow ? summit : origin)
   sun.position.set(-4, 8, 4).add(sun.target.position)
-  gates = tracks.map((t) => ({ id: t.run.course.name, name: t.name }))
-  $('pins').replaceChildren(...tracks.map((t) => t.pin))
   const title = snow ? 'Snow Peak' : 'Pool Party Island'
   document.body.dataset.world = snow ? 'snow-peak' : 'pool-party'
   document.title = title + ' · MicroDuck Wipeout'
@@ -807,9 +876,82 @@ function activate(toSnow: boolean, course: number) {
   $('otherName').textContent = snow ? 'Pool Party' : 'Snow Peak'
   $('fileNotice').textContent = ''
   lighting(false)
-  choose(tracks[course] ? course : 0)
-  renderBoard()
+  showTracks(tracks[course] ? course : 0)
   localRaces()
+}
+/** Puts this world's lanes, pins, bridges and lamps on screen. */
+function showTracks(course: number) {
+  if (snow) peak.dress(tracks.map((t) => t.run.course))
+  poolTracks.forEach((t) => (t.group.visible = !snow))
+  snowTracks?.forEach((t) => (t.group.visible = snow))
+  gates = tracks.map((t) => ({ id: t.run.course.name, name: t.name }))
+  layouts = tracks.map((t) => t.run.course)
+  $('pins').replaceChildren(...tracks.map((t) => t.pin))
+  choose(course)
+  renderBoard()
+}
+/** Rebuilds both worlds in another layout, or in the original courses. */
+function relay(next: number | undefined, race = true) {
+  layout = next
+  for (const { group } of [...poolTracks, ...(snowTracks ?? [])]) {
+    root.remove(group)
+    clear(group)
+  }
+  poolTracks = makeTracks(poolRuns, poolTracks)
+  if (snowRuns) snowTracks = makeTracks(snowRuns, snowTracks)
+  root.remove(crossing)
+  clear(crossing)
+  crossing = bridges()
+  root.add(crossing)
+  tracks = snow ? snowTracks! : poolTracks
+  showTracks(index)
+  if (race) localRaces()
+}
+/** Changes the layout and forgets the one a link opened, so the next visit gets a new one. */
+export function setLayout(next?: number) {
+  params.delete('layout')
+  if (next !== layout) relay(next)
+}
+function describeLayout() {
+  const name = layout ? 'Layout ' + layout : 'Original layout'
+  $('layoutName').textContent = name
+  $('number').textContent += ' · ' + name
+  const share = new URLSearchParams({
+    layout: layout ? String(layout) : 'classic',
+    course: String(index + 1),
+  })
+  if (snow) share.set('world', 'snow-peak')
+  layoutLink = location.origin + location.pathname + '?' + share
+  // The Playground opens a course from its address (site/playground.ts).
+  const { title, seed, segments } = active.run.course
+  const bytes = new TextEncoder().encode(JSON.stringify({ title: title ?? active.name, seed, segments }))
+  const course = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+  $<HTMLAnchorElement>('remixLayout').href = '../playground.html#course=' + encodeURIComponent(course)
+  $('originalLayout').hidden = !layout
+}
+$('shuffle').onclick = () => setLayout(randomLayout())
+$('newLayout').onclick = () => {
+  $('layoutMenu').hidePopover()
+  setLayout(randomLayout())
+}
+$('originalLayout').onclick = () => {
+  $('layoutMenu').hidePopover()
+  setLayout()
+  params.set('layout', 'classic')
+  choose(index)
+}
+$('copyLayout').onclick = async () => {
+  const button = $('copyLayout'),
+    label = button.textContent
+  try {
+    await navigator.clipboard.writeText(layoutLink)
+    button.textContent = 'Link copied'
+    setTimeout(() => (button.textContent = label), 1700)
+  } catch {
+    window.prompt('Copy this link', layoutLink)
+  }
 }
 async function travel() {
   if (mode !== 'map' || board.open || travelButton.disabled) return
@@ -905,10 +1047,12 @@ function renderBoard() {
       }
       row.setAttribute('aria-label', [t.name, label, r.outcome, r.points + ' points'].join(', '))
       row.onclick = () => {
-        if (t.run !== run) {
-          t.run = run
-          t.label = label
-          t.end = run.frames.t.at(-1)!
+        if (layout) relay(undefined)
+        const lane = tracks[i]
+        if (lane.run !== run) {
+          lane.run = run
+          lane.label = label
+          lane.end = run.frames.t.at(-1)!
         }
         board.close()
         start(i)
@@ -925,7 +1069,7 @@ runFile.onchange = async () => {
   try {
     if (file.size > 16 * 1024 * 1024) throw Error('Choose a replay under 16 MB.')
     const run: Replay = JSON.parse(await file.text())
-    const i = tracks.findIndex((t) => t.run.course.name === run.course.name)
+    const i = tracks.findIndex((t) => t.entries[0].run.course.name === run.course.name)
     if (i < 0)
       throw Error(
         snow
@@ -1142,6 +1286,14 @@ function tick(now: number) {
     focus.y += Math.sin(k * Math.PI) * 0.18
     camera.position.add(shift.subVectors(focus, orbit.target))
     orbit.target.copy(focus)
+    // Turn with the course, so the viewer's angle to the deck stays the same through a bend.
+    const facing = T.MathUtils.lerp(resetBearing, bearing, k)
+    camera.position
+      .sub(focus)
+      .applyAxisAngle(axis, facing - turnedTo)
+      .add(focus)
+    camera.lookAt(focus)
+    turnedTo = facing
   } else if (mode === 'free') {
     free?.update(dt, snow ? summit : origin)
     camera.getWorldDirection(focus).add(camera.position)
@@ -1217,10 +1369,16 @@ function tick(now: number) {
       t.gateOpacity = 1 - T.MathUtils.smoothstep(progress, 0.1, 0.23)
     else if (!flight) t.gateOpacity = 1
     const opacity = Math.max(t.gateOpacity, T.MathUtils.smoothstep(camera.position.y - t.offset.y, 1.35, 2.1))
-    const cameraX =
-      selected && mode === 'follow'
-        ? projected.copy(camera.position).sub(t.offset).applyAxisAngle(axis, -t.rotation).x
-        : 0
+    let cameraX = 0
+    if (selected && mode === 'follow') {
+      // How far along the course the camera is, measured from the finish arch it may pass.
+      const arch = t.line.finish
+      projected.copy(camera.position).sub(t.offset).applyAxisAngle(axis, -t.rotation)
+      cameraX =
+        t.run.course.finish_x +
+        (projected.x - arch.x) * Math.cos(arch.heading) +
+        (-projected.z - arch.y) * Math.sin(arch.heading)
+    }
     drawLane(t, shown, time, opacity, cameraX)
   }
   renderer.render(scene, camera)

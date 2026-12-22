@@ -1,5 +1,5 @@
 import winter from '../worlds/snow-peak/world.json'
-import { snowPeak, trails } from './island/peak'
+import { snowPeak, trailOf } from './island/peak'
 import { hud } from './hud'
 import { quality, type Quality } from './quality'
 import { alignStart, race } from './race'
@@ -9,6 +9,7 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { effects } from './effects'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { track } from './track'
 import { course, elevation } from './course'
 import { loadDuck } from './duck'
 import type { Replay, World, Event, Frame } from './types'
@@ -46,6 +47,7 @@ export function bracket(times: number[], t: number) {
   }
   return { lo, hi, u: hi === lo ? 0 : T.MathUtils.clamp((t - times[lo]) / (times[hi] - times[lo]), 0, 1) }
 }
+const vertical = new T.Vector3(0, 1, 0)
 const pos = new T.Vector3(),
   rot = new T.Quaternion()
 export function pose(objects: T.Object3D[], samples: number[][], { lo, hi, u }: ReturnType<typeof bracket>) {
@@ -62,6 +64,8 @@ export function pose(objects: T.Object3D[], samples: number[][], { lo, hi, u }: 
 }
 // A centered camera rail is deterministic when seeking or changing speed.
 // Only the camera samples a wider window. Body poses always use the current frame.
+// `along` and `side` are course coordinates, and `heading` is the way the course runs there,
+// averaged over half a metre so the camera swings gently through a bend.
 export function trackingPoint(run: Replay, t: number, duck: number) {
   const { frames, course } = run
   const k = 7 * Math.max(0, run.ducks[duck].bodies.indexOf('trunk_base'))
@@ -74,7 +78,11 @@ export function trackingPoint(run: Replay, t: number, duck: number) {
     x += T.MathUtils.lerp(a[k], b[k], u)
     y += T.MathUtils.lerp(a[k + 1], b[k + 1], u)
   }
-  return new T.Vector3(x / 21, course.deck.top_z + elevation(course, x / 21) + 0.12, -y / 21)
+  const line = track(course)
+  const { x: along, y: side } = line.locate(x / 21, y / 21)
+  const heading = [-0.2, -0.1, 0, 0.1, 0.2].reduce((sum, d) => sum + line.at(along + d).heading / 5, 0)
+  const point = new T.Vector3(x / 21, course.deck.top_z + elevation(course, along) + 0.12, -y / 21)
+  return Object.assign(point, { along, side, heading })
 }
 export function clear(root: T.Group) {
   const materials = new Set<T.Material>()
@@ -201,8 +209,11 @@ export async function createRenderer(
       distance = Math.max(distance, ((max - min + 0.32) * 1.4) / camera.aspect)
       view = 'side'
     }
-    const { x, z } = target
-    built.animate?.(time, x, view)
+    const { x, z, along, heading } = target
+    // Aim as on a straight course, then turn the shot with the course.
+    const pivot = target.clone()
+    const swing = (p: T.Vector3) => p.sub(pivot).applyAxisAngle(vertical, heading).add(pivot)
+    built.animate?.(time, along, view)
     if (mountain) {
       mountain.nearCable.visible = view !== 'side'
       mountain.update(time)
@@ -215,6 +226,8 @@ export async function createRenderer(
       if (view === 'chase') {
         camera.position.set(x - 0.59, target.y + 0.295, 0.31 + z)
         target.x += 0.122
+        swing(target)
+        swing(camera.position)
       }
       if (view === 'side') {
         // Pull wide enough to see the snowfield beneath a recorded drop.
@@ -225,10 +238,13 @@ export async function createRenderer(
           target.y + 0.4625 * distance + 1.78 * widen,
           (distance + 0.49 * widen) * valleySide + z,
         )
+        swing(camera.position)
         target.y -= widen * 0.54
       }
-      if (view === 'finish')
-        camera.position.set(runs[0].course.finish_x + 0.39, 0.49 + elevation(runs[0].course), 0.48)
+      if (view === 'finish') {
+        const spot = track(runs[0].course).at(runs[0].course.finish_x + 0.39, -0.48)
+        camera.position.set(spot.x, 0.49 + elevation(runs[0].course), -spot.y)
+      }
       if (view === 'obstacle') {
         const nearest = obstacles.reduce<T.Group | undefined>(
           (best, o) => (!best || Math.abs(o.position.x - x) < Math.abs(best.position.x - x) ? o : best),
@@ -238,7 +254,7 @@ export async function createRenderer(
       }
       if (view === 'overhead') {
         camera.position.set(x, 1.18, z)
-        camera.up.set(1, 0, 0)
+        camera.up.set(1, 0, 0).applyAxisAngle(vertical, heading)
       }
       camera.lookAt(target)
       if (shake) camera.position.y += bump
@@ -331,7 +347,7 @@ export async function createRenderer(
     scene.fog = mountain ? new T.Fog(pack.sky, 5, 23) : null
     if (mountain) {
       mountain.dress([first.course])
-      const [, , x, y, rotation, z, side] = trails.find(([id]) => id === first.course.name) ?? trails[0]
+      const [, , x, y, rotation, z, side] = trailOf(first.course)
       valleySide = side
       mountain.mountain.rotation.z = -rotation
       mountain.mountain.position.set(-x, -y, -z).applyAxisAngle(new T.Vector3(0, 0, 1), -rotation)

@@ -17,6 +17,7 @@ import {
   refract,
 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { track } from './track'
 import type { Course, World } from './types'
 
 export function poolWater(water: T.Mesh, world: World, reflections = true) {
@@ -76,7 +77,8 @@ export function pool(
   const block = (x: number, y: number, h: number, l: number, d: number, b: number, tint: string) =>
     put(new T.BoxGeometry(l, d, b), tint, x, y, h)
   const white = '#fffaf2'
-  if (water) {
+  // The pool's straight side walls would cut through a course that turns.
+  if (water && !track(c).curved) {
     for (const sign of [-1, 1]) {
       block(c.finish_x / 2, sign * 1.35, z, c.finish_x + 5, 0.25, 0.14, white)
       for (let i = -4; i < c.finish_x * 2 + 5; i++) {
@@ -119,7 +121,11 @@ export function pool(
     gate.name = x > 0 ? 'finish' : 'start'
     root.add(gate)
     const finish = x > 0
-    if (finish) gate.position.z = finishRise
+    if (finish) {
+      const { x: X, y: Y, heading } = track(c).finish
+      gate.rotation.z = heading
+      gate.position.set(X - x * Math.cos(heading), Y - x * Math.sin(heading), finishRise)
+    }
     for (const d of [-1, 1]) {
       const y = d * (w + 0.085)
       block(x, y, 0.22, 0.059, 0.061, 0.46, s.deck)

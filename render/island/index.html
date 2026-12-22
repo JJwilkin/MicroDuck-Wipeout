@@ -67,12 +67,30 @@
       <button id="night" aria-pressed="false"><small>Night</small>Lantern Vale</button>
     </div>
     <div id="navigation" class="onMap">
+      <button id="shuffle" title="Shuffle the courses" aria-label="Shuffle the courses">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 7h4l10 10h5M2 17h4l3-3m4-4 3-3h5m-3-3 3 3-3 3m0 4 3 3-3 3" />
+        </svg>
+      </button>
+      <button popovertarget="layoutMenu" title="Share this layout" aria-label="Share this layout">
+        <svg viewBox="0 0 24 24">
+          <path d="m9 15 6-6M8 11l-3 3a4 4 0 0 0 5 5l3-3m3-3 3-3a4 4 0 0 0-5-5l-3 3" />
+        </svg>
+      </button>
       <button id="home" title="Reset view" aria-label="Reset view">
         <svg viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="10" />
           <path d="m16 7-2 7-6 3 2-7Z" />
         </svg>
       </button>
+    </div>
+    <div id="layoutMenu" popover aria-label="Course layout">
+      <small id="layoutName"></small>
+      <p>The levels change on every visit. This link always opens these ones.</p>
+      <button id="copyLayout" class="gold">Copy link</button>
+      <a id="remixLayout">Open this course in the Playground</a>
+      <button id="newLayout">Shuffle again</button>
+      <button id="originalLayout">Original courses</button>
     </div>
     <div class="onMap" id="guide">Drag to orbit &nbsp; · &nbsp; Pick a track</div>
     <section id="mission" class="onMap panel" aria-label="Mission">

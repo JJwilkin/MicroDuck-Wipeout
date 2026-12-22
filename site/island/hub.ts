@@ -5,6 +5,8 @@ import {
   prepareTrails,
   gates,
   islandMedia,
+  layouts,
+  setLayout,
   leaveCourse,
   openBoard,
   selectedGate,
@@ -219,6 +221,8 @@ function navigate(e: MouseEvent) {
   e.preventDefault()
   if (url.pathname === new URL('../play/', location.href).pathname) {
     returnWorld()
+    // Practice links name original courses.
+    setLayout()
     startDrive(url.searchParams.get('course') ?? undefined)
   } else if (url.hash === '#ducks') {
     workspace.close()
@@ -228,6 +232,11 @@ function navigate(e: MouseEvent) {
 }
 board.addEventListener('click', navigate)
 duckPicker.addEventListener('click', navigate)
+$('layoutMenu').addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('a')) return
+  $('layoutMenu').hidePopover()
+  navigate(e)
+})
 bindEntry('../duck.html', (path) => showTool(new URL(path, location.href)))
 
 let timer = 0
@@ -388,6 +397,7 @@ async function startDrive(course?: string) {
         gates.some((t) => t.id === name) ? gates : [],
         rival?.results?.[0]?.finish_time_s,
         playerBuild,
+        layouts,
       )
     show()
     // Play only lists drills, random courses and gauntlets. Offer the mountain
@@ -406,7 +416,7 @@ async function startDrive(course?: string) {
       mountain.id = 'mountainCourse'
       mountain.setAttribute('aria-label', 'Snow Peak course')
       picker.after(mountain)
-      mountain.onchange = () => game.show(mountain!.value, gates, undefined, playerBuild)
+      mountain.onchange = () => game.show(mountain!.value, gates, undefined, playerBuild, layouts)
     }
     let current = ''
     drive(() => {

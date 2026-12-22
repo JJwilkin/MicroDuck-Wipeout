@@ -14,7 +14,28 @@ const green = '#35b57d',
   lime = '#86d250',
   dark = '#18866d',
   sand = '#ffda94'
-export function resort(root: T.Group, route: T.Vector3[][], reflections: boolean) {
+/** A dotted floating lane for each route between an exit and the next start gate. */
+export function floats(routes: T.Vector3[][]) {
+  const dots: T.BufferGeometry[][] = [[], []]
+  for (const points of routes) {
+    const arc = new T.CatmullRomCurve3(points)
+    arc.getSpacedPoints(Math.ceil(arc.getLength() / 0.115)).forEach((v, i) => {
+      dots[i % 2].push(new T.SphereGeometry(1, 20, 12).scale(0.041, 0.041, 0.036).translate(v.x, v.y, 0.013))
+    })
+  }
+  const group = new T.Group()
+  dots.forEach((geometries, i) => {
+    const mesh = new T.Mesh(
+      mergeGeometries(geometries),
+      new T.MeshStandardMaterial({ color: i ? cream : sun, roughness: 0.65 }),
+    )
+    mesh.receiveShadow = mesh.castShadow = true
+    group.add(mesh)
+  })
+  return group
+}
+
+export function resort(root: T.Group, reflections: boolean) {
   const water = new T.Mesh(new T.PlaneGeometry(200, 200))
   root.add(water)
   water.receiveShadow = true
@@ -118,13 +139,6 @@ export function resort(root: T.Group, route: T.Vector3[][], reflections: boolean
       )
     oval(x, y, 0.765, 0.028, 0.028, 0.022, cream)
   }
-  // A dotted floating lane follows the gaps between the exits and the next start gates.
-  for (const points of route) {
-    const arc = new T.CatmullRomCurve3(points)
-    arc.getSpacedPoints(Math.ceil(arc.getLength() / 0.115)).forEach((v, i) => {
-      oval(v.x, v.y, 0.013, 0.041, 0.041, 0.036, i % 2 ? cream : sun)
-    })
-  }
   for (const [x, y, r] of [
     [-5.7, -1.7, 1.03],
     [5.36, -1.47, 1.05],
@@ -195,7 +209,8 @@ export function resort(root: T.Group, route: T.Vector3[][], reflections: boolean
   for (const [x, y] of [
     [-1.54, -0.88],
     [1.55, 0.92],
-    [4.26, -0.53],
+    // Outside the turns of Pendulum Point's layouts.
+    [4.52, 1.28],
     [-3.7, 0.85],
   ]) {
     ring(x, y, 0.123, coral)

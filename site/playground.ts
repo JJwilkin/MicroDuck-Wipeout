@@ -240,6 +240,17 @@ const PIECES: Record<Segment['type'], Piece> = {
       },
     ],
   },
+  bend: {
+    label: 'Bend',
+    color: '#f0a63a',
+    about: 'a turn to the left or right',
+    start: { type: 'bend', length: 0.6, size: 45 },
+    fields: [
+      length(0.2, 2),
+      { key: 'size', label: 'Turn (degrees, + is left)', min: -180, max: 180, step: 1 },
+      { key: 'rate', label: 'Uphill (rise per m)', min: -0.25, max: 0.25, step: 0.01 },
+    ],
+  },
 }
 
 type Result = {
@@ -1283,7 +1294,7 @@ function prompt() {
       return `- ${type}: ${p.about}. ${fields.join('; ')}.`
     })
     .join('\n')
-  return `You are designing an obstacle course for MicroDuck Wipeout, where a small walking robot duck (about 20 cm tall, walking 0.3 m/s, sprinting 0.5 m/s, hopping about 5 cm high) crosses a straight deck over water. Falling in the water or falling over ends the run.
+  return `You are designing an obstacle course for MicroDuck Wipeout, where a small walking robot duck (about 20 cm tall, walking 0.3 m/s, sprinting 0.5 m/s, hopping about 5 cm high) crosses a deck over water. Falling in the water or falling over ends the run.
 
 A course is a JSON object: {"title": "...", "seed": 1, "segments": [...]}. Segments run in order from the start line to the finish. Each segment is {"type", "length", "size", "count", "rate"}, lengths in metres; leave out numbers a type does not use. The deck is 0.44 m wide. Types and sensible ranges:
 ${table}
