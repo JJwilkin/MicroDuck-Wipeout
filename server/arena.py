@@ -251,7 +251,7 @@ def summarize(duck: dict, hidden: list[dict], showcase: list[dict]) -> None:
     count = lambda o: sum(r["outcome"] == o for r in hidden)  # noqa: E731
     weak: dict[str, list[int]] = {}
     skills: dict[str, list[int]] = {}
-    for r in hidden:
+    for r in sorted(hidden, key=lambda r: r["n"]):
         tally = skills.setdefault(r["skill"], [0, 0])
         tally[0] += 1
         tally[1] += r["outcome"] == "finished"
