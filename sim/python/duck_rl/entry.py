@@ -6,7 +6,7 @@ block names the senses the duck reads and what it drives:
 - ``drives: "joints"``: the network outputs 14 joint actions every 20 ms, in the same
   convention as Pollen's walking policies (target = default pose + action).
 - ``drives: "skills"``: the network outputs a body velocity command and picks one of the
-  equipped skills (``walk``, ``trail``, ``jump``). The motor models move the joints.
+  equipped skills (``walk``, ``trail``, ``jump``, ``leap``). The motor models move the joints.
 
 ``gear: ["skates"]`` puts the duck on skates: it then also outputs ``blades`` to lower or
 raise them, and can read the ``surface`` sense to see ice coming. With the blades down, ``walk``
@@ -38,13 +38,17 @@ from duck_rl.perception import Perception
 from duck_rl.scoring import surface_under
 
 POLICIES = Path(__file__).resolve().parent.parent / "policies"
-#: The stock skills a ``skills`` duck can pick, in the order of its ``skill`` output.
-SKILLS = ("walk", "trail", "jump")
+#: The stock skills a ``skills`` duck can pick, in the order of its ``skill`` output. Ducks
+#: made before ``leap`` existed score only the first three, and still race.
+SKILLS = ("walk", "trail", "jump", "leap")
+LEGACY_SKILL_COUNT = 3
 SKILL_FILES = {k: v for k, v in motor.STOCK.items() if k != "walk"}
 #: With the blades down these skills are driven by ``skate`` (the stock gaits fall on free wheels).
 SKATE_FOR = ("walk", "trail")
-#: A jump hands back to the walker once it lands, or after this long.
+#: A jump or a leap hands back to the walker once it lands, or after this long.
 MAX_JUMP_S = 2.0
+#: The leap policy reads its direction from the command; it was trained on 0.3 m/s ahead.
+LEAP_COMMAND = (0.3, 0.0, 0.0)
 
 BODY_LEN = 61
 COURSE_LEN = 34
@@ -96,10 +100,12 @@ class Duck:
     session: ort.InferenceSession = field(repr=False)
     gear: list[str] = field(default_factory=list)
     skills: dict[str, str] = field(default_factory=dict)
+    #: How many stock skills the ``skill`` output scores: all of SKILLS, or the legacy three.
+    skill_count: int = len(SKILLS)
 
     @property
     def outputs(self) -> dict[str, tuple[int, ...]]:
-        out = {"joints": (14,)} if self.drives == "joints" else {"command": (3,), "skill": (len(SKILLS),)}
+        out = {"joints": (14,)} if self.drives == "joints" else {"command": (3,), "skill": (self.skill_count,)}
         for item in self.gear:
             out |= GEAR_OUTPUTS[item]
         if self.memory:
@@ -190,11 +196,14 @@ def load_duck(folder: Path | str) -> Duck:
         if not _shape_ok(got_in[name], want):
             raise DuckError(f"Input {name!r} has shape {got_in[name]}; it must be [1, {', '.join(map(str, want))}].")
     got_out = {o.name: o.shape for o in session.get_outputs()}
+    if drives == "skills" and _shape_ok(got_out.get("skill", ()), (LEGACY_SKILL_COUNT,)):
+        duck.skill_count = LEGACY_SKILL_COUNT
     for name, want in duck.outputs.items():
         if name not in got_out:
             raise DuckError(f"{onnx_path.name} has no output {name!r} (drives={drives}, gear={gear}).")
         if not _shape_ok(got_out[name], want):
-            raise DuckError(f"Output {name!r} has shape {got_out[name]}; it must be [1, {', '.join(map(str, want))}].")
+            raise DuckError(f"Output {name!r} has shape {got_out[name]}; it must be [1, {', '.join(map(str, want))}]"
+                            + (f" (or [1, {LEGACY_SKILL_COUNT}] without leap)." if name == "skill" else "."))
     return duck
 
 
@@ -369,8 +378,14 @@ def joints_skill(duck: Duck, course: Course, senses_out: list) -> Callable[[duck
 
 
 def skills_pilot(duck: Duck, course: Course, senses_out: list):
-    """A pilot for ``record_replay``: the duck picks a command and a stock skill each step."""
-    state: dict = {"senses": None, "jump_from": None}
+    """A pilot for ``record_replay``: the duck picks a command and a stock skill each step.
+
+    A jump or a leap keeps the duck until it lands or MAX_JUMP_S passes, because both
+    policies fall over if left in charge. The jump stands still; the leap is fed
+    LEAP_COMMAND, the direction it was trained to leap in.
+    """
+    state: dict = {"senses": None, "held": None, "from": None}
+    held_command = {"jump": (0.0, 0.0, 0.0), "leap": LEAP_COMMAND}
 
     def pilot(sim: duck_sim.DuckSim, _course: Course):
         if state["senses"] is None:
@@ -379,16 +394,16 @@ def skills_pilot(duck: Duck, course: Course, senses_out: list):
         senses = state["senses"]
         out = senses.think(sim.policy)
         t = sim.pose().t
-        if state["jump_from"] is not None:
-            if sim.flight.landed_t > state["jump_from"] or t - state["jump_from"] >= MAX_JUMP_S:
-                state["jump_from"] = None
+        if state["held"] is not None:
+            if sim.flight.landed_t > state["from"] or t - state["from"] >= MAX_JUMP_S:
+                state["held"] = None
             else:
-                return 0.0, 0.0, 0.0, "jump"
+                return (*held_command[state["held"]], state["held"])
         vx, vy, wz = np.clip(np.nan_to_num(out["command"]), [-0.5, -0.3, -1.5], [0.8, 0.3, 1.5])
         skill = SKILLS[int(np.argmax(np.nan_to_num(out["skill"])))]
-        if skill == "jump":
-            state["jump_from"] = t
-            return 0.0, 0.0, 0.0, "jump"
+        if skill in held_command:
+            state["held"], state["from"] = skill, t
+            return (*held_command[skill], skill)
         if skill in SKATE_FOR and sim.blades is not None and sim.blades.down:
             skill = "skate"
         return float(vx), float(vy), float(wz), skill

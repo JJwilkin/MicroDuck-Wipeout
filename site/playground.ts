@@ -6,6 +6,13 @@ import { appendFrame, createRenderer } from '../render/renderer'
 import { completeCourse } from '../sim/web/scene.js'
 import type { Replay, World, Frame, Segment } from '../render/types'
 import world from '../worlds/pool-party/world.json'
+import type { LiveDuck } from '../render/island/island'
+import { download, hubDuck, prepareDuck, type DuckMessage } from './duck-files'
+import { savedDucks } from './arena'
+import coursePilot from '../starter/examples/course-pilot/manifest.json'
+import blindWalker from '../starter/examples/blind-walker/manifest.json'
+import coursePilotFile from '../starter/examples/course-pilot/duck.onnx?url&no-inline'
+import blindWalkerFile from '../starter/examples/blind-walker/duck.onnx?url&no-inline'
 
 type Field = {
   key: 'length' | 'size' | 'count' | 'rate' | 'walls' | 'friction'
@@ -242,7 +249,7 @@ type Result = {
   finish_time_s: number | null
   stuck_on?: string
 }
-type Entry = { draft: Draft; result?: Result }
+type Entry = { draft: Draft; result?: Result; by?: string }
 type CourseSet = { name: string; courses: Entry[] }
 
 const STORE = 'playground-course',
@@ -671,10 +678,13 @@ worker.onmessage = ({
     result?: Result
     replay?: Replay
     tested?: { id: string; result?: Result; error?: string }
+    duck?: string | null
+    duckError?: string
     error?: string
   }
 }) => {
   if (data.tested) return tested(data.tested)
+  if ('duck' in data || data.duckError) return duckLoaded(data.duckError)
   if (data.error) {
     status.textContent = 'The course could not be simulated: ' + data.error
     running = false
@@ -698,8 +708,8 @@ worker.onmessage = ({
 }
 
 const pace = () => +$<HTMLSelectElement>('pace').value
-let pilot: 'auto' | 'drive' = 'auto'
-function run(kind: 'auto' | 'drive') {
+let pilot: 'auto' | 'duck' | 'drive' = 'auto'
+function run(kind: 'auto' | 'duck' | 'drive') {
   clearTimeout(previewTimer)
   pilot = kind
   running = true
@@ -709,7 +719,200 @@ function run(kind: 'auto' | 'drive') {
   $('keys').hidden = kind !== 'drive'
   if (kind === 'drive') canvas.focus()
 }
-$('auto').onclick = () => run('auto')
+$('auto').onclick = () => run(racer.key === 'auto' ? 'auto' : 'duck')
+
+// ---------- choosing the duck ----------
+// The autopilot jumps gaps by itself. Any other duck is the island's pilot code running its own model.
+type Choice = {
+  key: string
+  name: string
+  note: string
+  load?: (signal: AbortSignal) => Promise<LiveDuck>
+  /** The loaded duck, kept so the island can race it too. */
+  model?: LiveDuck
+  /** Picked on the island, so not sent back to it. */
+  fromIsland?: boolean
+}
+const builtIn = (kind: LiveDuck['kind'], name: string, color: string) => async () => ({ kind, name, color })
+const starterDuck = (manifest: { name: string }, url: string, color: string) => async (signal: AbortSignal) =>
+  ({
+    kind: 'network',
+    name: manifest.name,
+    color,
+    manifest,
+    weights: await download(url, signal),
+  }) as LiveDuck
+const fromHub = (id: string) => (signal: AbortSignal) => hubDuck(id, signal)
+const HOUSE: Choice[] = [
+  { key: 'auto', name: 'Autopilot', note: 'Walks the centre line and jumps gaps' },
+  { key: 'trail', name: 'Trail', note: 'Stock trail walker', load: builtIn('trail', 'Trail', 'yellow') },
+  { key: 'dodger', name: 'Dodger v2', note: 'Times obstacles', load: builtIn('dodger', 'Dodger v2', 'blue') },
+  {
+    key: 'straight',
+    name: 'Straight Line',
+    note: 'Walks the centre',
+    load: builtIn('straight', 'Straight Line', 'purple'),
+  },
+  {
+    key: 'starter:course',
+    name: coursePilot.name,
+    note: 'Starter ONNX',
+    load: starterDuck(coursePilot, coursePilotFile, 'blue'),
+  },
+  {
+    key: 'starter:walker',
+    name: blindWalker.name,
+    note: 'Starter ONNX',
+    load: starterDuck(blindWalker, blindWalkerFile, 'yellow'),
+  },
+]
+const FEATURED = ['jjwilkin/island-pilot', 'jjwilkin/island-pilot-skates']
+const hubChoice = (id: string): Choice => ({
+  key: 'hub:' + id,
+  name: id,
+  note: 'Hugging Face',
+  load: fromHub(id),
+})
+const DUCK_STORE = 'playground-duck'
+let racer = HOUSE[0],
+  choosing: { choice: Choice; request: AbortController } | undefined
+
+function fillDucks() {
+  const menu = $('duckMenu')
+  const option = (c: Choice) => {
+    const b = document.createElement('button'),
+      label = document.createElement('span'),
+      note = document.createElement('small')
+    b.setAttribute('role', 'menuitemradio')
+    b.setAttribute('aria-checked', String(c.key === racer.key))
+    label.textContent = c.name
+    note.textContent = c.note
+    b.append(label, note)
+    b.onclick = () => chooseDuck(c)
+    return b
+  }
+  const heading = (text: string) => {
+    const h = document.createElement('small')
+    h.className = 'eyebrow'
+    h.textContent = text
+    return h
+  }
+  const hub = [...new Set([...savedDucks(), ...FEATURED])].map(hubChoice)
+  const form = document.createElement('form'),
+    input = document.createElement('input'),
+    go = document.createElement('button')
+  Object.assign(input, {
+    placeholder: 'owner/duck-name',
+    ariaLabel: 'Hugging Face duck repo',
+    required: true,
+  })
+  go.textContent = 'Race it'
+  form.append(input, go)
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const id = input.value
+      .trim()
+      .replace(/^https:\/\/huggingface\.co\//, '')
+      .replace(/\/$/, '')
+    if (id) chooseDuck(hubChoice(id))
+  }
+  menu.replaceChildren(
+    heading('House pilots'),
+    ...HOUSE.map(option),
+    heading('Hugging Face'),
+    ...hub.map(option),
+    form,
+  )
+}
+
+function showDuck() {
+  $('duckName').textContent = racer.name
+  // Speed sets the pace of the autopilot and the trail walker. Other ducks choose their own.
+  $('pace').hidden = !['auto', 'trail'].includes(racer.key)
+}
+
+async function chooseDuck(choice: Choice, fromIsland = false) {
+  $('duckMenu').hidePopover()
+  choice.fromIsland = fromIsland
+  if (testing)
+    return void (fromIsland || (status.textContent = 'Wait for the set test to finish, then change ducks.'))
+  if (running) $('stop').click()
+  choosing?.request.abort()
+  if (!choice.load) {
+    choosing = undefined
+    worker.postMessage({ type: 'duck', model: null })
+    return settle(choice)
+  }
+  const request = new AbortController()
+  choosing = { choice, request }
+  status.textContent = 'Loading ' + choice.name + '…'
+  try {
+    const model = await prepareDuck(await choice.load(request.signal), request.signal, (text) => {
+      if (!request.signal.aborted) status.textContent = text
+    })
+    if (request.signal.aborted) return
+    if (choice.key.startsWith('hub:')) choice.name = model.name
+    choice.model = model
+    worker.postMessage({ type: 'duck', model })
+  } catch (error) {
+    if (request.signal.aborted) return
+    choosing = undefined
+    status.textContent = 'Could not load ' + choice.name + ': ' + (error as Error).message
+  }
+}
+function duckLoaded(error?: string) {
+  const choice = choosing?.choice
+  choosing = undefined
+  if (!choice) return
+  if (error) {
+    status.textContent = 'Could not start ' + choice.name + ': ' + error
+    worker.postMessage({ type: 'duck', model: null })
+    return settle(HOUSE[0])
+  }
+  settle(choice)
+}
+function settle(choice: Choice) {
+  const picked = racer !== choice && choice.model && !choice.fromIsland
+  racer = choice
+  // Inside the island, the island races the duck picked here.
+  if (picked && embedded)
+    parent.postMessage({ wipeoutDuck: choice.model! } satisfies DuckMessage, location.origin)
+  try {
+    if (!choice.key.startsWith('island:')) localStorage.setItem(DUCK_STORE, choice.key)
+  } catch {}
+  showDuck()
+  fillDucks()
+  if (!running) status.textContent = choice.name + ' is ready. Press Race.'
+}
+$('duckPick').addEventListener('click', fillDucks)
+
+// Inside the island's panel, start with the island's duck and follow its picker.
+const embedded = parent !== window
+addEventListener('message', (e: MessageEvent<DuckMessage>) => {
+  const duck = e.data?.wipeoutDuck
+  if (e.origin !== location.origin || e.source !== parent || !duck || duck === 'get') return
+  const house = HOUSE.find((c) => c.key === duck.kind)
+  if (house) return racer !== house && void chooseDuck(house, true)
+  if (racer.model?.name === duck.name && racer.model?.repo === duck.repo) return
+  void chooseDuck(
+    {
+      key: duck.repo ? 'hub:' + duck.repo : 'island:' + duck.name,
+      name: duck.name,
+      note: 'Picked on the island',
+      load: async () => duck,
+    },
+    true,
+  )
+})
+if (embedded) parent.postMessage({ wipeoutDuck: 'get' } satisfies DuckMessage, location.origin)
+else {
+  const key = localStorage.getItem(DUCK_STORE) ?? 'auto'
+  const saved =
+    HOUSE.find((c) => c.key === key) ?? (key.startsWith('hub:') ? hubChoice(key.slice(4)) : HOUSE[0])
+  if (saved.load) void chooseDuck(saved)
+}
+showDuck()
+fillDucks()
 $('drive').hidden = !manualPlay
 $('drive').onclick = () => run('drive')
 $('stop').onclick = () => {
@@ -841,7 +1044,7 @@ function fillSets() {
         : entry.result.outcome === 'finished'
           ? 'Finished'
           : `${Math.round(entry.result.progress * 100)}%`
-      badge.title = entry.result ? 'Autopilot: ' + describe(entry.result) : 'Not tested yet'
+      badge.title = entry.result ? `${entry.by ?? 'Autopilot'}: ${describe(entry.result)}` : 'Not tested yet'
       remove.append(icon('x'))
       remove.title = 'Remove from set'
       remove.setAttribute('aria-label', 'Remove ' + entry.draft.title + ' from the set')
@@ -859,7 +1062,7 @@ function fillSets() {
   $('setSummary').textContent = !entries.length
     ? 'This set is empty. Save the course above, or add random ones.'
     : (entries.length === 1 ? '1 course' : `${entries.length} courses`) +
-      (done.length ? ` · autopilot finished ${finished} of ${done.length} tested` : '')
+      (done.length ? ` · ${done[0].by ?? 'Autopilot'} finished ${finished} of ${done.length} tested` : '')
   $('trainSet').textContent =
     `python starter/wipeout.py train --courses ${setFile()} --name my-duck --hub <your-hf-user>/wipeout-training`
   for (const id of ['downloadSet', 'testSet', 'trainButton', 'copyTrainSet'])
@@ -940,7 +1143,7 @@ $<HTMLInputElement>('setFile').onchange = async (e) => {
   }
 }
 
-// Testing races every course of the set with the autopilot, without drawing, one after another.
+// Testing races every course of the set with the chosen duck, without drawing, one after another.
 let testing = false,
   testEntries: Entry[] = [],
   testSpecs: ReturnType<typeof setSpecs> = [],
@@ -952,11 +1155,17 @@ function nextTest() {
     return fillSets()
   }
   $('testSet').querySelector('span')!.textContent = `${testAt + 1} of ${testEntries.length}…`
-  worker.postMessage({ type: 'test', id: String(testAt), course: testSpecs[testAt], speed: pace() })
+  worker.postMessage({
+    type: 'test',
+    id: String(testAt),
+    course: testSpecs[testAt],
+    pilot: racer.key === 'auto' ? 'auto' : 'duck',
+    speed: pace(),
+  })
 }
 function tested({ id, result: r }: { id: string; result?: Result; error?: string }) {
   const entry = testEntries[+id]
-  if (entry && r) entry.result = r
+  if (entry && r) Object.assign(entry, { result: r, by: racer.name })
   storeSets()
   fillSets()
   testAt++

@@ -352,7 +352,7 @@ try {
   await page.keyboard.press('Escape')
   await page.click('#addToSet')
   await page.click('#testSet')
-  await page.locator('#setSummary', { hasText: 'autopilot finished' }).waitFor({ timeout: 90000 })
+  await page.locator('#setSummary', { hasText: 'Autopilot finished' }).waitFor({ timeout: 90000 })
   await page.click('[popovertarget=setMenu]')
   const download = page.waitForEvent('download')
   await page.click('#downloadSet')

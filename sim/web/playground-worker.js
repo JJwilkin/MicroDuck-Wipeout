@@ -1,8 +1,9 @@
 // Runs the duck on a course built in the playground, in real physics, and streams the run.
 // Messages in:
-//   { type: 'run', course, pilot: 'auto' | 'drive', speed }  start a run (course is a CourseSpec)
+//   { type: 'duck', model }                                  the duck that races as pilot 'duck' (a LiveDuck), or null
+//   { type: 'run', course, pilot: 'auto' | 'duck' | 'drive', speed }  start a run (course is a CourseSpec)
 //   { type: 'preview', course }                              the duck standing at the start, no run
-//   { type: 'test', id, course, speed }                      an autopilot run as fast as possible, not drawn
+//   { type: 'test', id, course, pilot, speed }               a run as fast as possible, not drawn
 //   { type: 'drive', vx, vy, wz, sprint, jump }               the driver's keys, in drive mode
 //   { type: 'stop' }                                          end the run
 // Messages out:
@@ -11,16 +12,38 @@
 //   { frame }                        one new 50 Hz frame: t, ducks, obstacles, skill, events
 //   { result, replay }               the scored run once it ends, and its full Replay
 //   { tested: { id, result } }       a test run's score
+//   { duck: name } or { duckError }  the chosen duck is ready, or could not load
 //   { error }
 import loadMujoco from './mujoco.js'
 import { DuckSim, installRobot, CONTROL_HZ } from './ducksim.js'
 import { ReplayRecorder } from './replay.js'
 import { scoreRun } from './scoring.js'
 import { sceneXml, completeCourse } from './scene.js'
+import { pilot as duckPilot } from './island-pilot.js'
+import { equipped } from './skills.js'
+import { loadNetwork } from '../../render/island/onnx.js'
 
 const STEP = 1 / CONTROL_HZ, SAMPLE_EVERY = 5, LINGER_S = 1.4
 let engine, duck
-let active = null, keys = { vx: 0, vy: 0, wz: 0, sprint: false, jump: false }
+// racer: the chosen duck's model, network, skill policies and gear.
+let active = null, racer = null, keys = { vx: 0, vy: 0, wz: 0, sprint: false, jump: false }
+
+async function chooseDuck(model) {
+  if (active) {
+    active.sim.dispose()
+    active = null
+  }
+  await racer?.network?.release?.()
+  racer = null
+  if (!model) return
+  const network = model.kind === 'network' ? await loadNetwork(model) : null
+  racer = {
+    model,
+    network,
+    policies: equipped(duck.policies, model.motors),
+    skates: Boolean(network?.gear.includes('skates')),
+  }
+}
 
 async function load() {
   ;[engine, duck] = await Promise.all([loadMujoco(), fetch(new URL('./duck.json', import.meta.url)).then((r) => r.json())])
@@ -41,17 +64,22 @@ function autopilot(sim, speed, gaps) {
   return { vx: speed, vy: 0, wz: turn, sprint: speed > 0.5, jump }
 }
 
-function start({ type, course: spec, pilot, speed = 0.5 }) {
+async function start({ type, course: spec, pilot, speed = 0.5 }) {
+  if (pilot === 'duck' && !racer) throw Error('No duck chosen.')
   if (type !== 'test') {
     active?.sim.dispose()
     active = null
   }
   const course = completeCourse(spec)
-  const sim = new DuckSim(engine, duck, duck.policies, course, sceneXml(course))
+  const ducky = pilot === 'duck' ? racer : null
+  const sim = new DuckSim(engine, duck, ducky?.policies ?? duck.policies, course, sceneXml(course), {
+    skates: ducky?.skates ?? false,
+  })
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]
   sim.reset(0, 0, 0, seed)
   const recorder = new ReplayRecorder(sim, { seed })
-  const header = recorder.replay({ id: 'playground', label: { drive: 'You', auto: 'Autopilot' }[pilot] ?? 'Duck', color: 'yellow' })
+  const label = ducky?.model.name ?? { drive: 'You', auto: 'Autopilot' }[pilot] ?? 'Duck'
+  const header = recorder.replay({ id: 'playground', label, color: ducky?.model.color ?? 'yellow' })
   delete header.results
   if (type !== 'test') postMessage({ run: header })
   if (type === 'preview') return sim.dispose()
@@ -62,13 +90,14 @@ function start({ type, course: spec, pilot, speed = 0.5 }) {
     x += s.length
   }
   const run = {
-    sim, recorder, course, pilot: type === 'test' ? 'auto' : pilot, speed, gaps, steps: 0, path: [], sealed: false,
+    sim, recorder, course, pilot, speed, gaps, steps: 0, path: [], sealed: false, label,
     linger: 0, jump: null, jumpHeld: false, sent: recorder.events.length, cmd: [0, 0, 0], quiet: type === 'test',
+    drive: ducky && duckPilot(sim, ducky.model.kind, speed, ducky.network),
   }
   if (type !== 'test') return (active = run)
   // A test runs to its verdict in one go; the streamed run, if any, waits.
   try {
-    while (!run.sealed) step(run)
+    while (!run.sealed) await step(run)
   } finally {
     sim.dispose()
   }
@@ -76,9 +105,12 @@ function start({ type, course: spec, pilot, speed = 0.5 }) {
 }
 
 /** One 50 Hz step, with the same skill handover as the keyboard game (app.js drive). */
-function step(run) {
+async function step(run) {
   const { sim, recorder, course } = run
-  if (!run.sealed) {
+  if (!run.sealed && run.drive) {
+    run.cmd = await run.drive(sim)
+    sim.setCommand(...run.cmd)
+  } else if (!run.sealed) {
     let { vx, vy, wz, sprint, jump } = run.pilot === 'drive' ? keys : autopilot(sim, run.speed, run.gaps)
     if (jump && !run.jumpHeld && !run.jump && sim.grounded()) run.jump = { started: sim.t, flightMs: 0, flown: false }
     run.jumpHeld = jump
@@ -109,7 +141,7 @@ function step(run) {
   run.sent = recorder.events.length
   if (run.sealed) {
     if ((run.linger -= STEP) <= 0) {
-      postMessage({ result: run.score, replay: recorder.replay({ id: 'playground', label: run.pilot === 'drive' ? 'You' : 'Autopilot' }, run.score) })
+      postMessage({ result: run.score, replay: recorder.replay({ id: 'playground', label: run.label }, run.score) })
       sim.dispose()
       active = null
     }
@@ -129,41 +161,51 @@ function step(run) {
   }
 }
 
+// Steps and messages take turns, so a network is never released or swapped while a step awaits it.
+let turn = Promise.resolve()
+const inTurn = (work) => (turn = turn.then(work).catch((error) => postMessage({ error: String(error) })))
+
 let next = 0
 function tick() {
-  if (active) {
+  inTurn(async () => {
+    if (!active) return (next = performance.now())
     next = Math.max(next + 1000 / CONTROL_HZ, performance.now() - 1000 / CONTROL_HZ)
     try {
-      step(active)
+      await step(active)
     } catch (error) {
-      postMessage({ error: String(error) })
       active = null
+      throw error
     }
-  } else next = performance.now()
-  setTimeout(tick, Math.max(0, next - performance.now()))
+  }).then(() => setTimeout(tick, Math.max(0, next - performance.now())))
 }
 
-self.onmessage = async ({ data }) => {
-  try {
-    if (!(await loading)) return
-    if (data.type === 'run' || data.type === 'preview') start(data)
-    else if (data.type === 'test') {
-      let result, error
-      try {
-        result = start(data)
-      } catch (e) {
-        error = String(e)
-      }
-      postMessage({ tested: { id: data.id, result, error } })
+async function handle(data) {
+  if (!(await loading)) return
+  if (data.type === 'run' || data.type === 'preview') await start(data)
+  else if (data.type === 'test') {
+    let result, error
+    try {
+      result = await start(data)
+    } catch (e) {
+      error = String(e)
     }
-    else if (data.type === 'drive') keys = data
-    else if (data.type === 'stop' && active) {
-      active.sim.dispose()
-      active = null
+    postMessage({ tested: { id: data.id, result, error } })
+  } else if (data.type === 'duck') {
+    try {
+      await chooseDuck(data.model)
+      postMessage({ duck: data.model?.name ?? null })
+    } catch (e) {
+      postMessage({ duckError: e instanceof Error ? e.message : String(e) })
     }
-  } catch (error) {
-    postMessage({ error: String(error) })
+  } else if (data.type === 'stop' && active) {
+    active.sim.dispose()
+    active = null
   }
+}
+// The driver's keys apply at once; everything else waits its turn.
+self.onmessage = ({ data }) => {
+  if (data.type === 'drive') keys = data
+  else inTurn(() => handle(data))
 }
 const loading = load().catch((error) => postMessage({ error: String(error) }))
 tick()

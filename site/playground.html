@@ -127,6 +127,50 @@
         content: '✓';
         margin-left: auto;
       }
+      #duckMenu {
+        width: 300px;
+      }
+      #duckMenu .eyebrow {
+        padding: 8px 10px 2px;
+      }
+      #duckMenu button {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0;
+        position: relative;
+        padding: 4px 32px 4px 10px;
+      }
+      #duckMenu button small {
+        font-weight: 500;
+        font-size: 12px;
+        color: var(--quiet);
+      }
+      #duckMenu [aria-checked='true']::after {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        translate: 0 -50%;
+      }
+      #duckMenu form {
+        display: flex;
+        gap: 6px;
+        padding: 6px 4px 2px;
+      }
+      #duckMenu form input {
+        flex: 1;
+        min-width: 0;
+      }
+      #duckMenu form button {
+        align-items: center;
+        padding: 0 12px;
+        background: var(--sun);
+      }
+      #duckName {
+        max-width: 180px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       .menu .danger {
         color: #b03417;
       }
@@ -495,6 +539,12 @@
           <circle cx="15" cy="18" r="1.5" />
         </g>
       </symbol>
+      <symbol id="i-duck" viewBox="0 0 24 24">
+        <path
+          d="M8 10a4 4 0 1 1 7.5 2H19a2 2 0 0 1 2 2c0 3.3-3.6 6-8 6s-8-2.2-8-5.5c0-1.6 1-2.8 2.5-3.3M8 10l-4 1 4 1.5"
+        />
+        <circle cx="10.5" cy="8.5" r="0.8" fill="currentColor" />
+      </symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
     </svg>
     <main class="wrap playground">
@@ -540,6 +590,10 @@
       <section class="stage">
         <div class="view"><canvas aria-label="The course"></canvas></div>
         <div class="row runbar">
+          <button id="duckPick" popovertarget="duckMenu" title="Choose the duck that races">
+            <svg class="i"><use href="#i-duck" /></svg><span id="duckName">Autopilot</span
+            ><svg class="i"><use href="#i-caret" /></svg>
+          </button>
           <button class="gold" id="auto">
             <svg class="i"><use href="#i-play" /></svg>Race duck
           </button>
@@ -615,6 +669,7 @@
       </button>
     </div>
     <div class="menu" id="pieces" popover></div>
+    <div class="menu" id="duckMenu" popover></div>
     <div class="menu" id="setMenu" popover>
       <label
         ><svg class="i"><use href="#i-edit" /></svg
