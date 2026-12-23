@@ -43,3 +43,27 @@ Limits to know about:
 - The skill is blind (body senses only), so it cannot time a jump over a wide gap such as
   Hilltop Leap's. Gaps need a jump skill and a pilot that calls it.
 - On a CPU the trainer runs, slowly; it is enough to test a change (`WHERE=here ENVS=32 ITERS=2`).
+
+# Teach the duck to roll across gaps (GPU)
+
+A second task, `Mjlab-DuckRoll-Backlash-MicroDuck`, starts from Pollen's forward roll and widens
+the gap it crosses: the duck plants its head on the far deck and its legs swing over.
+
+```
+training/train_roll_skill.sh                                    # a Hugging Face Job, billed by Hugging Face
+training/score_roll_checkpoint.sh model_500.pt runs/roll-500    # export to ONNX and score it
+python training/roll_bench.py roll=roll.onnx leap=sim/python/policies/leap-hill.onnx walk
+```
+
+`roll_bench.py` needs `MICRODUCK_RL_DIR` set to the `microduck_rl` checkout.
+
+| File | What it does |
+| --- | --- |
+| `roll_gaps.json`, `gap_set.py` | The gaps, as data: 504 to train on (4 to 24 cm wide) and 160 to test on, at widths and arrivals the trainer never sees. Each row has the gap's width and step, the far deck's length, and how the duck arrives. |
+| `duck_roll_env_cfg.py` | The task. Its docstring explains what is paid and what ends a try. |
+| `dash_run_states.pt` | Recorded moments of a running duck, for the tries that start mid-run. |
+| `setup_roll_task.sh`, `train_roll_skill.sh` | Install the task in a `microduck_rl` checkout and start a run (`WHERE=hf` or `WHERE=here`). |
+| `roll_bench.py`, `score_roll_checkpoint.sh` | Score skills on the test gaps in the game's simulator. |
+
+Before any training, on the 160 test gaps: Pollen's roll crosses 43 (28 of the 32 under 8 cm, none
+from 15 cm up), the walker 17 and the stock leap 13.
