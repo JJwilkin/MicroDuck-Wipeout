@@ -67,3 +67,8 @@ python training/roll_bench.py roll=roll.onnx leap=sim/python/policies/leap-hill.
 
 Before any training, on the 160 test gaps: Pollen's roll crosses 43 (28 of the 32 under 8 cm, none
 from 15 cm up), the walker 17 and the stock leap 13.
+
+The first run (4,096 ducks, stopped at iteration 490) crossed 65 of the 160 at iteration 100 and 66
+at 400, including 4 of 8 at 15.5 cm. It then stayed level: it practised only gaps up to 8 cm,
+because widening needed 60% success and training noise held it near 57%. Widening now starts at
+14 cm and needs 40%.

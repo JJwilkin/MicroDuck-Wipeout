@@ -64,12 +64,12 @@ MIN_RUN_HEIGHT_M = 0.10
 MIDROLL_FRACTION = 0.2
 MIDROLL_PAST_GAP_M = (0.03, 0.18)
 
-#: The stock roll with training noise crosses few gaps wider than this.
-GAP_START_M = 0.08
+#: The first run started at 8 cm and needed 60%: training noise held it near 57%, so it never widened.
+GAP_START_M = 0.14
 GAP_LIMIT_M = 0.24
 FRONTIER_M = 0.04
 CURRICULUM_STEP_M = 0.01
-CURRICULUM_UP = 0.6
+CURRICULUM_UP = 0.4
 CURRICULUM_DOWN = 0.2
 
 STAND_CLEARANCE_M = 0.09
