@@ -5,7 +5,8 @@
 - **Hidden** courses decide points and rank. Their layouts and single results never leave the
   server: only totals per skill do.
 
-A new secret, or a change to how courses are drawn, starts a new season.
+A new secret, or a change to how courses are drawn or to when a fall ends a run, starts a new
+season, so every duck on the board raced under the same rules.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import json
 from dataclasses import dataclass
 
 from duck_rl.course import Course
+from duck_rl.scoring import MAX_DOWN_S, MAX_STILL_S
 from duck_rl.test_set import mixed_courses, test_set
 
 SHOWCASE = 8
@@ -35,8 +37,9 @@ class Season:
 
     @property
     def fingerprint(self) -> str:
-        """Changes whenever any race of the season does. Private: it is derived from the layouts."""
-        races = [c.to_dict() for c in self.showcase]
+        """Changes whenever any race of the season or the fall rule does. Private: it is derived from the layouts."""
+        races = [{"max_still_s": MAX_STILL_S, "max_down_s": MAX_DOWN_S}]
+        races += [c.to_dict() for c in self.showcase]
         races += [[r.skill, r.course.to_dict(), r.seed] for r in self.hidden]
         return hashlib.sha256(json.dumps(races, sort_keys=True).encode()).hexdigest()
 

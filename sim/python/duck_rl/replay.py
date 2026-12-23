@@ -17,8 +17,9 @@ from duck_rl import sim as duck_sim
 from duck_rl.course import (DECK_HALF_WIDTH_M, DECK_TOP_M, FINISH_RUNOUT_M,
                             START_RUNUP_M, Course)
 from duck_rl.jump import attach_policy, hand_over
-from duck_rl.run import PATH_SAMPLE_HZ, Pilot, centerline_pilot, make_sim
-from duck_rl.scoring import score_run, verdict
+from duck_rl.run import (PATH_SAMPLE_HZ, Pilot, centerline_pilot, left_course, make_sim,
+                         path_sample)
+from duck_rl.scoring import crashed, score_run, track_fall, verdict
 
 WATER_Z_M = 0.0
 #: Keep recording this long after the run is decided, so the ending is on film.
@@ -178,6 +179,7 @@ def record_replay(
     path: list[list[float]] = []
     entered = 0
     decided_at: Optional[float] = None
+    fall = None
     splashed = False
     every = duck_sim.CONTROL_HZ // PATH_SAMPLE_HZ
     limit = int(course.time_limit_s * duck_sim.CONTROL_HZ)
@@ -227,19 +229,18 @@ def record_replay(
             events.append({"t": t, "type": "splash", "duck": 0,
                            "pos": [where[0], where[1], WATER_Z_M], "speed": round(speed, 3)})
         if decided_at is None:
-            sample = [round(pose.t, 2), round(pose.x, 4), round(pose.y, 4), round(pose.z, 4),
-                      round(pose.yaw, 3)]
-            if step % every == 0:
+            sample = path_sample(pose)
+            # A crash on the deck is a fall; dropping past its edge or into a gap is only a splash.
+            down = verdict(spec, starts, *sample[1:4])
+            before, fall = fall, track_fall(fall, down, sample)
+            if step % every == 0 or fall != before:
                 path.append(sample)
-            over_deck = abs(pose.y) <= 0.4
-            # Down on the deck is a fall; dropping past its edge or into a gap is only a splash.
-            down = verdict(spec, starts, pose.x, pose.y, pose.z)
+            fell = crashed(fall, sample[0])
             if pose.x >= course.finish_x:
                 events.append({"t": t, "type": "finish", "duck": 0, "pos": where})
-            elif down == "fell":
+            elif fell:
                 events.append({"t": t, "type": "fall", "duck": 0, "pos": where})
-            if (pose.x >= course.finish_x or not over_deck
-                    or verdict(spec, starts, pose.x, 0.0, pose.z) is not None):
+            if pose.x >= course.finish_x or fell or left_course(spec, starts, pose, down):
                 path.append(sample)
                 decided_at = pose.t
             elif step + 1 >= limit:
