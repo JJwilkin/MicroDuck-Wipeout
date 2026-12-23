@@ -1,3 +1,4 @@
+import { launchLink } from './my-runs'
 import { motors } from '../sim/web/skills.js'
 import { $ } from './shared'
 import { arena, arenaReplay } from './arena'
@@ -116,7 +117,7 @@ export function profile(id: string) {
 export function remix(d: Duck, sample: boolean) {
   if (sample || d.house || d.status !== 'scored' || d.drives !== 'skills' || d.senses.includes('camera'))
     return null
-  return 'launch.html#' + encodeURIComponent(JSON.stringify({ duck: d.id }))
+  return launchLink({ duck: d.id })
 }
 
 export function avatar(d: Duck, sample: boolean) {

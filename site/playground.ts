@@ -8,6 +8,7 @@ import type { Replay, World, Frame, Segment } from '../render/types'
 import world from '../worlds/pool-party/world.json'
 import type { LiveDuck } from '../render/island/island'
 import { download, hubDuck, prepareDuck, type DuckMessage } from './duck-files'
+import { launchLink } from './my-runs'
 import { savedDucks } from './arena'
 import coursePilot from '../starter/examples/course-pilot/manifest.json'
 import blindWalker from '../starter/examples/blind-walker/manifest.json'
@@ -1301,8 +1302,7 @@ $('downloadSet').onclick = () => save(setFile(), setSpecs())
 // A new tab, because Hugging Face's sign-in page cannot open inside the frame the Space runs in. The
 // set travels in the URL: the framed page and the new tab do not share storage.
 function openTraining(duck?: string) {
-  const set = { name: current().name, courses: setSpecs(), duck }
-  window.open('launch.html#' + encodeURIComponent(JSON.stringify(set)), '_blank')
+  window.open(launchLink({ name: current().name, courses: setSpecs(), duck }), '_blank')
 }
 $('trainHere').onclick = () => openTraining()
 $('remixHere').onclick = () => openTraining(racer.key.replace('hub:', ''))
