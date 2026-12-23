@@ -56,7 +56,15 @@ export class Policy {
   }
 }
 
-/** Moves a course's sweepers, balls, paddles and turntables, as duck_rl MovingObstacles does. */
+/** Length of one snowball's crossing, from off the left edge to off the right edge (course.py). */
+export const snowballTrack = (seg) => 2 * (0.22 + 0.12 + seg.size)
+/** Where snowball `k` is across the deck at time `t` (+ left), as course.snowball_y. */
+export function snowballY(seg, k, t) {
+  const span = snowballTrack(seg), d = (((seg.rate * t + k * 0.43 * span) % span) + span) % span
+  return span / 2 - d
+}
+
+/** Moves a course's sweepers, balls, paddles, snowballs and turntables, as duck_rl MovingObstacles does. */
 class MovingObstacles {
   constructor(mujoco, model, course) {
     this.parts = []
@@ -67,7 +75,7 @@ class MovingObstacles {
     course.segments.forEach((seg, i) => {
       // Sideways moves follow the segment's own y axis, which a bend may have turned.
       const heading = track.start(i)[2], across = [-Math.sin(heading), Math.cos(heading)]
-      const suffix = { sweeper: () => 'sweeper', turntable: () => 'turntable', pusher: (k) => 'paddle' + k, swing_ball: (k) => 'ball' + k }[seg.type]
+      const suffix = { sweeper: () => 'sweeper', turntable: () => 'turntable', pusher: (k) => 'paddle' + k, swing_ball: (k) => 'ball' + k, snowball: (k) => 'snow' + k }[seg.type]
       if (!suffix) return
       if (seg.type === 'turntable') {
         const joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT.value, `s${i}_turntable_spin`)
@@ -98,6 +106,12 @@ class MovingObstacles {
         const reach = seg.size * (cycle < 0.15 ? cycle / 0.15 : (1 - cycle) / 0.85)
         const side = k % 2 === 0 ? 1 : -1
         pos.set([home[0] - side * reach * across[0], home[1] - side * reach * across[1], home[2]], 3 * mocap)
+      } else if (seg.type === 'snowball') {
+        // Rolls without slipping: it turns about the course's forward axis as it crosses.
+        const span = snowballTrack(seg), y = snowballY(seg, k, t)
+        pos.set([home[0] + y * across[0], home[1] + y * across[1], home[2]], 3 * mocap)
+        const spin = (span / 2 - y) / seg.size / 2
+        quat.set([Math.cos(spin), Math.sin(spin) * Math.cos(heading), Math.sin(spin) * Math.sin(heading), 0], 4 * mocap)
       } else {
         const y = seg.size * Math.sin(2 * Math.PI * seg.rate * t + k * Math.PI * 0.7)
         pos.set([home[0] + y * across[0], home[1] + y * across[1], home[2]], 3 * mocap)

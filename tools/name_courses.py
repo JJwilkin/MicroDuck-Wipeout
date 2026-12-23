@@ -48,7 +48,7 @@ HAND = {
 OBSTACLE = {
     "steps": "Steps", "ramp": "Ramp", "rubble": "Rubble", "slick": "Slick", "bouncy": "Bounce Pad",
     "beam": "Beam", "sweeper": "Sweeper", "swing_ball": "Swing Ball", "turntable": "Turntable",
-    "pusher": "Paddles", "slope": "Slope", "gap": "Gap",
+    "pusher": "Paddles", "slope": "Slope", "gap": "Gap", "snowball": "Snowball",
 }
 #: Words for generated titles, by obstacle type: (adjectives, places).
 WORDS = {
@@ -64,6 +64,7 @@ WORDS = {
     "pusher": (["Punchy", "Shoving", "Paddle"], ["Push", "Shove", "Paddles"]),
     "slope": (["Hilltop", "Uphill", "Downhill"], ["Hill", "Slope", "Slide"]),
     "gap": (["Cliffside", "Leaping", "Gappy"], ["Gap", "Leap", "Chasm"]),
+    "snowball": (["Rolling", "Snowy", "Tumbling"], ["Snowball", "Roll", "Avalanche"]),
 }
 
 

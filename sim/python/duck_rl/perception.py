@@ -17,6 +17,7 @@ from duck_rl.course import (
     DECK_TOP_M,
     Course,
     Segment,
+    snowball_y,
     sweeper_arm_length,
 )
 
@@ -55,6 +56,8 @@ class Hazard:
             reach = sweeper_arm_length() + DUCK_RADIUS_M
         elif self.kind == "swing_ball":
             reach = 0.07 + DUCK_RADIUS_M
+        elif self.kind == "snowball":
+            reach = self.seg.size + DUCK_RADIUS_M
         else:
             reach = 0.05 + DUCK_RADIUS_M
         return self.x - reach - 0.05, self.x + reach + 0.05
@@ -73,6 +76,8 @@ class Hazard:
             return False
         if self.kind == "swing_ball":
             return math.hypot(x - self.x, y - ball_y(self.seg, self.k, t)) < 0.07 + r
+        if self.kind == "snowball":
+            return math.hypot(x - self.x, y - snowball_y(self.seg, self.k, t)) < self.seg.size + r
         paddle_y = self.side * (DECK_HALF_WIDTH_M + 0.03 - pusher_reach(self.seg, self.k, t))
         return abs(x - self.x) < 0.05 + r and abs(y - paddle_y) < 0.02 + r
 
@@ -87,6 +92,8 @@ class Hazard:
             vy = 2 * math.pi * self.seg.rate * self.seg.size * math.cos(
                 2 * math.pi * self.seg.rate * t + self.k * math.pi * 0.7)
             return [dx, y - duck_y, vy, 0.0, 0.0]
+        if self.kind == "snowball":
+            return [dx, snowball_y(self.seg, self.k, t) - duck_y, -self.seg.rate, 0.0, 0.0]
         reach = pusher_reach(self.seg, self.k, t)
         cycle = (self.seg.rate * t + self.k * 0.37) % 1.0
         return [dx, self.side * (DECK_HALF_WIDTH_M - reach) - duck_y, reach, cycle, float(self.side)]
@@ -107,6 +114,10 @@ class Perception:
                 for k in range(seg.count):
                     self.hazards.append(Hazard(
                         "swing_ball", seg, k, x0 + seg.length * (k + 1) / (seg.count + 1)))
+            elif seg.type == "snowball":
+                for k in range(seg.count):
+                    self.hazards.append(Hazard(
+                        "snowball", seg, k, x0 + seg.length * (k + 1) / (seg.count + 1)))
             elif seg.type == "pusher":
                 for k in range(seg.count):
                     self.hazards.append(Hazard(
@@ -133,7 +144,7 @@ class Perception:
         """Deck half-width and obstacle type code at 0.1, 0.25 and 0.4 m ahead."""
         codes = {"flat": 0, "steps": 1, "ramp": 2, "rubble": 3, "slick": 4, "bouncy": 5,
                  "beam": 6, "sweeper": 7, "swing_ball": 8, "turntable": 9, "pusher": 10,
-                 "slope": 11, "gap": 12}
+                 "slope": 11, "gap": 12, "snowball": 13}
         out: list[float] = []
         for d in (0.1, 0.25, 0.4):
             seg = self.segment_at(x + d)

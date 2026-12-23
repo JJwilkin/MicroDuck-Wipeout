@@ -167,6 +167,11 @@ export function courseXml(course) {
         bodies.push(
           `<body name="${p}_ball${k}" mocap="true" pos="${f(x + (seg.length * (k + 1)) / (count + 1), 4)} 0 ${f(top + 0.13, 4)}">` +
           `<geom type="sphere" size="0.07" rgba="0.9 0.15 0.15 1" contype="1" conaffinity="1"/></body>`)
+    } else if (seg.type === 'snowball') {
+      for (let k = 0; k < count; k++)
+        bodies.push(
+          `<body name="${p}_snow${k}" mocap="true" pos="${f(x + (seg.length * (k + 1)) / (count + 1), 4)} 0 ${f(top + seg.size, 4)}">` +
+          `<geom type="sphere" size="${f(seg.size, 4)}" rgba="0.97 0.97 1 1" contype="1" conaffinity="1"/></body>`)
     }
     place(geoms, bodies, mark, track, i, x)
   })

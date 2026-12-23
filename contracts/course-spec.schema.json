@@ -101,7 +101,8 @@
               "pusher",
               "slope",
               "gap",
-              "bend"
+              "bend",
+              "snowball"
             ]
           },
           "length": {

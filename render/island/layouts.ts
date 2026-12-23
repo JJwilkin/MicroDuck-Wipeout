@@ -101,6 +101,20 @@ const paddles = (r: Rng, count: number, low: number, high: number): Piece => ({
   count,
   rate: r.between(0.4, 0.65, 2),
 })
+/** `count` snowballs, spaced along the piece, that roll across the deck from the left. */
+const snowballs = (
+  r: Rng,
+  count: number,
+  low: number,
+  high: number,
+  length = r.between(0.5, 0.75, 2),
+): Piece => ({
+  type: 'snowball',
+  length,
+  size: r.between(0.045, 0.07),
+  count,
+  rate: r.between(low, high, 2),
+})
 const gap = (r: Rng, low: number, high: number): Piece => ({
   type: 'gap',
   length: r.between(low, high, 2),
@@ -231,31 +245,44 @@ const LEVELS: Record<string, Level> = {
       ]
     },
   },
+  // Base Camp: easy climbs, then one run of snowballs rolling across.
   'peak-base-camp': {
     swing: 45,
-    pieces: (r, rise) => climbs(r, rise, r.whole(0, 1) ? [r.between(0.6, 0.8, 2), 0.7] : [0.5, 0.5, 0.5]),
+    pieces: (r, rise) => {
+      const hills = climbs(r, rise, r.whole(0, 1) ? [r.between(0.6, 0.8, 2), 0.7] : [0.5, 0.5, 0.5])
+      return [...hills.slice(0, -1), snowballs(r, r.whole(1, 2), 0.22, 0.32), hills[hills.length - 1]]
+    },
   },
+  // Mogul Meadow: moguls, with a swinging ball or a snowball run among them.
   'peak-mogul-meadow': {
     swing: 45,
     pieces: (r, rise) =>
       r.shuffle([
         ...climbs(r, rise, [0.55, 0.55]),
         ...several(r.whole(2, 3), () => rubble(r, r.pick([0.4, 0.5]), 0.006, 0.012)),
+        r.whole(0, 1) ? balls(r, 1, 0.2, 0.28) : snowballs(r, r.whole(1, 2), 0.24, 0.34),
       ]),
   },
+  // Snow Stairs: two or three staircases, up to three steps of up to 2 cm, and a paddle.
   'peak-snow-stairs': {
     swing: 45,
     pieces: (r, rise) =>
       r.shuffle([
         ...climbs(r, rise, [0.6]),
-        ...several(2, () => steps(r, r.between(0.45, 0.6, 2), 0.009, 0.014)),
+        ...several(r.whole(2, 3), () => steps(r, r.between(0.5, 0.7, 2), 0.011, 0.02)),
         slick(r, 0.28, 0.36),
+        paddles(r, r.whole(1, 2), 0.1, 0.15),
       ]),
   },
+  // Ice Shelf: ice sheets, and a run of snowballs between them.
   'peak-ice-shelf': {
     swing: 45,
     pieces: (r, rise) =>
-      r.shuffle([...climbs(r, rise, [0.6]), ...several(r.whole(2, 3), () => slick(r, 0.24, 0.34))]),
+      r.shuffle([
+        ...climbs(r, rise, [0.6]),
+        ...several(r.whole(2, 3), () => slick(r, 0.24, 0.34)),
+        snowballs(r, 1, 0.22, 0.3),
+      ]),
   },
   // Ridge Walk: two or three narrow ridges, under cables that follow the course.
   'peak-ridge-walk': {
@@ -270,6 +297,7 @@ const LEVELS: Record<string, Level> = {
         grade = r.between(0.06, 0.1)
       return [
         ...climbs(r, rise + slide * grade, [r.between(0.75, 0.9, 2)]),
+        r.whole(0, 1) ? steps(r, r.between(0.5, 0.65, 2), 0.011, 0.018) : snowballs(r, 2, 0.24, 0.34),
         ice(slide, -grade, r.between(0.12, 0.2, 2)),
       ]
     },
@@ -278,10 +306,16 @@ const LEVELS: Record<string, Level> = {
     swing: 45,
     pieces: (r, rise) => {
       const [first, last] = climbs(r, rise, [0.55, 0.45])
-      return [first, ...several(r.whole(1, 3), () => gap(r, 0.04, 0.07)), last]
+      return [
+        first,
+        paddles(r, r.whole(1, 2), 0.1, 0.15),
+        ...several(r.whole(1, 3), () => gap(r, 0.04, 0.07)),
+        last,
+      ]
     },
   },
-  // Summit Run: the mountain's whole menu in a new order, with the ice slide always last.
+  // Summit Run: the mountain's whole menu in a new order, snowballs included, with the ice slide
+  // always last.
   'peak-summit-run': {
     swing: 45,
     pieces: (r, rise) => {
@@ -292,6 +326,7 @@ const LEVELS: Record<string, Level> = {
         slick(r, 0.36, 0.44),
         beam(r, 0.09, 0.12),
         gap(r, 0.04, 0.07),
+        snowballs(r, 1, 0.24, 0.32, 0.4),
         ...climbs(r, rise + slide * grade, [0.7, 0.7, 0.7]),
       ]
       return [...r.shuffle(menu), ice(slide, -grade, r.between(0.08, 0.14, 2))]
@@ -435,6 +470,7 @@ export function waiting(recorded: Replay, course: Course): Replay {
     for (let k = 0; k < count; k++) {
       const x = start + (length * (k + 1)) / (count + 1)
       if (type === 'swing_ball') add('ball' + k, x, 0, base + top + 0.13)
+      if (type === 'snowball') add('snow' + k, x, 0, base + top + size)
       if (type === 'pusher') add('paddle' + k, x, (k % 2 ? -1 : 1) * (half + 0.03), base + top + 0.07)
     }
     start += length
