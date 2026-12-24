@@ -40,10 +40,13 @@ from duck_rl.track import Track
 
 SegmentType = Literal[
     "flat", "steps", "ramp", "rubble", "slick", "bouncy", "beam",
-    "sweeper", "swing_ball", "turntable", "pusher", "slope", "gap", "bend",
+    "sweeper", "swing_ball", "turntable", "pusher", "slope", "gap", "bend", "snowball",
 ]
 STATIC_TYPES = ("steps", "ramp", "rubble", "slick", "bouncy", "beam")
 MOVING_TYPES = ("sweeper", "swing_ball", "turntable", "pusher")
+#: Moving parts outside the generated courses and the test set (adding them there would change
+#: every drawn course, and with it the race server's season). Snow Peak layouts use them.
+WORLD_MOVING_TYPES = ("snowball",)
 
 DECK_TOP_M = 0.03
 DECK_HALF_WIDTH_M = 0.22
@@ -61,12 +64,13 @@ class Segment:
     length: float
     #: Step rise, ramp rise/run, rubble height, friction, softness, beam
     #: half-width, sweeper/turntable rad/s, swing amplitude in metres, slope
-    #: signed grade (rise/run), gap landing height change in metres, or bend turn in
-    #: degrees (positive to the left).
+    #: signed grade (rise/run), gap landing height change in metres, bend turn in
+    #: degrees (positive to the left), or snowball radius in metres.
     size: float = 0.0
-    #: Steps: steps up (then down). Swing ball: balls. Bouncy: pads.
+    #: Steps: steps up (then down). Swing ball, snowball: balls. Bouncy: pads.
     count: int = 0
-    #: Swing ball: cycles per second. Slick: sideways grade (the left edge is higher).
+    #: Swing ball: cycles per second. Snowball: rolling speed in m/s.
+    #: Slick: sideways grade (the left edge is higher).
     #: Bend: grade while turning (rise/run along the centreline). Others: phase offset in radians.
     rate: float = 0.0
     #: Optional surface of the segment's walkable geoms, e.g. ``{"friction": 0.05}``.
@@ -122,6 +126,21 @@ class Course:
             time_limit_s=data.get("time_limit_s", 60.0),
             world=data.get("world"),
         )
+
+
+#: Snowballs roll across the deck from left to right and start again this far off each edge.
+SNOWBALL_CLEARANCE_M = 0.12
+
+
+def snowball_track(seg: Segment) -> float:
+    """Length of one snowball's crossing, from off the left edge to off the right edge."""
+    return 2 * (DECK_HALF_WIDTH_M + SNOWBALL_CLEARANCE_M + seg.size)
+
+
+def snowball_y(seg: Segment, k: int, t: float) -> float:
+    """Where snowball ``k`` is across the deck at time ``t`` (+ left). It rolls left to right."""
+    span = snowball_track(seg)
+    return span / 2 - (seg.rate * t + k * 0.43 * span) % span
 
 
 def sweeper_arm_length() -> float:
@@ -509,6 +528,13 @@ def course_xml(course: Course) -> tuple[list[str], list[str]]:
                     f'<body name="{p}_ball{k}" mocap="true" pos="{bx:.4f} 0 {top + 0.13:.4f}">'
                     f'<geom type="sphere" size="0.07" rgba="0.9 0.15 0.15 1" contype="1" conaffinity="1"/>'
                     f'</body>')
+        elif seg.type == "snowball":
+            for k in range(seg.count):
+                bx = x + seg.length * (k + 1) / (seg.count + 1)
+                bodies.append(
+                    f'<body name="{p}_snow{k}" mocap="true" pos="{bx:.4f} 0 {top + seg.size:.4f}">'
+                    f'<geom type="sphere" size="{seg.size:.4f}" rgba="0.97 0.97 1 1" contype="1" conaffinity="1"/>'
+                    f'</body>')
         _place(geoms, bodies, mark, track, i, x)
     for i, (seg, x, e) in enumerate(zip(course.segments, course.segment_starts(), bases)):
         if seg.type != "pusher":
@@ -640,12 +666,12 @@ class MovingObstacles:
         #: (segment, qpos address, dof address) of each turntable's hinge.
         self.spinners: list[tuple[Segment, int, int]] = []
         for i, seg in enumerate(course.segments):
-            if seg.type not in MOVING_TYPES:
+            if seg.type not in MOVING_TYPES + WORLD_MOVING_TYPES:
                 continue
             k = 0
             while True:
-                suffix = {"sweeper": "sweeper", "turntable": "turntable",
-                          "pusher": f"paddle{k}"}.get(seg.type, f"ball{k}")
+                suffix = {"sweeper": "sweeper", "turntable": "turntable", "pusher": f"paddle{k}",
+                          "snowball": f"snow{k}"}.get(seg.type, f"ball{k}")
                 body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, f"s{i}_{suffix}")
                 if body < 0:
                     break
@@ -656,7 +682,7 @@ class MovingObstacles:
                 mocap = int(model.body_mocapid[body])
                 self.parts.append((seg.type, seg, k, mocap, model.body_pos[body].copy(),
                                    track.start(i)[2]))
-                if seg.type not in ("swing_ball", "pusher"):
+                if seg.type not in ("swing_ball", "pusher", "snowball"):
                     break
                 k += 1
 
@@ -676,6 +702,13 @@ class MovingObstacles:
                 reach = seg.size * (cycle / 0.15 if cycle < 0.15 else (1 - cycle) / 0.85)
                 side = 1 if k % 2 == 0 else -1
                 data.mocap_pos[mocap] = home - side * reach * across
+            elif kind == "snowball":
+                # Rolls without slipping: it turns about the course's forward axis as it crosses.
+                y = snowball_y(seg, k, t)
+                data.mocap_pos[mocap] = home + y * across
+                spin = (snowball_track(seg) / 2 - y) / seg.size / 2
+                data.mocap_quat[mocap] = [math.cos(spin), math.sin(spin) * math.cos(heading),
+                                          math.sin(spin) * math.sin(heading), 0.0]
             else:
                 phase = k * math.pi * 0.7
                 y = seg.size * math.sin(2 * math.pi * seg.rate * t + phase)

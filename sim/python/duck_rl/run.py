@@ -13,7 +13,7 @@ import numpy as np
 
 from duck_rl import sim as duck_sim
 from duck_rl.course import DECK_TOP_M, Course, MovingObstacles, build_scene_xml
-from duck_rl.scoring import score_run, segment_starts, verdict
+from duck_rl.scoring import crashed, score_run, segment_starts, track_fall, verdict
 from duck_rl.track import Track
 
 ROBOT_DIR = duck_sim.POLLEN_RL_DIR / "src/mjlab_microduck/robot/microduck"
@@ -74,6 +74,17 @@ def make_sim(course: Course, seed: int = 0, skates: bool = False) -> duck_sim.Du
     return sim
 
 
+def path_sample(pose: duck_sim.Pose) -> list[float]:
+    """One path row for ``score_run``. Decide a run on this, so the scorer sees the same values."""
+    return [round(pose.t, 2), round(pose.x, 4), round(pose.y, 4), round(pose.z, 4), round(pose.yaw, 3)]
+
+
+def left_course(course: dict, starts: list[float], pose: duck_sim.Pose, down: Optional[str]) -> bool:
+    """Whether a duck with this ``verdict`` is off the deck for good, not just leaning past its edge."""
+    return abs(pose.y) > 0.4 or (
+        down == "splashed" and verdict(course, starts, pose.x, 0.0, pose.z) is not None)
+
+
 def run_course(
     course: Course,
     pilot: Optional[Pilot] = None,
@@ -82,7 +93,7 @@ def run_course(
     residual: Optional[duck_sim.Residual] = None,
     recorder=None,
 ) -> CourseRun:
-    """Run until the duck finishes, falls or runs out of time.
+    """Run until the duck finishes, splashes, crashes or runs out of time.
 
     ``recorder`` (a ``render.ChaseRecorder``) captures a frame every ``recorder.capture_every`` control steps.
     """
@@ -93,17 +104,20 @@ def run_course(
     path: list[list[float]] = []
     every = duck_sim.CONTROL_HZ // PATH_SAMPLE_HZ
     steps = int(course.time_limit_s * duck_sim.CONTROL_HZ)
+    fall = None
     for i in range(steps):
         sim.set_command(*pilot(sim, course))
         sim.step(residual)
         pose = sim.pose()
         if recorder is not None and i % recorder.capture_every == 0:
             recorder.capture(sim.data, (pose.x, pose.y, pose.z))
-        if i % every == 0:
-            path.append([round(pose.t, 2), round(pose.x, 4), round(pose.y, 4),
-                         round(pose.z, 4), round(pose.yaw, 3)])
-        down = verdict(course_dict, starts, pose.x, 0.0, pose.z) is not None
-        if pose.x >= course.finish_x or down or abs(pose.y) > 0.4:
+        sample = path_sample(pose)
+        down = verdict(course_dict, starts, *sample[1:4])
+        before, fall = fall, track_fall(fall, down, sample)
+        if i % every == 0 or fall != before:
+            path.append(sample)
+        if (pose.x >= course.finish_x or left_course(course_dict, starts, pose, down)
+                or crashed(fall, sample[0])):
             if recorder is not None:
                 # Keep filming a second so the fall or the splash is in the clip.
                 for _ in range(duck_sim.CONTROL_HZ):
@@ -111,7 +125,6 @@ def run_course(
                     if _ % recorder.capture_every == 0:
                         p = sim.pose()
                         recorder.capture(sim.data, (p.x, p.y, p.z))
-            path.append([round(pose.t, 2), round(pose.x, 4), round(pose.y, 4),
-                         round(pose.z, 4), round(pose.yaw, 3)])
+            path.append(sample)
             break
     return CourseRun(course_dict, path, score_run(course_dict, path))

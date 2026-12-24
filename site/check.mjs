@@ -442,6 +442,7 @@ try {
       return json({ id: 'job1', status: { stage: hf.stage } })
     }
     if (pathname === '/api/models') return json([{ id: 'maker/skater' }])
+    if (pathname === '/api/datasets') return json([{ id: 'tinkerer/wipeout-site-training' }])
     if (pathname.startsWith('/api/models/')) return json({ sha: 'a'.repeat(40) })
     if (pathname === `/maker/skater/resolve/${'a'.repeat(40)}/manifest.json`)
       return json({
@@ -515,6 +516,20 @@ try {
       },
     ],
   )
+  // Inside Hugging Face's frame the site cannot see the other tab's storage, so Training finds the
+  // visitor's runs by the key the Playground's link carried. (Dropping the shortcut stands in for that.)
+  await launch.evaluate(() => localStorage.removeItem('training-hub'))
+  await launch.goto(url + 'training.html')
+  await launch.locator('#name', { hasText: 'Skater Remix' }).waitFor()
+  // A job that is cut off never writes its last status; its owner's next visit does.
+  hf.stage = 'ERROR'
+  await launch.reload()
+  await launch.locator('#runState[data-state=failed]').waitFor()
+  assert.deepEqual(listed(), [
+    [remixId, 'failed', 'job1'],
+    [runId, 'stopped', 'job1'],
+  ])
+  await launch.evaluate(() => localStorage.clear())
   await launch.close()
   await context.unroute('https://huggingface.co/**')
   // The Training page opens on the bundled sample run: a chart per course, and a checkpoint's replay.

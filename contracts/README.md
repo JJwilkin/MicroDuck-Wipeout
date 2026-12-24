@@ -50,6 +50,7 @@ Each segment has `type`, `length`, and three numbers whose meaning depends on th
 | `pusher` | `count` paddles on alternating sides punch across the deck | reach (m) | paddles | cycles per second |
 | `slope` | The deck climbs (or drops) at a steady grade; later segments start at the new height | signed grade (rise over run) | unused | unused |
 | `gap` | Open water across the full width: no deck at all | signed landing height change (m) | unused | unused |
+| `snowball` | `count` snowballs roll across the deck from left (+y) to right, spaced along the segment, each starting off the deck and wrapping round once it has rolled off the other side | snowball radius (m) | snowballs | rolling speed (m/s) |
 | `bend` | The deck turns along a circular arc; `length` is the arc length on the centre line, and every later segment follows the new heading | turn (degrees, positive is to the left) | unused | grade while turning (rise over run, signed) |
 
 ### Height
@@ -72,9 +73,12 @@ end's height; a `gap` has nothing under it, so a duck that drops in lands in the
   edges (inner face 0.208 m from the centre line), on `flat`, `slope`, `slick` and `bend`
   segments. They follow a slope's grade and a bend's curve.
 
-A duck is down (`fell`) when its trunk is less than 0.07 m above the surface under it, and
-in the water (`splashed`) when it is off the deck edge, below `top_z`, or over a gap and
-below the gap's lower lip.
+A duck is down when its trunk is less than 0.07 m above the surface under it. Being down does
+not end a run: the duck may roll, or get up and carry on, and can finish that way. The run
+ends as `fell` once the duck lies still (trunk within 3 cm of one spot) for more than 2 s, or
+is not back on its feet (up for 0.5 s) 5 s after going down. It is in the water
+(`splashed`), which ends the run at once, when it is off the deck edge, below `top_z`, or
+over a gap and below the gap's lower lip.
 
 ### Bends
 
@@ -154,7 +158,7 @@ Event types:
 | `jump` | Both feet leave the deck | `pos` |
 | `land` | A foot touches down after a jump | `pos`, `speed` |
 | `hit` | An obstacle strikes the duck | `body`, `pos`, `speed` |
-| `fall` | The trunk drops to within 7 cm of the deck while still on it: the duck is down | `pos` |
+| `fall` | The run ends because the duck crashed: it lay still on the deck, or did not get back up in time. A tumble it recovers from has no event | `pos` |
 | `splash` | The trunk reaches the water surface | `pos`, `speed` |
 | `finish` | The trunk crosses `finish_x` | `pos` |
 | `timeout` | The time limit ran out | |

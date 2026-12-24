@@ -111,7 +111,7 @@ async function chooseBase(): Promise<Base | null> {
   }
 }
 
-async function press(set: Plan) {
+async function press(set: Plan, browser?: string) {
   sessionStorage.setItem(FORM, JSON.stringify(fields.map((f) => f.value)))
   if (framed) {
     window.open(location.pathname + '#' + sessionStorage.getItem(SET), '_blank')
@@ -134,6 +134,7 @@ async function press(set: Plan) {
     flavor: hardware.value,
     minutes: +minutes.value,
     base,
+    browser,
   })
   location.href = 'training.html?' + new URLSearchParams({ hub: datasetOf(s.user), run: id })
 }
@@ -180,7 +181,7 @@ try {
     e.preventDefault()
     start.disabled = true
     try {
-      await press(set)
+      await press(set, typeof link.browser === 'string' ? link.browser.slice(0, 40) : undefined)
     } catch (error) {
       status.textContent = explain(error)
       fill()

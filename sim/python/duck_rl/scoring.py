@@ -10,6 +10,15 @@ DECK_TOP_M = 0.03
 DECK_HALF_WIDTH_M = 0.22
 #: A trunk this close to the surface under it means the duck is down.
 FALL_CLEARANCE_M = 0.07
+#: A fall does not end the run by itself: the duck may roll, or get up and carry on. It has
+#: crashed once it lies still for MAX_STILL_S, or is not back on its feet after MAX_DOWN_S.
+MAX_STILL_S = 2.0
+MAX_DOWN_S = 5.0
+#: Lying still means the trunk stays within this of one spot. A duck struggling to get up
+#: moves further than this about every second.
+STILL_RADIUS_M = 0.03
+#: Back on its feet means up for this long. A tumbling duck bobs up for a moment.
+STAND_S = 0.5
 
 
 def segment_bases(course):
@@ -60,6 +69,9 @@ def surface_under(course, x, y=0.0):
 def verdict(course, starts, x, y, z):
     """``splashed``, ``fell`` or None for a trunk at ``(x, y, z)``.
 
+    A splash ends the run. ``fell`` means down on the deck, which ends it only once the
+    duck has ``crashed``.
+
     Over a gap there is no surface to fall onto: a trunk below the lip is in the water.
     """
     surface, gap = _surface(course, starts, x, y)
@@ -68,6 +80,37 @@ def verdict(course, starts, x, y, z):
     if not gap and z < surface + FALL_CLEARANCE_M:
         return "fell"
     return None
+
+
+def track_fall(fall, down, sample):
+    """The fall the duck is in after ``sample``, or None while it is on its feet.
+
+    ``down`` is the sample's ``verdict`` and ``fall`` the previous sample's answer: when the
+    duck went down, when it last came up (None while it is down), and since when it has been
+    still and where. The answer only changes at a sample that matters, so a path that holds
+    those samples replays to the same fall. A trunk past the deck's edge (``splashed``)
+    changes nothing: the duck may only be leaning.
+    """
+    if down == "splashed":
+        return fall
+    t, x, y, z = sample[0], sample[1], sample[2], sample[3]
+    if fall is None:
+        return None if down is None else (t, None, t, x, y, z)
+    began, up, still, sx, sy, sz = fall
+    if down is not None:
+        up = None
+    elif up is None:
+        up = t
+    elif t - up >= STAND_S:
+        return None
+    if (x - sx) ** 2 + (y - sy) ** 2 + (z - sz) ** 2 > STILL_RADIUS_M ** 2:
+        still, sx, sy, sz = t, x, y, z
+    return (began, up, still, sx, sy, sz)
+
+
+def crashed(fall, t):
+    """Whether a duck in this ``track_fall`` state at ``t`` is out of the race."""
+    return fall is not None and fall[1] is None and (t - fall[0] > MAX_DOWN_S or t - fall[2] > MAX_STILL_S)
 
 
 def segment_starts(course):
@@ -94,7 +137,8 @@ def _deck_half_width(course, starts, x):
 def score_run(course, path):
     """Outcome and metrics for a run.
 
-    ``outcome`` is one of: finished, splashed, fell, timed_out.
+    ``outcome`` is one of: finished, splashed, fell, timed_out. ``path`` must hold every
+    sample at which ``track_fall`` changed, or the duck's time on the deck is misjudged.
     """
     finish_x = course["finish_x"]
     starts = segment_starts(course)
@@ -103,6 +147,7 @@ def score_run(course, path):
     finish_time = None
     outcome = "timed_out"
     end_t = 0.0
+    fall = None
     for sample in path:
         t, px, py, pz = sample[0], sample[1], sample[2], sample[3]
         end_t = t
@@ -113,7 +158,8 @@ def score_run(course, path):
             outcome = "finished"
             break
         down = verdict(course, starts, px, py, pz)
-        if down is not None:
+        fall = track_fall(fall, down, sample)
+        if down == "splashed" or crashed(fall, t):
             outcome = down
             break
 

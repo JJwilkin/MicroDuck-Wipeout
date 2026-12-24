@@ -8,6 +8,7 @@ import type { Replay, World, Frame, Segment } from '../render/types'
 import world from '../worlds/pool-party/world.json'
 import type { LiveDuck } from '../render/island/island'
 import { download, hubDuck, prepareDuck, type DuckMessage } from './duck-files'
+import { launchLink } from './my-runs'
 import { savedDucks } from './arena'
 import coursePilot from '../starter/examples/course-pilot/manifest.json'
 import blindWalker from '../starter/examples/blind-walker/manifest.json'
@@ -206,6 +207,18 @@ const PIECES: Record<Segment['type'], Piece> = {
       { key: 'rate', label: 'Punches per s', min: 0.1, max: 1.2, step: 0.05 },
     ],
   },
+  snowball: {
+    label: 'Snowballs',
+    color: '#dfe9f5',
+    about: 'snowballs roll across the deck from left to right',
+    start: { type: 'snowball', length: 0.6, size: 0.06, count: 2, rate: 0.28 },
+    fields: [
+      length(0.3, 1.2),
+      { key: 'size', label: 'Radius (m)', min: 0.03, max: 0.1, step: 0.005 },
+      { key: 'count', label: 'Snowballs', min: 1, max: 4, step: 1 },
+      { key: 'rate', label: 'Speed (m/s)', min: 0.1, max: 0.6, step: 0.01 },
+    ],
+  },
   slope: {
     label: 'Hill',
     color: '#e2553f',
@@ -394,6 +407,15 @@ const RANDOM: Record<string, (d: number) => Segment[]> = {
       size: round(jitter(0.1 + 0.07 * (d - 1) + 0.02)),
       count: Math.min(d, 3),
       rate: round(jitter(0.3 + 0.1 * d)),
+    },
+  ],
+  snowball: (d) => [
+    {
+      type: 'snowball',
+      length: 0.6,
+      size: round(jitter(0.045 + 0.01 * d), 3),
+      count: Math.min(d, 3),
+      rate: round(jitter(0.18 + 0.06 * d)),
     },
   ],
   turntable: (d) => [
@@ -1280,8 +1302,7 @@ $('downloadSet').onclick = () => save(setFile(), setSpecs())
 // A new tab, because Hugging Face's sign-in page cannot open inside the frame the Space runs in. The
 // set travels in the URL: the framed page and the new tab do not share storage.
 function openTraining(duck?: string) {
-  const set = { name: current().name, courses: setSpecs(), duck }
-  window.open('launch.html#' + encodeURIComponent(JSON.stringify(set)), '_blank')
+  window.open(launchLink({ name: current().name, courses: setSpecs(), duck }), '_blank')
 }
 $('trainHere').onclick = () => openTraining()
 $('remixHere').onclick = () => openTraining(racer.key.replace('hub:', ''))

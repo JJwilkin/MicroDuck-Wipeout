@@ -13,6 +13,7 @@ import {
   runJob,
 } from '@huggingface/hub'
 import { download, modelRoot } from './duck-files'
+import { DATASET, rememberRuns } from './my-runs'
 
 export type Course = {
   name: string
@@ -31,8 +32,7 @@ export type Hardware = {
 
 const KEY = 'hf-session'
 // The sign-in may only touch repos it created itself, so runs started here get their own dataset
-// instead of the one the command-line trainer writes to.
-const DATASET = 'wipeout-site-training'
+// (DATASET) instead of the one the command-line trainer writes to.
 const TAG = 'microduck-wipeout'
 const REPO = 'https://github.com/JJwilkin/MicroDuck-Wipeout'
 const REF = import.meta.env.VITE_WIPEOUT_REF ?? 'main'
@@ -201,6 +201,8 @@ export async function startTraining(
     flavor: string
     minutes: number
     base: Base | null
+    /** The key of the browser that opened the launch page; see my-runs.ts. */
+    browser?: string
   },
 ) {
   const dataset = datasetOf(s.user)
@@ -213,6 +215,7 @@ export async function startTraining(
   } catch (error) {
     if (!(error instanceof HubApiError && error.statusCode === 409)) throw error // 409: already there
   }
+  await endDeadRuns(s).catch(() => {}) // tidying must not keep a new run from starting
   const started = now()
   const id = slug(plan.name) + '-' + started.replace(/[-:Z]/g, '').replace('T', '-')
   const run: RunFile = {
@@ -248,7 +251,11 @@ export async function startTraining(
     checkpoints: 0,
     best: null,
   }
+  const browsers = (await readJson<string[]>(s.user, 'browsers.json')) ?? []
   await saveRun(s, run, 'Start ' + id, {
+    ...(plan.browser && {
+      'browsers.json': [plan.browser, ...browsers.filter((b) => b !== plan.browser)].slice(0, 20),
+    }),
     [id + '/courses.json']: plan.courses,
     [id + '/progress.jsonl']: '',
     ['sets/' + slug(plan.set) + '.courses.json']: plan.courses,
@@ -288,13 +295,33 @@ export async function startTraining(
     flavor: plan.flavor,
   }
   await saveRun(s, run, 'Job for ' + id)
+  rememberRuns(dataset)
   return id
 }
 
-/** Whether a run's job is still going, which `run.json` cannot say once a job is cut off. */
-export async function jobIsLive(s: Session, jobId: string) {
-  const job = await getJob({ namespace: s.user, jobId, accessToken: s.token })
-  return ['RUNNING', 'SCHEDULING', 'UPDATING'].includes(job.status.stage as string)
+const isLive = (run: { status: string }) => run.status === 'queued' || run.status === 'running'
+
+/**
+ * Marks a run as over when its job is, and says whether it did. A job that is cut off, at its time
+ * limit or for running out of memory, never writes its own last status.
+ */
+export async function endIfDead(s: Session, id: string) {
+  const { job } = (await readJson<RunFile>(s.user, id + '/run.json')) ?? {}
+  if (!job) return false
+  const { status } = await getJob({ namespace: s.user, jobId: job.id, accessToken: s.token })
+  const stage = status.stage as string
+  if (['RUNNING', 'SCHEDULING', 'UPDATING'].includes(stage)) return false
+  // Read after the job ended, so this is the last thing it wrote.
+  const run = await readJson<RunFile>(s.user, id + '/run.json')
+  if (!run || !isLive(run)) return false
+  run.status = stage === 'ERROR' ? 'failed' : 'stopped'
+  await saveRun(s, run, 'End ' + id)
+  return true
+}
+
+async function endDeadRuns(s: Session) {
+  const index = await readJson<{ runs: { id: string; status: string }[] }>(s.user, 'index.json')
+  for (const run of index?.runs.filter(isLive) ?? []) await endIfDead(s, run.id)
 }
 
 /** Cancels a run's job and marks the run stopped. Its checkpoints stay in the dataset. */

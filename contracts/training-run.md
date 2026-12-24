@@ -66,7 +66,12 @@ The index entry plus:
 A run started on the site (`site/hub.ts`) is written by the browser before its job exists: `status`
 is `queued`, `host` and `pid` are null, `progress.jsonl` is empty, and `config` holds only the
 settings that differ from the trainer's defaults. The job then opens it with `--resume`. Its course
-set is also kept at `sets/<set>.courses.json` in the dataset root.
+set is also kept at `sets/<set>.courses.json` in the dataset root. `browsers.json`, a list of random
+keys, lets the browser that started a run find this dataset again (`site/my-runs.ts`).
+
+A job that is cut off cannot write its last status. The site writes `failed` or `stopped` for it the
+next time its owner, signed in, opens the run or starts another. Until then the Training page shows a
+run that has not reported for 45 minutes as "no reports".
 
 `config.from_duck` is the duck a run was trained on top of (`--from-duck`, or "Remix" on the site),
 pinned as `owner/name@commit`. The run has that duck's senses, gear and skills.
