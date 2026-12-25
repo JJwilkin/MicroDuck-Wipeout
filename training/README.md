@@ -72,3 +72,6 @@ The first run (4,096 ducks, stopped at iteration 490) crossed 65 of the 160 at i
 at 400, including 4 of 8 at 15.5 cm. It then stayed level: it practised only gaps up to 8 cm,
 because widening needed 60% success and training noise held it near 57%. Widening now starts at
 14 cm and needs 40%.
+
+The second run (from the first's iteration 400, 80 minutes) crossed 96 of the 160 at iteration 200
+and levelled off at 117 to 118 from 500 to 900. The practice gaps reached 22 cm.
